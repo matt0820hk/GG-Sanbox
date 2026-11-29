@@ -37,7 +37,7 @@ Node 22, Vite 8, Phaser 3.90, @tabler/icons (MIT). No image files. Optional back
 (`supabase/schema.sql`), set up by the owner — see `docs/PLATFORM_SETUP.md`. Deploy: GitHub Pages via `.github/workflows/deploy.yml`.
 
 Repository: https://github.com/matt0820hk/GG-Sanbox (public). Live site: https://matt0820hk.github.io/GG-Sanbox/ — every push to
-`main` rebuilds and redeploys it, so students see what is on `main`. Commit and push only when the owner asks. The commit author
+`main` rebuilds and redeploys it, so students see what is on `main`. When to commit and push: rule 12. The commit author
 is set in this repository's local git config (GitHub no-reply address); do not change the global git config.
 
 ## Sandbox code map
@@ -98,6 +98,14 @@ is set in this repository's local git config (GitHub no-reply address); do not c
     (and the engine if it is a new condition/effect), then update `docs/DESIGN_SPEC.md` §4.3 and the rule-card line in `agents/gg-zai.md` §2.
     Menus only (no typed code); every option must be something a student can see happen in a playtest; never bypass the fixed
     stage requirements (rule 9). The owner wants room for student creativity — prefer general building blocks over one-off options.
+12. **Publishing the site (owner, 2026-11-29).** Every push to `main` updates the live site students use. After each finished piece
+    of work, once `npm run build` succeeds, the tests pass and DEVLOG is written, commit and push to `main` without asking. Say so in
+    your report, with the commit id. **Ask the owner first instead** if any of these applies:
+    - the build or tests fail, or something is left half-done;
+    - the change would lose or break students' saved designs or data;
+    - it is during a class or data-collection period, because the tool must stay the same for the research;
+    - the change touches the Supabase variables (rule 8).
+    If a deploy run fails, the site keeps its last good version: fix forward or `git revert`. Never force-push.
 
 ## Logging rules (mandatory for every work session)
 

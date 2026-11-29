@@ -22,6 +22,7 @@
 - push：Claude 的 shell 不能彈出登入視窗，改在擁有人的終端機執行，擁有人在 Git Credential Manager 授權一次（之後 push 不用再登入）。
 - Settings → Pages → Source 設為 GitHub Actions。
 - 文件：ROADMAP（部署、repository 完成）、AGENTS（repository、網站網址、push 即部署）、README（網上版網址）、PLATFORM_SETUP（第 1–2 步已完成）。
+- 擁有人要求之後自動更新網站：AGENTS 加規則 12——每完成一項工作、build 和測試通過、寫好 DEVLOG 後，直接 commit 並 push 到 `main`；build 或測試失敗、會令學生已存的設計或數據失效、上課或收集數據期間、涉及 Supabase 變數時，先問擁有人。
 
 **怎樣測試**
 - push 前檢查全部 54 個檔案：沒有密碼、key、姓名或電郵；`.env*`（除 `.env.example`）及 `.claude/settings.local.json` 已被 ignore。
