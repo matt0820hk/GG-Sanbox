@@ -3,8 +3,8 @@
 // per life), stops and deaths, plus a "播放路線" replay (v0.7).
 
 import Phaser from 'phaser';
-import { attachFeedback, flushOutbox, FEEDBACK_MAX } from '../platform/store.js';
-import { restartRun, backToEdit } from '../state.js';
+import { afterPlatformPlay, flushOutbox, COMMENT_MAX } from '../platform/store.js';
+import { state, restartRun, backToEdit } from '../state.js';
 import { DEFAULT_LEVELS } from '../levels.js';
 import { BG_COLOR, fmtTime } from './PlayScene.js';
 import { h, addToOverlay, clearOverlay } from '../ui/overlay.js';
@@ -95,15 +95,36 @@ export class EndScene extends Phaser.Scene {
     );
     addToOverlay(card, 'End');
 
-    // 作品平台: the player may leave one sentence for the designer (course v2: 「給一項具體回饋」), then the
-    // session (already in the outbox) is sent. Leaving = 回到作品平台.
+    // 作品平台 (D-033): the player may like the work and leave a guided comment for the designer
+    // (course v2: 「給一項具體回饋」: what I saw + one change to try). Both are sent after the playtest itself.
+    // Leaving = 回到作品平台.
     const platform = !!s.platformEntry;
-    this.feedbackEl = platform
-      ? h('input', { type: 'text', class: 'pill-input end-feedback', maxlength: FEEDBACK_MAX, placeholder: `一句意見給 ${s.designerId}（可以略過）`, 'aria-label': '一句意見' })
-      : null;
+    const likedBefore = !!(state.run && state.run.platformLiked);
+    let liked = likedBefore;
+    let likeBtn = null;
+    let sawEl = null;
+    let suggestEl = null;
+    if (platform) {
+      const field = (label, ph, title) => h('input', { type: 'text', class: 'pill-input end-comment', maxlength: COMMENT_MAX, placeholder: ph, title, 'aria-label': label });
+      sawEl = field('我玩到', `我玩到…（給 ${s.designerId}，可略過）`, '例如：第 30 格一直跌落深坑');
+      suggestEl = field('我建議', '我建議…（可略過）', '例如：把尖刺移後兩格');
+      const paint = () => {
+        likeBtn.classList.toggle('on', liked);
+        likeBtn.setAttribute('aria-pressed', String(liked));
+        likeBtn.firstChild.innerHTML = icon(liked ? 'heart-filled' : 'heart', 16);
+      };
+      likeBtn = h('button', { class: 'btn like', title: '讚好這個作品', onclick: () => ((liked = !liked), paint()) }, h('span', {}), '讚');
+      paint();
+    }
     const leave = () => {
       if (platform) {
-        attachFeedback(s.id, this.feedbackEl.value);
+        afterPlatformPlay({
+          entry: { id: s.platformEntry, designerId: s.designerId, version: s.designVersion },
+          me: s.testerId,
+          like: liked !== likedBefore ? liked : null,
+          saw: sawEl.value,
+          suggest: suggestEl.value,
+        });
         flushOutbox();
       }
       backToEdit(this.game);
@@ -112,7 +133,9 @@ export class EndScene extends Phaser.Scene {
       'div',
       { class: 'end-bar' },
       peer ? null : h('button', { class: 'btn', onclick: () => restartRun(this.game) }, h('span', { html: icon('player-play', 16) }), '再玩一次（R）'),
-      this.feedbackEl,
+      likeBtn,
+      sawEl,
+      suggestEl,
       h(
         'button',
         { class: 'btn primary', onclick: leave },

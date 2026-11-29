@@ -158,15 +158,6 @@ export function loadSessions() {
   }
 }
 
-/** v0.10: the player's optional one-sentence feedback after a 作品平台 playtest (stored with the session). */
-export function setSessionFeedback(id, text) {
-  const all = loadSessions();
-  const s = all.find((x) => x.id === id);
-  if (!s) return;
-  s.feedback = text;
-  localStorage.setItem(SESSIONS_KEY, JSON.stringify(all));
-}
-
 export function clearSessions() {
   localStorage.removeItem(SESSIONS_KEY);
 }
@@ -176,7 +167,7 @@ export function exportSessions(design) {
   const payload = {
     exportedAt: new Date().toISOString(),
     app: 'GGEdu',
-    appVersion: '0.10.0',
+    appVersion: '0.11.0',
     currentDesign: design,
     sessions: loadSessions(),
   };

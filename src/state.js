@@ -50,6 +50,7 @@ function newRun(mode, entry = null) {
     design: { config: cfg, levels: d.levels, rules: d.rules || [] },
     platformEntry: entry ? entry.id : null,
     platformTitle: entry ? entry.title : '',
+    platformLiked: !!(entry && entry.liked), // v0.11: the player already likes this work (result screen shows the like as on)
     lives: cfg.player.lives, // -1 = infinite
     hp: cfg.player.maxHp,
     collected: new Set(), // treasure ids collected

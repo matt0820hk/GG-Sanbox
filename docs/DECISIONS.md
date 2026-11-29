@@ -118,6 +118,25 @@
 保留：「同學試玩」換位模式（T-004）不變，作為沒有網絡時的後備；教師匯出仍可用。
 設定步驟：`docs/PLATFORM_SETUP.md`。
 
+**D-033（2026-11-29）雲端模式用 Google 登入；作品平台加讚好和引導式留言；老師可隱藏留言；現在就開 Supabase，但 ethics 批准前只用測試資料**（擁有人四個選擇都採用建議方案；部份取代 D-032 的班別代碼 header 做法和「一句意見」）
+起因：擁有人發現一位學生發佈後，另一位學生看不到（未設定雲端，本機示範模式只在同一部電腦運作）；並要求平台可以讚好和留言，「成件事可以用 Google login」。
+- **身份**：雲端模式先用 Google 登入（Supabase Auth），第一次登入輸入班別代碼和老師給的編號（`join_class`）。平台上、比較版本和研究匯出只顯示編號；Google 電郵只在 Supabase 登入系統，研究者在 dashboard 才看到編號對應的帳戶。好處：不能冒認別人的編號；讚好和留言有真正的作者；設計跟帳戶走（換電腦也有）。代價：數據變成可識別，ethics 申請要寫明；學校 Google 帳戶可能限制 18 歲以下學生登入第三方網站，要學校 IT 允許。本機示範模式不變（不用登入）。
+- **讚好**：每人對每位同學的作品一個讚，要試玩過該作品（任何版本）才可以讚。列表**不按讚數排序**，不設排行榜，避免變成人氣比賽（課程重點是用試玩證據改設計）。
+- **留言**：引導式，兩格「我玩到…」「我建議…」（各最多 40 字，至少填一格），對應課程第二星期「給一項具體回饋」。要試玩過**該版本**才可以在作品頁留言（試玩後的結果畫面亦可讚好和留言）；留言記錄是哪個版本。取代 v0.10 的「一句意見」（舊記錄仍在比較版本顯示）。
+- **可見度**：全班看到留言；老師帳戶可以隱藏（學生看不到，作者看到「老師已隱藏」）；作者可以刪除自己的留言和讚好。
+- **比較版本**：每個版本的「同學留言」。雲端模式所有試玩（自己試、換位試玩、平台試玩）都上載，所以換了電腦比較版本也完整。
+- **時間**：擁有人選擇現在就開 Supabase 和 Google 登入作測試，**只用老師和測試帳戶**；學生使用要等 ethics 批准（AGENTS 規則 8 已改寫）。學生使用前關掉匿名登入並刪除測試帳戶。
+其他方案：保留班別代碼＋編號不用 Google（可冒認別人）；Google 登入並顯示真實姓名（同學和研究數據都見到姓名）；讚＋自由留言（容易變成人氣比賽和難以管理）；只有設計者和老師看到留言（較不像社交平台）。
+
+**D-034（2026-11-30）作品平台不分班：所有登入的人共用一個平台；學生自己取暱稱；要登入才看到**（擁有人決定；取代 D-033 的班別代碼和老師給的編號）
+起因：擁有人在設定 Supabase 時指出，這個工具本來就公開，不需要分班，不同班的作品公開互相學習沒有問題。班別是 Claude 在 D-033 自行加入的（為了限制未成年人作品的可見範圍、避免各班編號撞名、研究數據按班分開），但令學生第一次登入多一步，老師也要為每班建立代碼。
+- **一個平台**：沒有班別。所有用 Google 登入並取了暱稱的人，都看到全部已發佈作品、試玩次數、讚好和留言（隱藏的留言只有老師和作者看到）。
+- **暱稱**：第一次登入自己取（1–12 字：任何語言的字母、數字、`_`、`-`；不分大小寫，不可以重複）。暱稱就是學生在系統內的身份（作品、試玩、讚好、留言都記錄暱稱）。學生不可以自己改；老師帳戶可以改任何人的暱稱（例如用了真名或不恰當的名字），舊的作品、試玩、讚好和留言一併改過來。登入頁和設計室提示不要用真實姓名。
+- **要登入才看到**（擁有人選擇的建議方案）：未登入只見登入頁；登入但未取暱稱也讀不到任何資料。另一方案「未登入也可以看和玩」會把未成年人的作品和留言公開給任何人，沒有採用。
+- **研究數據**：不再按班分；需要時按日期（工作坊場次）分開。研究者仍可在 Supabase 查暱稱對應的 Google 帳戶，用來配對問卷。
+- **Google 測試模式**：原本以為「Testing」狀態只讓測試名單上的帳戶登入，但實測時名單是空的，另一個 Google 帳戶仍然登入成功；所以不可以靠它把未獲批的學生擋在外面。ethics 批准前的保障是：網上版暫時不接 Supabase（不設 repository variables），雲端版只在本機開發測試。
+其他方案：保留班別（D-033）；系統自動編號（P001，學生不用輸入，較難記也沒有個人感）；老師給全站唯一的編號（仍要老師分配）。
+
 **D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
 
 ## 技術
@@ -194,6 +213,23 @@
 - 「比較版本」打開前先取回自己作品的平台試玩（雲端模式），與本機記錄按 session id 去重。
 - 開發測試：只在 `npm run dev` 時，可用 localStorage `ggedu.dev.cloud = {url, key}` 指向測試伺服器（production build 不含這段代碼）。v0.10 用一個模擬 PostgREST 和 row-level security 的本機伺服器測試；**未在真正的 Supabase 上測試**。
 - 部署：`vite.config.js` 用 `base: './'`（相對路徑，適合 GitHub Pages 的 /repo/ 路徑）；`.github/workflows/deploy.yml` 在 build 時讀取 repository variables。
+
+**T-021（2026-11-29）Google 登入和讚好／留言的技術做法**（D-033；部份取代 T-020）
+- **新依賴 `@supabase/supabase-js`**（AGENTS 規則 10）：Google 登入要處理 OAuth 轉址（PKCE）、token 更新和登入狀態保存，自己用 fetch 寫容易出錯。只在雲端模式用 dynamic import 載入（獨立 chunk），本機示範模式不載入、不連網。
+- **存取規則改為按帳戶**（`supabase/schema.sql`）：取代 T-020 的 `x-ggedu-class` header。表：`classes`（老師在 SQL 建立；網頁讀不到）、`members`（帳戶↔班別↔編號↔角色）、`drafts`、`designs`、`sessions`、`likes`、`comments`。security definer 函數 `my_class()`、`my_student_id()`、`is_teacher()`、`has_played(designer)`、`join_class(code, id)`。網頁只讀自己班；只可以用自己的名義新增（`user_id = auth.uid()`、編號＝自己的）；讚好和留言要 `has_played`；只可刪自己的讚好和留言；只有老師可以改留言的 `hidden`（欄位權限只開 `hidden`）。先 `revoke all` 再逐項 grant。
+- **登入流程**：`BootScene` → 雲端模式先到 `LoginScene`：`initAuth()`（完成 Google 轉址、讀 `members`）→ 未登入：「用 Google 登入」→ 未加入班別：輸入班別代碼和編號 → `loadMyDesign()`。
+- **設計跟帳戶走**：`config.saveDesign` 加 `savedAt` 和 `onDesignSaved` hook；雲端模式每次儲存後 1.5 秒上載到 `drafts`（離開分頁時立即上載）。登入時比較雲端草稿和這部電腦的設計（`ggedu.design.owner` 記錄這部電腦的設計屬於哪個帳戶）：是別人的或較舊就用雲端草稿。登出時刪除這部電腦上該帳戶的設計、提示和試玩記錄。
+- **上載清單**：按帳戶分開（`ggedu.platform.outbox.<user id>`），內容分 `session`／`like`／`comment` 三種，按次序逐項送出（試玩記錄先送，讚好和留言的 `has_played` 才會通過）；網絡失敗保留，資料庫拒絕（權限或格式）就丟棄並在 console 記錄。留言用前端產生的 uuid 和 `ignoreDuplicates`，重送不會重複。
+- **本機示範模式**：讚好和留言存在 `ggedu.platform.likes`／`ggedu.platform.comments`；教師面板打開時當作老師（可隱藏）。
+- **開發測試**：`npm run dev` 的登入頁有「開發測試：匿名登入」（Supabase 要開 anonymous sign-ins；production build 沒有這個按鈕）。
+
+**T-022（2026-11-30）不分班、暱稱的技術做法**（D-034；取代 T-021 的班別部份）
+- **表**：`classes` 和 `members` 取消；新表 `profiles(user_id, nickname, role)`，`lower(nickname)` 唯一。`designs`、`sessions`、`likes`、`comments` 拿走 `class_code`；`likes` 主鍵改為 `(designer_id, user_id)`。暱稱規則（資料庫）：`^[[:alnum:]_぀-ヿ㐀-鿿가-힯-]{1,12}$`；前端 `NICK_RE = /^[\p{L}\p{N}_-]{1,12}$/u`（較寬鬆的部份由資料庫拒絕，顯示「暱稱只可以用…」）。
+- **函數**：`my_nickname()`、`is_teacher()`、`has_played(designer)`、`set_nickname(name)`（第一次；已有就原樣返回；錯誤 `bad_name`／`name_taken`）、`rename_nickname(old, new)`（只限老師；同時更新 `designs.designer_id`、`sessions.designer_id/tester_id`、`likes.designer_id/student_id`、`comments.designer_id/author_id`）。
+- **存取規則**：讀取要 `my_nickname() is not null`（已登入且取了暱稱）；新增仍然只可以用自己的名義（`user_id = auth.uid()`、暱稱＝自己的）；讚好和留言要 `has_played`、不可以是自己的作品；學生不可以改 `profiles`（沒有 update 權限）。
+- **前端**：`store.js` 的 `auth.member` 改為 `auth.profile = { nickname, role }`；`joinClass` → `chooseNickname`；新增 `renameNickname`（教師面板）；`exportClass` → `exportPlatform`（含 `profiles` 的暱稱和角色，不含電郵）；本機示範模式不再按班別過濾，`?class=` 不再使用。`LoginScene` 只有一格暱稱。設計室歡迎視窗和換位試玩改問暱稱（同一規則）。
+- **比較設計**：`config.designSnapshot` 先把物件的鍵排序才轉成字串，因為 Postgres jsonb 會重排鍵的次序；否則從雲端讀回的設計和這部電腦的設計會被當成不同（「你之後改過設計」、比較版本分組錯誤）。
+- **實測**（真正的 Supabase，2026-11-30）：見 DEVLOG v0.11。
 
 **T-011（2026-11-28）編輯器鏡頭縮小顯示整個關卡高度**
 做法：鏡頭 viewport 在上下兩條 HTML 工具列之間（y 48–488），zoom = 440/544；第 1 關可水平捲動（滾輪、← →、右鍵拖曳）。

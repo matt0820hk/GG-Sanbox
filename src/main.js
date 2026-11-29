@@ -4,6 +4,7 @@ import { EditScene } from './scenes/EditScene.js';
 import { PlayScene, BG_COLOR } from './scenes/PlayScene.js';
 import { EndScene } from './scenes/EndScene.js';
 import { PlatformScene } from './scenes/PlatformScene.js';
+import { LoginScene } from './scenes/LoginScene.js';
 import { queueSession, flushOutbox } from './platform/store.js';
 import { initOverlay } from './ui/overlay.js';
 import { buildTeacherPanel } from './ui/teacherPanel.js';
@@ -24,13 +25,16 @@ function boot() {
       arcade: { gravity: { x: 0, y: 1200 }, debug: false },
     },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [BootScene, EditScene, PlayScene, EndScene, PlatformScene],
+    scene: [BootScene, LoginScene, EditScene, PlayScene, EndScene, PlatformScene],
   });
 
   initOverlay(game);
-  // 作品平台: a classmate's design was played → keep the session until it is sent to the cloud (local mode: no-op).
-  game.events.on('run-ended', (session) => session.platformEntry && queueSession(session));
-  flushOutbox(); // sessions left over from a closed tab
+  // Cloud mode (D-033): every finished playthrough is queued and sent to the cloud, so the 「比較版本」 works on any
+  // computer the student signs in to (local mode: no-op). Left-over uploads are sent after sign-in (LoginScene).
+  game.events.on('run-ended', (session) => {
+    queueSession(session);
+    flushOutbox();
+  });
   // Re-fit the canvas whenever its container changes size (window resize, teacher panel toggle, zoom).
   // (deferred one frame to avoid the benign "ResizeObserver loop" warning)
   new ResizeObserver(() => requestAnimationFrame(() => game.scale.refresh())).observe(document.getElementById('game'));

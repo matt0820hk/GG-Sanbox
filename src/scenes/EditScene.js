@@ -12,7 +12,7 @@
 
 import Phaser from 'phaser';
 import { appTabs } from '../ui/tabs.js';
-import { platformMode, fetchSessionsFor } from '../platform/store.js';
+import { platformMode, fetchSessionsFor, listComments, NICK_RE } from '../platform/store.js';
 import { state, saveUi, saveDesignSoon, startPlay } from '../state.js';
 import { TILE, SKELETON, parseLevel, countChar } from '../levels.js';
 import * as ops from '../design/ops.js';
@@ -662,13 +662,17 @@ export class EditScene extends Phaser.Scene {
     if (this.compareLoading) return;
     this.closeBubble();
     if (this.rulesPanel) this.toggleRules();
-    // Classmates' playtests on the 作品平台 (cloud) are fetched first, so they count as peer playtests here.
+    // Cloud: all of this student's playtests (any computer, incl. other students' 作品平台 playtests) and the comments
+    // on their work are fetched first. Local: comments are in this browser.
+    const me = state.design.designerId;
     let extra = [];
-    if (platformMode() === 'cloud' && state.design.designerId) {
+    let comments = [];
+    if (me) {
+      const cloud = platformMode() === 'cloud';
       this.compareLoading = true;
-      toast('正在取回作品平台的試玩數據…', 1500);
+      if (cloud) toast('正在取回試玩數據和留言…', 1500);
       try {
-        extra = await fetchSessionsFor(state.design.designerId);
+        [extra, comments] = await Promise.all([fetchSessionsFor(me), listComments(me, me)]);
       } catch {
         toast('未能連接作品平台：只顯示這部電腦的試玩數據', 2600);
       }
@@ -676,7 +680,7 @@ export class EditScene extends Phaser.Scene {
       if (!this.sys.isActive() || this.comparePanel) return;
     }
     this.input.keyboard.enabled = false;
-    this.comparePanel = createComparePanel({ owner: 'Edit', designerId: state.design.designerId, extraSessions: extra, onClose: () => this.toggleCompare() });
+    this.comparePanel = createComparePanel({ owner: 'Edit', designerId: me, extraSessions: extra, comments, onClose: () => this.toggleCompare() });
   }
 
   // ---------- play ----------
@@ -694,14 +698,15 @@ export class EditScene extends Phaser.Scene {
     modal({
       owner: 'Edit',
       title: '同學試玩',
-      body: '請試玩的同學輸入編號。只玩一次、不可以重來；試玩時不要提示，留意他去了哪裏、在哪裏停下或死亡。試完問他：「你頭先點解咁做？」「當時覺得點？」',
-      inputLabel: '試玩同學的編號',
-      placeholder: '例如 S07',
+      body: '請試玩的同學輸入暱稱。只玩一次、不可以重來；試玩時不要提示，留意他去了哪裏、在哪裏停下或死亡。試完問他：「你頭先點解咁做？」「當時覺得點？」',
+      inputLabel: '試玩同學的暱稱',
+      placeholder: '例如 跳跳虎',
       okText: '開始試玩',
       cancelText: '取消',
       onOk: (v) => {
-        if (!v) return '請先輸入試玩同學的編號';
-        if (v === state.design.designerId) return '試玩者要是另一位同學（編號不可以和設計者相同）';
+        if (!v) return '請先輸入試玩同學的暱稱';
+        if (!NICK_RE.test(v)) return '暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格';
+        if (v.toLowerCase() === String(state.design.designerId || '').toLowerCase()) return '試玩者要是另一位同學（暱稱不可以和設計者相同）';
         state.testerId = v;
         startPlay(this.game, 'peer');
         return '';
@@ -713,12 +718,13 @@ export class EditScene extends Phaser.Scene {
     modal({
       owner: 'Edit',
       title: '歡迎來到 GGEdu 測試室',
-      body: '你會設計一個單關平台遊戲：集齊 8 個寶物換取 KEY，再到出口門通關。把下方的物件拖到畫面，點擊主角或小怪改規則，然後請同學試玩，用證據判斷你的設計。先輸入老師給你的編號。',
-      inputLabel: '你的編號',
-      placeholder: '例如 S01',
+      body: '你會設計一個單關平台遊戲：集齊 8 個寶物換取 KEY，再到出口門通關。把下方的物件拖到畫面，點擊主角或小怪改規則，然後請同學試玩，用證據判斷你的設計。先為自己取一個暱稱（其他人會看到，不要用真實姓名）。',
+      inputLabel: '你的暱稱',
+      placeholder: '例如 跳跳虎、Pixel_7',
       okText: '開始設計',
       onOk: (v) => {
-        if (!v) return '請先輸入編號';
+        if (!v) return '請先輸入暱稱';
+        if (!NICK_RE.test(v)) return '暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格';
         state.design.designerId = v;
         saveDesignSoon();
         this.refreshStatus();

@@ -9,14 +9,14 @@ HKU MSc(TDLL) TDLL7000 Capstone（Development & Evaluation Project）的產品�
 |---|---|
 | 課程設計（現行 v2） | `course/TDLL7000_AI_Literacy_Game_Design_Course_v2.md` |
 | AI 夥伴 GG 仔（agent 規格及系統指令） | `agents/gg-zai.md` |
-| 試玩沙盒（網頁，v0.10） | `src/` |
-| 作品平台設定（GitHub Pages＋Supabase） | `docs/PLATFORM_SETUP.md`、`supabase/schema.sql` |
+| 試玩沙盒（網頁，v0.11） | `src/` |
+| 作品平台設定（GitHub Pages＋Supabase＋Google 登入） | `docs/PLATFORM_SETUP.md`、`supabase/schema.sql` |
 | 開發文件 | `docs/`（DEVLOG、DECISIONS、DESIGN_SPEC、ROADMAP） |
 | 給接手 AI 的指引 | `AGENTS.md`（先讀） |
 
 ## 試玩沙盒
 
-網上版：https://matt0820hk.github.io/GG-Sanbox/ （push 到 `main` 自動更新；未設定雲端，作品平台是本機示範模式）
+網上版：https://matt0820hk.github.io/GG-Sanbox/ （push 到 `main` 自動更新）。設定雲端後要用 Google 登入並自己取暱稱，所有登入的人共用一個作品平台（讚好、留言，不分班）；未設定時是本機示範模式。
 
 本機開發：
 
@@ -28,7 +28,7 @@ npm run dev
 打開 http://localhost:5173 。
 - 設計：點擊物件打開設定；工具列改地圖；滾輪或 ← → 捲動；Ctrl+Z 復原。
 - 試玩：← → / A D 移動，↑ / W / 空白鍵 跳，J 或 X 攻擊，R 重新開始（只限自己試），E 回到設計。
-- 教師／研究面板（匯出數據、班別代碼）：網址加 `?teacher`，或按 Ctrl+Shift+T。
+- 教師／研究面板（匯出數據；雲端老師帳戶可改暱稱）：網址加 `?teacher`，或按 Ctrl+Shift+T。
 - 兩個分頁：設計室、作品平台（發佈自己的作品，試玩同學的作品）。未設定雲端時，作品平台只在這部電腦運作。
 
 視覺：遊戲畫面為日系像素風「測試室」；外層介面為 dark mode 藥丸形。所有美術原創。

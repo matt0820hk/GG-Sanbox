@@ -27,7 +27,7 @@ function delta(a, b, unit, norm) {
   return h('span', { class: 'cmp-d' }, `（${text}${unit}）`);
 }
 
-function statsBlock(st, base, onFeedback) {
+function statsBlock(st, base, notes, onNotes) {
   if (!st.runs) return h('div', { class: 'cmp-stats empty muted' }, '這個版本在目前的篩選下未有試玩。');
   const d = (key, unit, norm = r1) => (base && base.runs ? delta(base[key], st[key], unit, norm) : null);
   const rows = [
@@ -39,13 +39,17 @@ function statsBlock(st, base, onFeedback) {
     ['平均寶物', `${fmt1(st.treasures)}/8`, d('treasures', '')],
     ['最常死因', st.topCause ? `${CAUSE_LABELS[st.topCause[0]] || st.topCause[0]} ×${st.topCause[1]}` : '—', null],
   ];
-  if (st.feedback.length) {
-    rows.push(['同學意見', h('button', { class: 'pill-toggle', onclick: () => onFeedback(st.feedback) }, `看 ${st.feedback.length} 句`), null]);
+  if (notes.length) {
+    rows.push(['同學留言', h('button', { class: 'pill-toggle', onclick: () => onNotes(notes) }, `看 ${notes.length} 則`), null]);
   }
   return h('div', { class: 'cmp-stats' }, rows.map(([k, v, dd]) => [h('span', { class: 'k' }, k), h('span', {}, typeof v === 'string' ? h('b', {}, v) : v, dd)]));
 }
 
-export function createComparePanel({ owner, designerId, onClose, extraSessions = [] }) {
+/**
+ * extraSessions: playtests from the cloud (any computer). comments: 作品平台 comments on this designer's work
+ * ([{ version, authorId, saw, suggest }], src/platform/store.js listComments) — shown per version as 「同學留言」.
+ */
+export function createComparePanel({ owner, designerId, onClose, extraSessions = [], comments = [] }) {
   // This browser's sessions + classmates' 作品平台 playtests fetched from the cloud (same session id = same run).
   const seen = new Set();
   const all = [...loadSessions(), ...extraSessions].filter((s) => s && !seen.has(s.id) && seen.add(s.id));
@@ -95,20 +99,38 @@ export function createComparePanel({ owner, designerId, onClose, extraSessions =
         h('div', { class: 'cmp-vlabel' }, h('span', { class: 'cmp-swatch', style: { background: color } }), h('b', {}, title), h('span', { class: 'muted' }, who)),
         canvas,
       ),
-      statsBlock(st, base, (list) => showFeedback(title, list)),
+      statsBlock(st, base, notesFor(g.version, st), (list) => showNotes(title, list)),
     );
     return { el, st };
   };
 
-  /** Pop-up list of the 作品平台 one-sentence feedback for one version. */
-  const showFeedback = (title, list) => {
+  // v0.10 one-sentence feedback (stored with the session) + v0.11 comments (我玩到… / 我建議…) for one version.
+  const notesFor = (version, st) => [
+    ...st.feedback.map((f) => ({ author: f.tester, saw: f.text, suggest: '' })),
+    ...comments.filter((c) => c.version === version).map((c) => ({ author: c.authorId, saw: c.saw, suggest: c.suggest })),
+  ];
+
+  /** Pop-up list of classmates' comments on one version. */
+  const showNotes = (title, list) => {
     const old = el.querySelector('.cmp-fb');
     if (old) old.remove();
     const box = h(
       'div',
-      { class: 'cmp-fb', role: 'dialog', 'aria-label': `${title}：同學意見` },
-      h('div', { class: 'b-head' }, h('strong', {}, `${title}：同學意見`), h('button', { class: 'b-close', 'aria-label': '關閉', html: icon('x', 16), onclick: () => box.remove() })),
-      h('ul', {}, list.map((f) => h('li', {}, h('b', {}, `${f.tester}：`), f.text))),
+      { class: 'cmp-fb', role: 'dialog', 'aria-label': `${title}：同學留言` },
+      h('div', { class: 'b-head' }, h('strong', {}, `${title}：同學留言`), h('button', { class: 'b-close', 'aria-label': '關閉', html: icon('x', 16), onclick: () => box.remove() })),
+      h(
+        'ul',
+        {},
+        list.map((n) =>
+          h(
+            'li',
+            {},
+            h('b', {}, `${n.author}：`),
+            n.saw ? [h('span', { class: 'muted' }, '我玩到 '), n.saw, ' '] : null,
+            n.suggest ? [h('span', { class: 'muted' }, '我建議 '), n.suggest] : null,
+          ),
+        ),
+      ),
     );
     el.appendChild(box);
   };

@@ -76,32 +76,57 @@ const DESIGN_KEY = 'ggedu.design';
  * so "v3" always means "the third design state that somebody actually played".
  */
 export function defaultDesign() {
-  return { version: 1, designerId: '', config: clone(DEFAULT_CONFIG), levels: clone(DEFAULT_LEVELS), rules: [], lastPlayed: null };
+  return { version: 1, designerId: '', config: clone(DEFAULT_CONFIG), levels: clone(DEFAULT_LEVELS), rules: [], lastPlayed: null, savedAt: null };
+}
+
+/** Any saved design object (this browser, or a cloud draft) → a valid design; null if it is not one. */
+export function normalizeDesign(s) {
+  if (!s || !s.config) return null;
+  return {
+    version: s.version || 1,
+    designerId: s.designerId || '',
+    config: withDefaults(s.config, DEFAULT_CONFIG),
+    levels: validLevels(s.levels) ? onlyLevel1(s.levels) : clone(DEFAULT_LEVELS),
+    rules: Array.isArray(s.rules) ? s.rules.map(migrateRule).filter((r) => !validateRule(r)) : [], // v1 cards are converted (D-031)
+    lastPlayed: s.lastPlayed ?? null,
+    savedAt: s.savedAt || null, // v0.11: when it was last saved (decides between this browser and the cloud draft)
+  };
 }
 
 export function loadDesign() {
   try {
-    const s = JSON.parse(localStorage.getItem(DESIGN_KEY));
-    if (s && s.config) {
-      return {
-        version: s.version || 1,
-        designerId: s.designerId || '',
-        config: withDefaults(s.config, DEFAULT_CONFIG),
-        levels: validLevels(s.levels) ? onlyLevel1(s.levels) : clone(DEFAULT_LEVELS),
-        rules: Array.isArray(s.rules) ? s.rules.map(migrateRule).filter((r) => !validateRule(r)) : [], // v1 cards are converted (D-031)
-        lastPlayed: s.lastPlayed ?? null,
-      };
-    }
+    const d = normalizeDesign(JSON.parse(localStorage.getItem(DESIGN_KEY)));
+    if (d) return d;
   } catch {
     // ignore corrupt storage and fall back to defaults
   }
   return defaultDesign();
 }
 
+// Called after every save (cloud mode: src/platform/store.js keeps the student's draft in the cloud, D-033).
+let saveHook = null;
+export function onDesignSaved(fn) {
+  saveHook = fn;
+}
+
 export function saveDesign(design) {
+  design.savedAt = new Date().toISOString();
   localStorage.setItem(DESIGN_KEY, JSON.stringify(design));
+  if (saveHook) saveHook(design);
+}
+
+// Same design → same string, whatever the key order. Postgres jsonb reorders object keys, so a design that went
+// through Supabase must still match the copy in this browser (platform "changed since publish", compare groups).
+function sortKeys(v) {
+  if (Array.isArray(v)) return v.map(sortKeys);
+  if (v && typeof v === 'object') {
+    const out = {};
+    for (const k of Object.keys(v).sort()) out[k] = sortKeys(v[k]);
+    return out;
+  }
+  return v;
 }
 
 export function designSnapshot(design) {
-  return JSON.stringify({ config: design.config, levels: design.levels, rules: design.rules || [] });
+  return JSON.stringify(sortKeys({ config: design.config, levels: design.levels, rules: design.rules || [] }));
 }

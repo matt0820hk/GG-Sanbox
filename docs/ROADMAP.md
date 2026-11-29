@@ -36,8 +36,15 @@
 - [x] 部署為靜態網站：GitHub Pages，https://matt0820hk.github.io/GG-Sanbox/ （2026-11-29；push 到 `main` 自動部署）
 - [x] v0.10 作品平台（分頁）：發佈、試玩同學作品、一句意見、數據回到比較版本；本機示範模式＋Supabase 雲端模式；GitHub Pages 部署檔（D-032，2026-11-29）
 - [x] 建立 GitHub repository（https://github.com/matt0820hk/GG-Sanbox ，Public）、push、開啟 Pages（2026-11-29，`docs/PLATFORM_SETUP.md` 第 1–2 步）
-- [ ] ethics 申請寫入作品平台的雲端儲存（`docs/PLATFORM_SETUP.md` 末段有描述範本）
-- [ ] ethics 批准後：建立 Supabase project、執行 `supabase/schema.sql`、設定兩個 repository variables（第 3 步），並在真正的 Supabase 上測試一次（v0.10 只用模擬伺服器測試過）
+- [x] v0.11 Google 登入、讚好、引導式留言（我玩到…／我建議…）、老師隱藏留言、設計跟帳戶走、雲端模式所有試玩上載（D-033，2026-11-29）
+- [x] 擁有人建立 Supabase project（GG-Sanbox，Singapore）、執行 `supabase/schema.sql`、設定 Google 登入（Google Cloud project GGEdu）（`docs/PLATFORM_SETUP.md` 第 3–4 步，2026-11-30）
+- [x] v0.11 改為不分班：所有登入的人共用一個平台；學生自己取暱稱；老師可改暱稱；要登入才看到（D-034，2026-11-30）
+- [x] 在真正的 Supabase 上測試：Google 登入、匿名測試帳戶、取暱稱、發佈、試玩、讚好、留言、老師隱藏、老師改暱稱、比較版本收到雲端試玩、存取規則（冒認、未玩先讚、自己改名、未取暱稱／未登入讀資料）（2026-11-30）
+- [ ] **擁有人決定**：網上版幾時接上 Supabase（GitHub repository variables，第 5 步）。接上後任何有 Google 帳戶的人都可以登入看作品
+- [ ] 問學校 IT：學生的學校 Google 帳戶可否登入第三方網站（18 歲以下限制）
+- [ ] ethics 申請寫入 Google 登入、暱稱、不分班的公開範圍（`docs/PLATFORM_SETUP.md` 末段有描述範本；數據現在可識別）
+- [ ] 學生使用前：ethics 批准、Google Auth Platform 改為 In production、關掉匿名登入、刪除測試帳戶
+- [ ] 視乎需要：老師在作品平台直接改暱稱（現在在教師面板）；按場次篩選作品
 
 ## GG 仔
 - [ ] 擁有人審閱 `agents/gg-zai.md` 的語氣、規則和示例

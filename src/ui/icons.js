@@ -7,6 +7,14 @@ import cloudUpload from '@tabler/icons/outline/cloud-upload.svg?raw';
 import deviceDesktop from '@tabler/icons/outline/device-desktop.svg?raw';
 import layoutGrid from '@tabler/icons/outline/layout-grid.svg?raw';
 import refresh from '@tabler/icons/outline/refresh.svg?raw';
+import logout from '@tabler/icons/outline/logout.svg?raw';
+import brandGoogle from '@tabler/icons/outline/brand-google.svg?raw';
+import eye from '@tabler/icons/outline/eye.svg?raw';
+import eyeOff from '@tabler/icons/outline/eye-off.svg?raw';
+import trash from '@tabler/icons/outline/trash.svg?raw';
+import message from '@tabler/icons/outline/message.svg?raw';
+import send from '@tabler/icons/outline/send.svg?raw';
+import heartFilled from '@tabler/icons/filled/heart.svg?raw';
 import arrowBarDown from '@tabler/icons/outline/arrow-bar-down.svg?raw';
 import arrowBigRight from '@tabler/icons/outline/arrow-big-right.svg?raw';
 import arrowBigUpLine from '@tabler/icons/outline/arrow-big-up-line.svg?raw';
@@ -121,6 +129,14 @@ const ICONS = {
   'device-desktop': deviceDesktop,
   'layout-grid': layoutGrid,
   refresh,
+  logout,
+  'brand-google': brandGoogle,
+  eye,
+  'eye-off': eyeOff,
+  trash,
+  message,
+  send,
+  'heart-filled': heartFilled,
 };
 
 /** Returns inline SVG markup for an icon name (empty string if unknown). */

@@ -13,6 +13,63 @@
 
 ---
 
+## 2026-11-30 — Claude：Supabase 和 Google 登入設定好；v0.11 改為不分班、暱稱（D-034）；雲端實測
+
+**做了甚麼**
+- 與擁有人在其 Chrome 設定（帳戶、密碼、條款、Client secret 由擁有人自己處理）：
+  - Supabase 組織 `GGEdu`、project `GG-Sanbox`（Singapore，免費方案；關掉「自動開放新表」，開啟「新表自動 RLS」）；執行 `schema.sql`；Google 登入；URL Configuration；匿名登入（只為測試）。
+  - Google Cloud project `GGEdu`（`ggedu-516216`）、Google Auth Platform（External，Testing）、OAuth client「GGEdu web」。
+  - 本機 `.env.local`（Project URL＋publishable key，不 commit）。**GitHub repository variables 未設定**：網上版仍是本機示範模式，要擁有人決定幾時接上（D-034）。
+- 擁有人指出不需要分班（作品公開互相學習）→ D-034、T-022：
+  - `supabase/schema.sql` 重寫：取消 `classes`、`members`；新表 `profiles`（暱稱、角色）；其他表拿走 `class_code`；`set_nickname`、`rename_nickname`（老師）、`my_nickname`；讀取要已取暱稱。資料庫上用一次性 SQL 刪除舊的分班表（只有測試資料，`drafts` 保留）再執行新 schema。
+  - `src/platform/store.js`：`auth.profile`、`chooseNickname`、`renameNickname`、`exportPlatform`、`NICK_RE`；拿走所有班別代碼（包括本機模式和 `?class=`）。
+  - `LoginScene`：只有一格暱稱（提示不要用真名、之後不可以自己改）。`PlatformScene`：頂部顯示暱稱（老師加「・老師帳戶」）、「大家的作品」、字眼改為暱稱。`EditScene`：歡迎視窗和換位試玩問暱稱（同一規則，換位試玩不分大小寫比較設計者）。`teacherPanel`：拿走班別代碼；老師帳戶可改暱稱、匯出全部數據。
+- 修正（雲端才出現）：剛發佈就顯示「你之後改過設計」——Postgres jsonb 重排了設計的鍵，`designSnapshot` 比較字串時當成不同；比較版本的分組也受影響。`config.designSnapshot` 先排序鍵。
+- `.claude/launch.json` 加 `ggedu-demo`（port 5174，`--mode demo`，配合不 commit 的 `.env.demo.local` 在本機試本機示範模式）。
+- 文件：DECISIONS D-034、T-022；AGENTS（規則 8、代碼表）；DESIGN_SPEC §1.3、§3、§5 字眼；PLATFORM_SETUP 重寫（已完成項目、不分班、老師改暱稱、Google Testing 狀態擋不住其他帳戶、ethics 範本）；ROADMAP；README。
+
+**怎樣測試**（真正的 Supabase；學生＝內置瀏覽器的匿名測試帳戶，老師＝擁有人 Chrome 的 Google 帳戶）
+- Google 登入成功（擁有人自己完成 Google 同意畫面）。
+- 暱稱：「ab cd」「hi!」被拒（前端提示）；「跳跳虎」「老師」成功。SQL 檢查暱稱規則：中文、日文、Café、Pixel_7、a-b 可以；空格、符號、13 字不可以。
+- 跳跳虎發佈 → 老師見到卡片，「讚」要試玩後才可按 → 試玩（`finishRun('clear')`）→ 結果畫面讚好＋兩格留言 → 卡片「試玩 1・通關 1・已試玩・讚 1・留言 1」→ 跳跳虎重新整理見到同樣數字和留言內容 → 老師隱藏 → 跳跳虎見「留言 0」→ 跳跳虎的比較版本見到老師在雲端的試玩。
+- 老師在教師面板把「跳跳虎」改為「小虎」：卡片、讚好、留言跟着改；學生重新載入後頂部顯示「小虎」，作品仍是自己的。
+- 存取規則（SQL 模擬身份，所有嘗試都會撤銷）：學生冒認老師發佈／留言、讚好自己的作品 → 被 RLS 拒絕；學生改 `profiles`、刪除作品 → 沒有權限；學生呼叫 `rename_nickname` → `not_teacher`；學生取消老師隱藏的留言 → 0 行；學生看到的 profiles 只有自己；登入但未取暱稱 → 作品和試玩 0 行；未登入 → 沒有權限。
+- 重新載入後所有 Supabase 請求都是 200；Supabase 程式庫只在雲端模式載入。本機示範模式（port 5174）：歡迎視窗問暱稱（「hi!」被拒）、作品平台沒有班別、console 沒有錯誤、沒有網絡請求。`npm run build` 成功。
+
+**已知問題／未做**
+- Google Auth Platform 的測試名單是空的，但另一個 Google 帳戶仍然登入成功：Testing 狀態不能當作門禁（已寫入 PLATFORM_SETUP、AGENTS 規則 8）。
+- 網上版未接上 Supabase（等擁有人決定；接上後任何 Google 帳戶都可以登入看作品）。
+- 學校 IT（18 歲以下 Google 帳戶）、ethics 申請更新（不分班的公開範圍）仍待擁有人處理。
+- 測試資料仍在 Supabase（小虎、老師、一個作品、一則已隱藏留言）；學生使用前要刪除測試帳戶並關掉匿名登入。
+
+**下一步**
+- 擁有人決定網上版幾時接上 Supabase；之後在網上版用 Google 登入再試一次。
+
+## 2026-11-29 — Claude：沙盒 v0.11 Google 登入、讚好、引導式留言（D-033）
+
+**做了甚麼**（擁有人：一位學生上傳後另一位看不到；要讚好和留言；用 Google 登入。四個選擇都用建議方案）
+- 看不到的原因：網站未設定 Supabase，是本機示範模式（只在同一部電腦）。不是 bug。
+- `supabase/schema.sql` 重寫（T-021）：`classes`、`members`、`drafts`、`designs`、`sessions`、`likes`、`comments`；按帳戶的 row-level security（只讀自己班、只可用自己名義新增、讚好和留言要試玩過、只刪自己的、只有老師可隱藏）；`join_class` 等函數。
+- 新依賴 `@supabase/supabase-js`（只在雲端模式載入）。`src/platform/store.js` 重寫：Google 登入、加入班別、雲端草稿（`loadMyDesign`，`config.saveDesign` 加 `savedAt` 和 `onDesignSaved`）、按帳戶的上載清單（試玩／讚好／留言）、讚好、留言、隱藏、匯出。本機示範模式的讚好和留言存在瀏覽器。
+- 新增 `src/scenes/LoginScene.js`（雲端模式：用 Google 登入 → 輸入班別代碼和編號 → 載入設計）；`BootScene` 雲端模式先到登入。
+- `PlatformScene`：卡片加「讚 N」「留言 N」；作品頁（留言列表、留言欄、老師隱藏、刪除自己的）；頂部顯示編號和登出。`EndScene`：讚和兩格留言取代「一句意見」。`comparePanel`：每版「同學留言：看 N 則」。`EditScene.toggleCompare` 同時取回留言。`main.js`：雲端模式所有試玩都上載。`teacherPanel`：雲端顯示帳戶的班別和編號，老師帳戶才可匯出全班。`telemetry.js`：移除 `setSessionFeedback`；appVersion 0.11.0。圖示：logout、brand-google、eye、eye-off、trash、message、send、heart（實心）。
+- 文件：DECISIONS D-033、T-021；AGENTS（規則 8、代碼表）；DESIGN_SPEC §1.3、§5；PLATFORM_SETUP 重寫（Supabase、Google Cloud、學校 IT、老師帳戶、數據、ethics 範本）；ROADMAP；README；課程 v2.4；`.env.example`。
+
+**怎樣測試**（內置瀏覽器，本機示範模式）
+- build 成功；Supabase 程式庫是獨立 chunk，本機模式沒有任何 supabase 網絡請求，console 沒有錯誤。
+- S01 發佈 → 改為 S02：卡片「讚」不可按（提示試玩後才可以）；作品頁提示先試玩 → 試玩 → 結果畫面按讚、填兩格留言 → 回到平台：卡片「試玩 1・通關 1・已試玩・讚 1・留言 1」。
+- 作品頁留言欄再加一則；教師面板打開（本機當老師）→ 隱藏一則：老師見「已隱藏（只有老師看到）」，作者見「老師已隱藏」。
+- 改回 S01：作品頁只見未隱藏的一則；自己試第 1 版、改飛行怪速度、自己試第 2 版 → 比較版本：「改了 1 項」，第 1 版「同學留言：看 1 則」，內容正確。
+- 測試後還原 localStorage（只剩原本的設計）。
+
+**已知問題／未做**
+- 雲端模式當時未測試；2026-11-30 已在真正的 Supabase 測試（見上一條，並改為不分班 D-034）。
+- 學校 Google 帳戶可能不准 18 歲以下學生登入第三方網站，要問學校 IT。
+- 數據現在可識別（Google 帳戶），ethics 申請要更新。
+
+**下一步**
+- 擁有人建立 Supabase 和 Google 登入 → Claude 在真正的 Supabase 測試 → push。
+
 ## 2026-11-29 — Claude：放上 GitHub，網站上線（GitHub Pages）
 
 **做了甚麼**（擁有人要求 push 上 GitHub）

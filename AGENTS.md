@@ -33,8 +33,8 @@ npm run dev      # http://localhost:5173   (teacher/research panel: add ?teacher
 npm run build    # production build into dist/ (ignored by git)
 ```
 
-Node 22, Vite 8, Phaser 3.90, @tabler/icons (MIT). No image files. Optional backend for the 作品平台: Supabase
-(`supabase/schema.sql`), set up by the owner — see `docs/PLATFORM_SETUP.md`. Deploy: GitHub Pages via `.github/workflows/deploy.yml`.
+Node 22, Vite 8, Phaser 3.90, @tabler/icons (MIT), @supabase/supabase-js (cloud mode only). No image files. Optional backend
+for the 作品平台 and Google sign-in: Supabase (`supabase/schema.sql`), set up by the owner — see `docs/PLATFORM_SETUP.md`. Deploy: GitHub Pages via `.github/workflows/deploy.yml`.
 
 Repository: https://github.com/matt0820hk/GG-Sanbox (public). Live site: https://matt0820hk.github.io/GG-Sanbox/ — every push to
 `main` rebuilds and redeploys it, so students see what is on `main`. When to commit and push: rule 12. The commit author
@@ -54,7 +54,7 @@ is set in this repository's local git config (GitHub no-reply address); do not c
 | `src/telemetry.js` | Playtest event log (schema 2), **route recording** (`routeStart` / `sample` / `routeEnd`, one segment per life, T-016), per-session summary, localStorage, JSON export. **Research data — keep the schema stable.** |
 | `src/route.js` | Route analysis: `routeSegments`, `findStops` (≥ 2 s within half a tile), `routeStats` (furthest column, highest row, stops). Pure functions, used by the summary and the result screen. |
 | `src/textures.js` | **Pixel-art sprites as text pixel maps** (one char = one logical pixel, palette `PAL`, drawn 2×) + tiles. Animation frames are derived from the base maps (`FRAMES`) and registered as Phaser animations (`ANIMS`). Original art only. |
-| `src/scenes/BootScene.js` | Generates textures, opens the editor. |
+| `src/scenes/BootScene.js` | Generates textures, opens the editor (cloud mode: the sign-in scene first). |
 | `src/scenes/EditScene.js` | In-game editor: stage view (zoomed camera between the HTML bars), animated sprites, mechanic previews, HTML world labels (`syncLabels`), **drag & drop** (toolbar → stage to place; stage object → toolbar to delete; document-level pointer events), click object → settings bubble, brush mode, self-test / peer-test buttons. All edits call `design/ops.js`. |
 | `src/scenes/PlayScene.js` | The playable stage: player (walk / idle / jump animations), collisions, damage / death / respawn, treasures → key → exit door = stage clear, HTML HUD, play bar. Rule-card changes to the protagonist live in `pmod` (look, size in tiles, speed, jump, attack; reset on respawn). Also exports `BG_COLOR`, `drawChamber()` (test-chamber backdrop + column ruler). |
 | `src/enemies.js` | Flying / walking enemy behaviour (from `config.flying` / `config.walking`). |
@@ -65,9 +65,10 @@ is set in this repository's local git config (GitHub no-reply address); do not c
 | `src/ui/overlay.js` | HTML layer over the canvas, 960×544 **game pixels**, CSS-scaled. `h()`, `toast`, `modal`, `clientToGame()`. Elements are owned by a scene and cleared on its shutdown (the toast too). |
 | `src/ui/bubbles.js` | `ROW_UI` (student-facing control per variable) and `BUBBLES` (rows per object, grouped in pill tabs: player = 生存 / 攻擊). |
 | `src/ui/icons.js` | Tabler icon SVGs imported with `?raw`. |
-| `src/ui/teacherPanel.js` | Hidden teacher/research panel: designer ID, export, clear data, reset design; 作品平台 mode, class code, class export (cloud). |
-| `src/platform/store.js` | **作品平台 data (D-032, T-020)**: `platformMode()` ('cloud' when the build has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`, else 'local' with no network), class code (`?class=`), `publishDesign`, `listDesigns`, outbox (`queueSession`, `attachFeedback`, `flushOutbox`), `fetchSessionsFor`, `exportClass`. Supabase REST via `fetch` (no SDK). The only file that talks to the network. |
-| `src/scenes/PlatformScene.js` | 作品平台 tab: my work (publish), classmates' latest versions (thumbnail, plays, 試玩). |
+| `src/ui/teacherPanel.js` | Hidden teacher/research panel: designer nickname (local mode only), export, clear data, reset design; 作品平台 mode, the account's nickname and role (cloud); teacher account: rename a nickname, export the whole platform. |
+| `src/platform/store.js` | **作品平台 data and sign-in (D-032, D-033, D-034, T-021, T-022)**: `platformMode()` ('cloud' when the build has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`, else 'local': no sign-in, no network). One platform, no classes; the nickname (`NICK_RE`) is the student's ID everywhere. Cloud: `@supabase/supabase-js` (dynamic import), `initAuth` / `signInWithGoogle` / `chooseNickname` / `renameNickname` (teacher) / `signOut` / `account` / `isTeacher`, `loadMyDesign` (cloud draft ↔ this browser). Both modes: `publishDesign`, `listDesigns` (plays, likes, comment counts), outbox (`queueSession`, `afterPlatformPlay`, `flushOutbox`), `setLike`, `addComment` / `listComments` / `deleteComment` / `setCommentHidden`, `fetchSessionsFor`, `exportPlatform`. Access rules live in `supabase/schema.sql` (row-level security). The only file that talks to the network. |
+| `src/scenes/LoginScene.js` | Cloud mode only: Google sign-in → choose a nickname (first time) → load the student's design → 設計室. |
+| `src/scenes/PlatformScene.js` | 作品平台 tab: my work (publish, see comments), everyone else's latest versions (thumbnail, plays, 試玩, 讚, 留言), one work's detail panel (comments「我玩到… / 我建議…」, teacher hide, delete own), sign out (cloud). |
 | `src/ui/tabs.js` | The two top-left tabs 設計室 / 作品平台 (`switchTab` in state.js). |
 | `src/style.css` | Outer UI: **dark mode, pill-shaped controls** (CSS variables at the top). |
 | `src/main.js` | Phaser config (`pixelArt: true`), overlay, teacher toggle, keyboard focus guard, `window.__ggedu` debug handle (incl. `design` = ops). |
@@ -90,8 +91,14 @@ is set in this repository's local git config (GitHub no-reply address); do not c
    Every character and item must animate (add frames to `FRAMES` + an entry in `ANIMS`).
    **All readable text is HTML** in the overlay (crisp, sans-serif) — not canvas text, not a pixel font.
    Keep sprites as pixel maps in `textures.js`; keep colours in `PAL` / CSS variables. Original art and names only.
-8. **Privacy / ethics:** anonymous IDs only. The only network code is `src/platform/store.js`, and it is off unless the build has the Supabase
-   variables (D-032). Do not set them, and add no other network calls that send student data, until ethics approval covers it.
+8. **Privacy / ethics:** students appear by a self-chosen nickname only (no real names; a teacher account can rename) — in the
+   UI, on the platform and in exports (D-034). The only network code is `src/platform/store.js`, and it is off unless the build
+   has the Supabase variables (D-032, D-033). Cloud mode uses Google sign-in; the e-mail stays in Supabase Auth and must never be
+   shown in the app or copied into GGEdu's tables or exports. One open platform: everyone signed in with a nickname sees all
+   works; nothing without signing in. The owner set up Supabase (project GG-Sanbox, Singapore) for **testing with the teacher's
+   and test accounts only** (2026-11-29/30); the live site stays in local mode (no repository variables) until the owner decides,
+   and students may use the cloud version only after ethics approval covers it. Google's "Testing" status did **not** block
+   accounts outside the test-user list in practice, so do not rely on it. Add no other network calls that send student data.
 9. Fixed stage requirements: single level; exactly 8 treasures → key → exit door; one flying + one walking enemy type.
 10. Do not add dependencies without recording why in `docs/DECISIONS.md`.
 11. **Rule cards are an extension (D-030, v2 D-031)**, not part of the 6-hour core. Changing the vocabulary: edit `src/rules/vocab.js`

@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "@tabler/icons": "^3.53.0",
     "phaser": "^3.90.0"
   },

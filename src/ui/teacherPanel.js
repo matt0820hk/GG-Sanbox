@@ -8,36 +8,65 @@ import { exportSessions, clearSessions, loadSessions } from '../telemetry.js';
 import { CAUSE_LABELS } from '../scenes/EndScene.js';
 import { fmtTime } from '../scenes/PlayScene.js';
 import { h } from './overlay.js';
-import { platformMode, classCode, setClassCode, exportClass } from '../platform/store.js';
+import { platformMode, exportPlatform, renameNickname, account, isTeacher, NICK_MAX } from '../platform/store.js';
 
-/** 作品平台 (D-032): mode, class code (the students' link is ?class=CODE), class export (cloud). */
+/**
+ * 作品平台 (D-032, D-033, D-034). Local: nothing to set. Cloud: the signed-in account's nickname and role; a teacher
+ * account can export everything and rename a nickname (their works, playtests, likes and comments follow).
+ * Returns { el, update } — update() after sign-in.
+ */
 function platformSection() {
-  const cloud = platformMode() === 'cloud';
-  const code = h('input', { type: 'text', maxlength: 20, value: classCode() });
-  const msg = h('p', { class: 'panel-sub' });
+  const el = h('section', { class: 'summary' });
   const download = (data) => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `ggedu-platform-${classCode()}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `ggedu-platform-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
-  return h(
-    'section',
-    { class: 'summary' },
-    h('h3', {}, `作品平台：${cloud ? '雲端' : '本機示範（未設定雲端）'}`),
-    h('div', { class: 'ids' }, h('label', {}, '班別代碼（英文字母、數字、-）', code)),
-    h(
-      'div',
-      { class: 'actions' },
-      h('button', { onclick: () => { msg.textContent = setClassCode(code.value.trim()) ? `已設定：學生連結加上 ?class=${classCode()}` : '代碼只可用英文字母、數字和 -（最多 20 個）'; } }, '儲存班別代碼'),
-      cloud
-        ? h('button', { onclick: async () => { msg.textContent = '匯出中…'; try { download(await exportClass()); msg.textContent = '已匯出'; } catch { msg.textContent = '未能連接作品平台'; } } }, '匯出全班平台數據（JSON）')
+  const update = () => {
+    const msg = h('p', { class: 'panel-sub' });
+    if (platformMode() === 'local') {
+      el.replaceChildren(
+        h('h3', {}, '作品平台：本機示範（未設定雲端）'),
+        h('p', { class: 'panel-sub' }, '作品只存在這部電腦。設定 Supabase 後，所有登入的人共用一個平台（docs/PLATFORM_SETUP.md）。'),
+      );
+      return;
+    }
+    const a = account();
+    const teacher = isTeacher();
+    const oldName = h('input', { type: 'text', maxlength: NICK_MAX, placeholder: '現在的暱稱' });
+    const newName = h('input', { type: 'text', maxlength: NICK_MAX, placeholder: '新暱稱' });
+    const rename = async () => {
+      msg.textContent = '改名中…';
+      try {
+        const n = await renameNickname(oldName.value, newName.value);
+        msg.textContent = `已改為「${n}」。他的作品、試玩、讚好和留言都已跟着改。`;
+        oldName.value = '';
+        newName.value = '';
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    };
+    el.replaceChildren(
+      h('h3', {}, '作品平台：雲端（Google 登入）'),
+      h('p', { class: 'panel-sub' }, a && a.nickname ? `這個帳戶：${a.nickname}・${a.role === 'teacher' ? '老師' : '學生'}` : '未登入'),
+      h('p', { class: 'panel-sub' }, '學生第一次登入時自己取暱稱；所有登入的人共用一個平台。老師帳戶：在 Supabase 把 profiles.role 設為 teacher（docs/PLATFORM_SETUP.md）。'),
+      teacher ? h('div', { class: 'ids' }, h('label', {}, '改暱稱（例如學生用了真名）', oldName), h('label', {}, '→', newName)) : null,
+      teacher
+        ? h(
+            'div',
+            { class: 'actions' },
+            h('button', { onclick: rename }, '改暱稱'),
+            h('button', { onclick: async () => { msg.textContent = '匯出中…'; try { download(await exportPlatform()); msg.textContent = '已匯出'; } catch { msg.textContent = '未能連接作品平台'; } } }, '匯出全部平台數據（JSON）'),
+          )
         : null,
-    ),
-    msg,
-  );
+      msg,
+    );
+  };
+  update();
+  return { el, update };
 }
 
 export function buildTeacherPanel(root, game) {
@@ -45,25 +74,29 @@ export function buildTeacherPanel(root, game) {
   const info = h('p', { class: 'version' });
   const designer = h('input', { type: 'text', maxlength: 12, value: state.design.designerId || '' });
 
+  const platform = platformSection();
   const refresh = () => {
     const sessions = loadSessions();
     const peer = sessions.filter((s) => s.mode === 'peer').length;
     info.textContent = `設計版本 v${state.design.version}　已儲存試玩 ${sessions.length} 次（同學試玩 ${peer} 次）`;
     designer.value = state.design.designerId || '';
+    designer.disabled = platformMode() === 'cloud'; // cloud: the nickname belongs to the signed-in account
+    platform.update();
   };
+  game.events.on('signed-in', refresh);
 
   root.replaceChildren(
     h('h1', { class: 'panel-title' }, '教師／研究模式'),
-    h('p', { class: 'panel-sub' }, 'GGEdu v0.10・學生看不到這個面板（Ctrl+Shift+T 開關）'),
+    h('p', { class: 'panel-sub' }, 'GGEdu v0.11・學生看不到這個面板（Ctrl+Shift+T 開關）'),
     h(
       'div',
       { class: 'ids' },
-      h('label', {}, '設計者編號', designer),
+      h('label', {}, '設計者暱稱', designer),
     ),
     h(
       'div',
       { class: 'actions' },
-      h('button', { onclick: () => { state.design.designerId = designer.value.trim(); saveDesign(state.design); refresh(); } }, '儲存設計者編號'),
+      h('button', { onclick: () => { state.design.designerId = designer.value.trim(); saveDesign(state.design); refresh(); } }, '儲存設計者暱稱'),
       h('button', { class: 'primary', onclick: () => exportSessions(state.design) }, '匯出試玩數據（JSON）'),
       h('button', { onclick: () => { if (confirm('確定清除這部電腦上所有試玩數據？此動作不能復原。（建議先匯出）')) { clearSessions(); refresh(); } } }, '清除這部電腦上的試玩數據'),
       h('button', {
@@ -82,7 +115,7 @@ export function buildTeacherPanel(root, game) {
       }, '重設設計為預設'),
     ),
     info,
-    platformSection(),
+    platform.el,
     summary,
   );
 
