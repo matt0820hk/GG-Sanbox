@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+# local Supabase keys (see docs/PLATFORM_SETUP.md)
+.env
+.env.local
+.env.*.local
+# personal Claude Code settings
+.claude/settings.local.json

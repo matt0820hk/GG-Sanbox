@@ -1,0 +1,336 @@
+// Design operations: the ONLY way to change the student's design (map + mechanics).
+//
+// Why a separate layer (decision T-015):
+//   * the editor UI, a future block/node rule system and a future MCP server (AI editing the level in natural
+//     language) all call the same validated operations;
+//   * every change is logged with its `source` ('student' | 'ai' | ...) so the course can show students what an AI
+//     changed and let them accept or reject it (AILit: Manage AI);
+//   * undo lives here, so it survives scene restarts.
+//
+// All functions return { ok: true } or { ok: false, reason } (reason is student-facing Traditional Chinese).
+
+import { state, saveDesignSoon } from '../state.js';
+import { DEFAULT_CONFIG, getPath, setPath } from '../config.js';
+import { SKELETON, setCell, countChar, findChar } from '../levels.js';
+import { ROW_UI } from '../ui/bubbles.js';
+import { MAX_RULES, MAX_CONDS, MAX_EFFECTS, defaultRule, validateRule, ruleToText, condFor, effectFor, cleanRule } from '../rules/vocab.js';
+
+export const MAX_TREASURES = 8;
+export const TILE_CHARS = new Set(['#', '=', '^']); // can replace each other
+export const OBJECT_CHARS = new Set(['T', 'C', 'H', 'F', 'W']); // need an empty cell
+export const NAMES = { '#': '地面', '=': '平台', '^': '尖刺', T: '寶物', C: '檢查點', H: '補血', F: '飛行怪', W: '地面怪', P: '起點', D: '出口門', '.': '空格' };
+
+const listeners = new Set();
+const undoStack = [];
+const opLog = [];
+
+const rows = () => state.design.levels[1];
+const ok = () => ({ ok: true });
+const fail = (reason) => ({ ok: false, reason });
+
+/** Subscribe to design changes. Returns an unsubscribe function. */
+export function onChange(cb) {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+function emit(op) {
+  const entry = { ...op, at: new Date().toISOString() };
+  opLog.push(entry);
+  if (opLog.length > 500) opLog.shift();
+  saveDesignSoon();
+  for (const cb of listeners) cb(entry);
+}
+
+function snapshot() {
+  return JSON.stringify({ config: state.design.config, levels: state.design.levels, rules: state.design.rules || [] });
+}
+
+function pushUndo() {
+  undoStack.push(snapshot());
+  if (undoStack.length > 100) undoStack.shift();
+}
+
+export function undo() {
+  const snap = undoStack.pop();
+  if (!snap) return fail('沒有可以復原的步驟');
+  const o = JSON.parse(snap);
+  state.design.config = o.config;
+  state.design.levels = o.levels;
+  state.design.rules = o.rules || [];
+  emit({ op: 'undo', source: 'student' });
+  return ok();
+}
+
+export function getLog() {
+  return [...opLog];
+}
+
+// ---------- map ----------
+
+function inBounds(col, row) {
+  const r = rows();
+  return row >= 0 && row < r.length && col >= 0 && col < r[0].length;
+}
+
+/** Cells that belong to the start or the exit door (the door is 2 tiles tall). */
+function isProtected(col, row) {
+  const r = rows();
+  const below = r[row + 1] ? r[row + 1][col] : '.';
+  return SKELETON.has(r[row][col]) || below === 'D';
+}
+
+export function canPlace(ch, col, row) {
+  if (!inBounds(col, row)) return fail('在關卡範圍以外');
+  if (isProtected(col, row)) return fail('起點和出口門是固定要求：只可以拖曳移動');
+  const cur = rows()[row][col];
+  if (TILE_CHARS.has(ch)) {
+    if (cur !== '.' && !TILE_CHARS.has(cur)) return fail(`那裏已經有${NAMES[cur]}`);
+  } else if (OBJECT_CHARS.has(ch)) {
+    if (cur !== '.') return fail(`那裏已經有${NAMES[cur]}`);
+    if (ch === 'T' && countChar(rows(), 'T') >= MAX_TREASURES) return fail('寶物已有 8 個：先移走或刪走一個');
+  } else {
+    return fail('不能放這種物件');
+  }
+  return ok();
+}
+
+/** Place one tile/object (one undo step). */
+export function place(ch, col, row, source = 'student') {
+  const v = canPlace(ch, col, row);
+  if (!v.ok) return v;
+  if (rows()[row][col] === ch) return ok();
+  pushUndo();
+  setCell(rows(), col, row, ch);
+  emit({ op: 'place', ch, col, row, source });
+  return ok();
+}
+
+/** Start a brush stroke: several paint() calls become ONE undo step. */
+export function beginStroke() {
+  pushUndo();
+}
+
+/** Paint during a brush stroke (no undo push). ch '.' erases (never the start / door). */
+export function paint(ch, col, row, source = 'student') {
+  if (!inBounds(col, row)) return fail('在關卡範圍以外');
+  if (ch === '.') {
+    if (isProtected(col, row)) return fail('起點和出口門不可以刪除');
+    if (rows()[row][col] === '.') return ok();
+    setCell(rows(), col, row, '.');
+    emit({ op: 'erase', col, row, source });
+    return ok();
+  }
+  const v = canPlace(ch, col, row);
+  if (!v.ok) return v;
+  if (rows()[row][col] === ch) return ok();
+  setCell(rows(), col, row, ch);
+  emit({ op: 'place', ch, col, row, source });
+  return ok();
+}
+
+export function remove(col, row, source = 'student') {
+  if (!inBounds(col, row)) return fail('在關卡範圍以外');
+  const cur = rows()[row][col];
+  if (SKELETON.has(cur)) return fail('起點和出口門是固定要求，不可以刪除');
+  if (cur === '.') return ok();
+  pushUndo();
+  setCell(rows(), col, row, '.');
+  emit({ op: 'remove', ch: cur, col, row, source });
+  return ok();
+}
+
+export function move(from, to, source = 'student') {
+  if (!inBounds(from.col, from.row) || !inBounds(to.col, to.row)) return fail('在關卡範圍以外');
+  const r = rows();
+  const ch = r[from.row][from.col];
+  if (ch === '.') return fail('那裏沒有東西');
+  if (from.col === to.col && from.row === to.row) return ok();
+  if (r[to.row][to.col] !== '.') return fail('那裏已經有東西，放不下');
+  if (ch === 'D' && (to.row === 0 || r[to.row - 1][to.col] !== '.')) return fail('出口門上面要有空位');
+  if (ch !== 'D' && r[to.row + 1] && r[to.row + 1][to.col] === 'D') return fail('那裏是出口門的位置');
+  pushUndo();
+  setCell(r, from.col, from.row, '.');
+  setCell(r, to.col, to.row, ch);
+  emit({ op: 'move', ch, from, to, source });
+  return ok();
+}
+
+// ---------- mechanics ----------
+
+/** Allowed values for a variable, taken from the student-facing controls (ROW_UI). */
+export function allowedValues(key) {
+  const ui = ROW_UI[key];
+  if (!ui) return null;
+  if (ui.options) return ui.options.map((o) => o[0]);
+  if (ui.values) return ui.values;
+  return null;
+}
+
+export function setVariable(key, value, source = 'student') {
+  if (getPath(DEFAULT_CONFIG, key) === undefined) return fail(`沒有這個設定：${key}`);
+  const allowed = allowedValues(key);
+  if (allowed && !allowed.includes(value)) return fail(`「${ROW_UI[key].label}」不可以設為 ${value}`);
+  if (getPath(state.design.config, key) === value) return ok();
+  pushUndo();
+  const old = getPath(state.design.config, key);
+  setPath(state.design.config, key, value);
+  emit({ op: 'set', key, from: old, value, source });
+  return ok();
+}
+
+// ---------- rule cards (advanced, D-030 / v2 D-031) ----------
+// A rule = 如果 [conditions] (和 / 或) 就 [effects]. Every function validates the whole rule before saving it.
+
+const rules = () => (state.design.rules ??= []);
+
+export function listRules() {
+  return JSON.parse(JSON.stringify(rules()));
+}
+
+export function addRule(source = 'student') {
+  if (rules().length >= MAX_RULES) return fail(`最多 ${MAX_RULES} 張規則卡`);
+  pushUndo();
+  const r = defaultRule();
+  rules().push(r);
+  emit({ op: 'rule_add', id: r.id, source });
+  return { ok: true, id: r.id };
+}
+
+/** Clone a rule, let mutate() change it (it may return a reason to refuse), validate, then save as one undo step. */
+function changeRule(id, mutate, detail, source) {
+  const r = rules().find((x) => x.id === id);
+  if (!r) return fail('找不到這張規則卡');
+  const next = JSON.parse(JSON.stringify(r));
+  const refused = mutate(next);
+  if (refused) return fail(refused);
+  const clean = cleanRule(next);
+  const err = validateRule(clean);
+  if (err) return fail(err);
+  pushUndo();
+  for (const k of Object.keys(r)) delete r[k];
+  Object.assign(r, clean);
+  emit({ op: 'rule_update', id, ...detail, source });
+  return ok();
+}
+
+/** patch may contain enabled, once, match ('all' = 和 | 'any' = 或). */
+export function updateRule(id, patch, source = 'student') {
+  return changeRule(
+    id,
+    (r) => {
+      if (typeof patch.enabled === 'boolean') r.enabled = patch.enabled;
+      if (typeof patch.once === 'boolean') r.once = patch.once;
+      if (patch.match) r.match = patch.match;
+    },
+    { patch },
+    source,
+  );
+}
+
+// Moments that repeat (a timer, a key) almost always want 「每次」, so choosing one switches the card to 每次.
+const REPEATING = new Set(['every', 'press']);
+
+/** list: 'if' (conditions) | 'then' (effects). patch: { id } switches the item (default parameters), other keys change parameters. */
+function setItem(list, id, index, patch, source) {
+  const make = list === 'if' ? condFor : effectFor;
+  return changeRule(
+    id,
+    (r) => {
+      const cur = r[list][index];
+      if (!cur) return '找不到這一項';
+      const base = patch.id && patch.id !== cur.id ? make(patch.id) : cur;
+      r[list][index] = { ...base, ...patch, id: patch.id || cur.id };
+      if (list === 'if' && patch.id && REPEATING.has(patch.id)) r.once = false;
+      return null;
+    },
+    { list, index, patch },
+    source,
+  );
+}
+
+function addItem(list, id, itemId, source) {
+  const make = list === 'if' ? condFor : effectFor;
+  const max = list === 'if' ? MAX_CONDS : MAX_EFFECTS;
+  return changeRule(
+    id,
+    (r) => {
+      if (r[list].length >= max) return list === 'if' ? `每張規則卡最多 ${max} 個條件` : `每張規則卡最多 ${max} 個效果`;
+      r[list].push(make(itemId));
+      return null;
+    },
+    { list, add: itemId },
+    source,
+  );
+}
+
+function removeItem(list, id, index, source) {
+  return changeRule(
+    id,
+    (r) => {
+      if (r[list].length <= 1) return list === 'if' ? '最少要有 1 個條件' : '最少要有 1 個效果';
+      r[list].splice(index, 1);
+      return null;
+    },
+    { list, remove: index },
+    source,
+  );
+}
+
+export const addCondition = (id, condId = 'treasures', source = 'student') => addItem('if', id, condId, source);
+export const setCondition = (id, index, patch, source = 'student') => setItem('if', id, index, patch, source);
+export const removeCondition = (id, index, source = 'student') => removeItem('if', id, index, source);
+export const addEffect = (id, effectId = 'shake', source = 'student') => addItem('then', id, effectId, source);
+export const setEffect = (id, index, patch, source = 'student') => setItem('then', id, index, patch, source);
+export const removeEffect = (id, index, source = 'student') => removeItem('then', id, index, source);
+
+export function removeRule(id, source = 'student') {
+  const i = rules().findIndex((x) => x.id === id);
+  if (i < 0) return fail('找不到這張規則卡');
+  pushUndo();
+  rules().splice(i, 1);
+  emit({ op: 'rule_remove', id, source });
+  return ok();
+}
+
+// ---------- queries ----------
+
+export function validate() {
+  const r = rows();
+  const issues = [];
+  const n = countChar(r, 'T');
+  if (n !== MAX_TREASURES) issues.push(`寶物要剛好 8 個（現在 ${n} 個）`);
+  if (!findChar(r, 'P')) issues.push('沒有起點');
+  if (!findChar(r, 'D')) issues.push('沒有出口門');
+  return issues;
+}
+
+function optionLabel(key, value) {
+  const ui = ROW_UI[key];
+  if (ui && ui.options) {
+    const o = ui.options.find((x) => x[0] === value);
+    if (o) return o[2] || o[1];
+  }
+  return String(value);
+}
+
+/** Plain-language summary of the design (for GG 仔 context, the design record and a future MCP `describe_design`). */
+export function describe() {
+  const c = state.design.config;
+  const r = rows();
+  const p = c.player;
+  const lives = p.lives === -1 ? '無限' : p.lives;
+  const enemy = (k, ch, name) => {
+    const e = c[k];
+    return `${name}（${countChar(r, ch)} 隻）：${optionLabel(`${k}.movement`, e.movement)}；攻擊 ${optionLabel(`${k}.attack`, e.attack)}；速度 ${e.speed}；血量 ${e.hp}；隨機 ${e.randomness}%`;
+  };
+  const start = findChar(r, 'P');
+  const door = findChar(r, 'D');
+  return [
+    `主角：血量 ${p.maxHp}；命數 ${lives}；重生 ${optionLabel('player.respawn', p.respawn)}；受傷後無敵 ${p.iframes} 秒；死後寶物 ${optionLabel('player.treasureOnDeath', p.treasureOnDeath)}；攻擊 ${optionLabel('player.attack', p.attack)}（攻擊力 ${p.attackPower}）`,
+    enemy('flying', 'F', '飛行怪'),
+    enemy('walking', 'W', '地面怪'),
+    `地圖：寶物 ${countChar(r, 'T')} 個；尖刺 ${countChar(r, '^')} 格；檢查點 ${countChar(r, 'C')} 個；補血 ${countChar(r, 'H')} 個；起點在第 ${start ? start.col : '?'} 格；出口門在第 ${door ? door.col : '?'} 格`,
+    ...rules().map((x, i) => `規則 ${i + 1}${x.enabled ? '' : '（停用）'}：${ruleToText(x)}`),
+  ].join('\n');
+}

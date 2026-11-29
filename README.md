@@ -1,0 +1,30 @@
+# GGEdu：遊戲設計中的 AI 素養工作坊
+
+HKU MSc(TDLL) TDLL7000 Capstone（Development & Evaluation Project）的產品。
+**課程先行，工具輔助**：一個 6 小時的 AI 素養工作坊，學生設計單關 2D 平台遊戲的機制，帶着自己的目標和觀察問 AI 夥伴「GG 仔」，找出 AI 建議背後的假設，再用試玩證據決定採用、修改或擱置。
+
+## 內容
+
+| 部份 | 位置 |
+|---|---|
+| 課程設計（現行 v2） | `course/TDLL7000_AI_Literacy_Game_Design_Course_v2.md` |
+| AI 夥伴 GG 仔（agent 規格及系統指令） | `agents/gg-zai.md` |
+| 試玩沙盒（網頁，v0.10） | `src/` |
+| 作品平台設定（GitHub Pages＋Supabase） | `docs/PLATFORM_SETUP.md`、`supabase/schema.sql` |
+| 開發文件 | `docs/`（DEVLOG、DECISIONS、DESIGN_SPEC、ROADMAP） |
+| 給接手 AI 的指引 | `AGENTS.md`（先讀） |
+
+## 試玩沙盒
+
+```bash
+npm install
+npm run dev
+```
+
+打開 http://localhost:5173 。
+- 設計：點擊物件打開設定；工具列改地圖；滾輪或 ← → 捲動；Ctrl+Z 復原。
+- 試玩：← → / A D 移動，↑ / W / 空白鍵 跳，J 或 X 攻擊，R 重新開始（只限自己試），E 回到設計。
+- 教師／研究面板（匯出數據、班別代碼）：網址加 `?teacher`，或按 Ctrl+Shift+T。
+- 兩個分頁：設計室、作品平台（發佈自己的作品，試玩同學的作品）。未設定雲端時，作品平台只在這部電腦運作。
+
+視覺：遊戲畫面為日系像素風「測試室」；外層介面為 dark mode 藥丸形。所有美術原創。

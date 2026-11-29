@@ -1,0 +1,124 @@
+# AGENTS.md — instructions for any AI agent working on GGEdu
+
+Read this file first, then the latest entries of `docs/DEVLOG.md`, the course design `course/TDLL7000_AI_Literacy_Game_Design_Course_v2.md`,
+and the open items in `docs/ROADMAP.md`.
+
+## What this project is
+
+The product of an HKU MSc(TDLL) capstone **Development & Evaluation** project: a **6-hour AI-literacy workshop**
+for Hong Kong Secondary 4 Applied Learning game-design students (~30, individual learners, many with passive learning habits).
+**The curriculum is the main product; the tools only support it** (decision D-018).
+
+Core learning loop (course v2 §1): own goal and prediction first → ask the AI partner with context and observations →
+find the assumption behind the AI's suggestion → change ONE thing and playtest → adopt / modify / shelve with evidence.
+
+Frameworks (D-019): AI literacy = OECD/EC **AILit** (Engage / Create / Manage AI); SRL = **Pintrich (2000)**;
+game design = **MDA**; development = **ADDIE**.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `course/` | Course design. `…_v2.md` is current (learning outcomes, lesson plans, evaluation design, sandbox change plan, contract draft). `…_v1.md` is the owner + GPT original. |
+| `agents/gg-zai.md` | **GG 仔**, the AI partner, as a standalone agent spec: system prompt (demo / fading modes), reply formats, knowledge base, examples, pre-launch test list. Not wired into the app (D-024). |
+| `src/` | **Playtest sandbox** (web app, Vite + Phaser 3). |
+| `archive/v0.3-learning-layer/` | Old in-app loop, rule-based coach, missions, boss. Not imported anywhere. Reference only. |
+| `docs/` | `DEVLOG.md` (log), `DECISIONS.md` (decision log), `DESIGN_SPEC.md` (sandbox variables + telemetry schema), `ROADMAP.md`. |
+
+## Run the sandbox
+
+```bash
+npm install
+npm run dev      # http://localhost:5173   (teacher/research panel: add ?teacher or press Ctrl+Shift+T)
+npm run build    # production build into dist/ (ignored by git)
+```
+
+Node 22, Vite 8, Phaser 3.90, @tabler/icons (MIT). No image files. Optional backend for the 作品平台: Supabase
+(`supabase/schema.sql`), set up by the owner — see `docs/PLATFORM_SETUP.md`. Deploy: GitHub Pages via `.github/workflows/deploy.yml`.
+
+## Sandbox code map
+
+| File | Responsibility |
+|---|---|
+| `src/config.js` | `DEFAULT_CONFIG` (every mechanic variable — single source of truth for keys); design load/save (`config` + `levels[1]` + `rules` + `version`; invalid rules are dropped on load). |
+| `src/levels.js` | ASCII stage map (`DEFAULT_LEVELS[1]`), legend, parser, `setCell` / `countChar` / `findChar`, `SKELETON` (P start, D exit door: movable, never deletable). |
+| `src/design/ops.js` | **Design operations — the only way to change a design** (place / paint / move / remove / setVariable / listRules / addRule / updateRule / add-set-removeCondition / add-set-removeEffect / removeRule / undo / validate / describe). Validates every change, logs it with a `source` ('student' / 'ai'), owns the undo stack (map + mechanics + rules). This is the surface a future block view and a future MCP server will call (T-015). |
+| `src/rules/vocab.js` | **Rule-card vocabulary (D-030, v2 D-031)** — `CONDITIONS` (kind `moment` / `state`) and `EFFECTS` with their parameters and allowed values; rule = `{ match: 'all'|'any', if: [...], then: [...] }`; `defaultRule`, `condFor` / `effectFor`, `cleanRule`, `validateRule`, `ruleToText`, `ruleWarning`, `migrateRule` (v1 → v2). Add or remove vocabulary **only here**; the panel and the engine read it. |
+| `src/rules/engine.js` | `RuleEngine`: runs the rule cards during play. `fire(moment, info)` from PlayScene hooks; `update()` makes the frame moments (reach / every / press) and fires rules whose state part turns true (rising edge, T-019). Applies effects (player changes via PlayScene `setPlayerLook` / `setPlayerSize` / `teleportPlayer` / `pmod`…), counters (分數／能量), logs `rule_fired`. Spawn cap 8, chain depth 3. |
+| `src/ui/rulesPanel.js` | Right-hand rule-card drawer: 如果 list (grouped menu 發生的一刻 / 現在的狀態, 和／或 toggle) + 就 list, ＋ 加條件 / ＋ 加效果, on/off and once toggles, warning, plain-language preview. Calls `design/ops.js` only. |
+| `src/state.js` | Shared state (design, editor UI state, run, telemetry). `startPlay(game, mode)`, `startPlatformPlay(game, entry)`, `restartRun`, `backToEdit`, `switchTab` are the only ways to switch scenes. `run.design` = the design being played (own, or a classmate's from the 作品平台). `commitVersion()` bumps the version when a changed design is played or published. |
+| `src/telemetry.js` | Playtest event log (schema 2), **route recording** (`routeStart` / `sample` / `routeEnd`, one segment per life, T-016), per-session summary, localStorage, JSON export. **Research data — keep the schema stable.** |
+| `src/route.js` | Route analysis: `routeSegments`, `findStops` (≥ 2 s within half a tile), `routeStats` (furthest column, highest row, stops). Pure functions, used by the summary and the result screen. |
+| `src/textures.js` | **Pixel-art sprites as text pixel maps** (one char = one logical pixel, palette `PAL`, drawn 2×) + tiles. Animation frames are derived from the base maps (`FRAMES`) and registered as Phaser animations (`ANIMS`). Original art only. |
+| `src/scenes/BootScene.js` | Generates textures, opens the editor. |
+| `src/scenes/EditScene.js` | In-game editor: stage view (zoomed camera between the HTML bars), animated sprites, mechanic previews, HTML world labels (`syncLabels`), **drag & drop** (toolbar → stage to place; stage object → toolbar to delete; document-level pointer events), click object → settings bubble, brush mode, self-test / peer-test buttons. All edits call `design/ops.js`. |
+| `src/scenes/PlayScene.js` | The playable stage: player (walk / idle / jump animations), collisions, damage / death / respawn, treasures → key → exit door = stage clear, HTML HUD, play bar. Rule-card changes to the protagonist live in `pmod` (look, size in tiles, speed, jump, attack; reset on respawn). Also exports `BG_COLOR`, `drawChamber()` (test-chamber backdrop + column ruler). |
+| `src/enemies.js` | Flying / walking enemy behaviour (from `config.flying` / `config.walking`). |
+| `src/scenes/EndScene.js` | Result screen: HTML summary card + map (`ui/mapCanvas.js`) of the stage actually played with the route (one colour per life), stops, deaths, and a "播放路線" replay. Sessions without a route (before v0.7) show the death map only. |
+| `src/compare.js` | Version comparison logic (T-017): `versionGroups` (finished runs of one designer by version), `diffDesigns` (what changed, one entry per "項", with cells), `versionStats`. Pure functions. |
+| `src/ui/comparePanel.js` | "比較版本" panel opened from the editor top bar: two version selects, all / peer-only filter, change list (+ warning if more than one change), two maps with all runs and changed cells, stats with neutral differences. |
+| `src/ui/mapCanvas.js` | **The one stage mini-map renderer** (T-018): `createMapCanvas`, `runData(session)`, `drawMap(canvas, { rows, scale, runs, tMax, highlight })`. HTML canvas at 2× pixels. Used by the result screen and the version comparison. |
+| `src/ui/overlay.js` | HTML layer over the canvas, 960×544 **game pixels**, CSS-scaled. `h()`, `toast`, `modal`, `clientToGame()`. Elements are owned by a scene and cleared on its shutdown (the toast too). |
+| `src/ui/bubbles.js` | `ROW_UI` (student-facing control per variable) and `BUBBLES` (rows per object, grouped in pill tabs: player = 生存 / 攻擊). |
+| `src/ui/icons.js` | Tabler icon SVGs imported with `?raw`. |
+| `src/ui/teacherPanel.js` | Hidden teacher/research panel: designer ID, export, clear data, reset design; 作品平台 mode, class code, class export (cloud). |
+| `src/platform/store.js` | **作品平台 data (D-032, T-020)**: `platformMode()` ('cloud' when the build has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`, else 'local' with no network), class code (`?class=`), `publishDesign`, `listDesigns`, outbox (`queueSession`, `attachFeedback`, `flushOutbox`), `fetchSessionsFor`, `exportClass`. Supabase REST via `fetch` (no SDK). The only file that talks to the network. |
+| `src/scenes/PlatformScene.js` | 作品平台 tab: my work (publish), classmates' latest versions (thumbnail, plays, 試玩). |
+| `src/ui/tabs.js` | The two top-left tabs 設計室 / 作品平台 (`switchTab` in state.js). |
+| `src/style.css` | Outer UI: **dark mode, pill-shaped controls** (CSS variables at the top). |
+| `src/main.js` | Phaser config (`pixelArt: true`), overlay, teacher toggle, keyboard focus guard, `window.__ggedu` debug handle (incl. `design` = ops). |
+
+## Rules
+
+1. **Curriculum first.** Do not add learning-flow features (gates, steps, AI chat) to the sandbox unless the course design asks
+   for them and the owner agrees. The sandbox's job: fast mechanic changes, real playtests, evidence (course v2 §5, §12).
+2. **UI text is Traditional Chinese (Hong Kong written style).** Code, identifiers and comments are English.
+   GG 仔's replies (in `agents/gg-zai.md`) are Hong Kong Cantonese by design.
+3. **No parameter panels for students.** Settings live in object bubbles (`ROW_UI` + `BUBBLES`, ≤ ~5 rows per tab) or the toolbar.
+   Everything in the toolbar must be draggable onto the stage, and stage objects must be draggable back to delete (D-028).
+   **Every design change goes through `src/design/ops.js`** — never write to `state.design` from UI code.
+4. **Adding a mechanic variable:** add it to `DEFAULT_CONFIG`, add a `ROW_UI` entry and put the key in a bubble tab, read it in
+   the game, add an editor preview if it changes visible behaviour, document it in `docs/DESIGN_SPEC.md` §4.1, update the
+   sandbox list in `agents/gg-zai.md` §2 (so GG 仔 only suggests testable changes), and log it in `docs/DEVLOG.md`.
+5. **Enemy settings apply to the whole type** (D-011).
+6. **Telemetry is research data.** Additions OK; breaking changes need a `session.schema` bump + `docs/DESIGN_SPEC.md` §5 + `docs/DECISIONS.md`.
+7. **Visual style (D-025/026/027):** pixel art for the game canvas ("test chamber", not cute), dark mode + pill shapes for HTML UI.
+   Every character and item must animate (add frames to `FRAMES` + an entry in `ANIMS`).
+   **All readable text is HTML** in the overlay (crisp, sans-serif) — not canvas text, not a pixel font.
+   Keep sprites as pixel maps in `textures.js`; keep colours in `PAL` / CSS variables. Original art and names only.
+8. **Privacy / ethics:** anonymous IDs only. The only network code is `src/platform/store.js`, and it is off unless the build has the Supabase
+   variables (D-032). Do not set them, and add no other network calls that send student data, until ethics approval covers it.
+9. Fixed stage requirements: single level; exactly 8 treasures → key → exit door; one flying + one walking enemy type.
+10. Do not add dependencies without recording why in `docs/DECISIONS.md`.
+11. **Rule cards are an extension (D-030, v2 D-031)**, not part of the 6-hour core. Changing the vocabulary: edit `src/rules/vocab.js`
+    (and the engine if it is a new condition/effect), then update `docs/DESIGN_SPEC.md` §4.3 and the rule-card line in `agents/gg-zai.md` §2.
+    Menus only (no typed code); every option must be something a student can see happen in a playtest; never bypass the fixed
+    stage requirements (rule 9). The owner wants room for student creativity — prefer general building blocks over one-off options.
+
+## Logging rules (mandatory for every work session)
+
+Append to `docs/DEVLOG.md` (newest on top, template at the top): what changed (files), why, how you tested, known issues,
+next step. Update `docs/ROADMAP.md` checkboxes. Record decisions with reasons in `docs/DECISIONS.md`.
+
+## Testing
+
+1. `npm run build` succeeds.
+2. `npm run dev`, browser console has no errors (errors logged during hot reloads mid-edit are stale).
+3. Smoke script in the browser console. **Use the functions on `window.__ggedu`; never `import('/src/...')` in tests**
+   (after a Vite hot reload that returns a second module instance with a different `state`).
+
+```js
+const { game, state, startPlay } = window.__ggedu;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+startPlay(game, 'self'); await sleep(600);
+const s = game.scene.getScene('Play'); s.invulnUntil = Infinity;
+for (const t of s.treasures.getChildren()) { s.player.body.reset(t.x, t.y); await sleep(150); }
+s.player.body.reset(s.door.x, s.door.y + 10); await sleep(1500);
+console.log(state.telemetry.session.summary); // expect outcome 'clear', maxTreasures 8
+```
+
+4. Editor: drag a toolbar item onto the stage; drag a stage object onto the toolbar (deleted); click the protagonist (both tabs),
+   a flying enemy, a walking enemy; brush-paint ground then Ctrl+Z (one step); peer test rejects the designer's own ID, no restart.
+5. Operations layer: `window.__ggedu.design.setVariable('player.maxHp', 9)` must fail; `design.describe()` returns a summary.
+
+Afterwards clear test data: `['ggedu.sessions','ggedu.design','ggedu.ui'].forEach(k => localStorage.removeItem(k))` and reload.

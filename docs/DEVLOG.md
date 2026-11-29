@@ -1,0 +1,310 @@
+# 開發日誌（DEVLOG）
+
+最新的記錄放在最上面。每次工作完結都要新增一條，格式如下：
+
+```
+## YYYY-MM-DD — <agent 名稱>：<一句話標題>
+- 做了甚麼（列出改動的檔案）
+- 為甚麼
+- 怎樣測試
+- 已知問題
+- 下一步
+```
+
+---
+
+## 2026-11-29 — Claude：沙盒 v0.10 作品平台（分頁）＋GitHub Pages／Supabase
+
+**做了甚麼**（擁有人要求做一個分頁平台讓同學互相試玩；選擇「GitHub Pages＋雲端」，D-032）
+- 新增 `src/platform/store.js`（T-020）：本機示範／雲端（Supabase REST，用 fetch，不加依賴）兩種模式；班別代碼（`?class=`）；發佈、列出同學最新版本及試玩次數、待上載清單（失敗自動再送）、一句意見、取回自己作品的平台試玩、教師匯出全班。
+- 新增 `src/scenes/PlatformScene.js`（作品平台分頁）和 `src/ui/tabs.js`（設計室／作品平台分頁）；編輯器頂部以分頁取代「GGEdu 測試室」標誌。
+- `src/state.js`：`run.design`（正在玩的設計）、`startPlatformPlay`、`commitVersion`（試玩和發佈共用版本號）、`switchTab`；`backToEdit` 由平台試玩回到作品平台。`PlayScene` 改讀 `state.run.design`。
+- `EndScene`：平台試玩顯示「作品平台・S01 的作品」、一句意見欄、「回到作品平台」。`telemetry.js`：`session.platformEntry`、`feedback`（新增欄位）、`setSessionFeedback`；appVersion 0.10.0。
+- 「比較版本」：雲端模式先取回平台試玩，與本機記錄去重；統計欄加「同學意見：看 N 句」彈出清單（`compare.js` 的 `versionStats.feedback`）。
+- 教師面板：作品平台模式、班別代碼、匯出全班平台數據。`overlay.modal` 加 `maxLength`。圖示：cloud、cloud-upload、device-desktop、layout-grid、refresh。
+- 部署：`vite.config.js`（`base: './'`）、`.github/workflows/deploy.yml`、`.env.example`、`.gitignore`（.env、.claude/settings.local.json）、`supabase/schema.sql`（兩個表、班別代碼 header 的 row-level security、只可讀和新增）、`docs/PLATFORM_SETUP.md`（擁有人步驟及 ethics 描述範本）。
+- 文件：DECISIONS D-032、T-020、T-004 補充；DESIGN_SPEC §1.3、§5；AGENTS（代碼表、規則 8、運行）；ROADMAP；課程 v2.3（§12）；README。
+
+**怎樣測試**（內置瀏覽器＋本機模擬 Supabase 伺服器：實作用到的 REST 部份，並模擬班別代碼的存取規則）
+- 本機示範：分頁切換、我的作品卡、發佈、列出；本機模式不會排入上載清單、不連網。
+- 雲端（模擬）：S01 發佈「跳跳試驗場」第 1 版 → 改成 S02，作品平台見到 S01 的卡 → 試玩（說明視窗）→ 頂部「作品平台・S01 的作品」→ 通關 → 結果畫面輸入意見 → 回到作品平台：伺服器收到 1 個試玩（designer S01、tester S02、第 1 版、clear、意見、13 個事件、路線），待上載清單清空，卡片顯示「你已試玩這個版本」；另一班別代碼讀不到。
+- S01 改飛行怪速度、發佈第 2 版 → S02 試玩並留意見 → 清除本機記錄後以 S01 打開比較版本：只靠雲端數據顯示兩版、「改了 1 項：飛行怪速度」、同學試玩各 1 次、「同學意見：看 1 句」彈出「S02：飛行怪快了很多」。
+- 斷網：指向不存在的伺服器時上載失敗、留在清單；恢復後再送成功。
+- production build：相對路徑（./assets/…）；開發用的伺服器覆寫不在 build 內。測試後已還原 localStorage（預設設計 v1、未輸入編號）。
+
+**已知問題／未做**
+- **未在真正的 Supabase 上測試**（要擁有人開 project；特別要確認 `x-ggedu-class` header 的存取規則和 CORS）。
+- 平台列表一次讀取全班試玩的三個欄位，人數多時可改為資料庫統計（30 人沒有問題）。
+- 課堂流程（課程 §6）暫不改；換位試玩保留。
+- git 未 commit；GitHub repository 未建立。
+
+**下一步**
+- 擁有人：建立 GitHub repository、push、開啟 Pages；ethics 申請寫入雲端儲存；批准後設定 Supabase 並實地測試。
+
+## 2026-11-29 — Claude：沙盒 v0.9 規則卡 v2（如果／效果、和／或、變身、大小）
+
+**做了甚麼**（擁有人意見：規則卡太封閉；不明白「當」和「如果」的分別；要像 Clickteam 左邊條件、右邊動作，兩邊可加多項，左邊可選 and／or；要預了學生更有創意，例如變身、以格為單位變大）
+- `src/rules/vocab.js` 重寫為 v2（D-031）：`CONDITIONS`（一刻 13 種、狀態 12 種）、`EFFECTS`（主角 12 種、小怪 5 種、畫面 3 種、分數／能量 1 種）；規則 `{ match, if: [], then: [] }`；`ruleWarning`（兩個一刻用「和」）；`migrateRule`（v1 → v2）。每卡 1–4 條件、1–4 效果，最多 12 張。
+- `src/rules/engine.js` 重寫：一刻＋每格畫面的狀態檢查，條件「變成成立」時觸發；按鍵、走到第 N 格、每隔 N 秒；效果連鎖最多 3 層；分數／能量計數器；`resizeKeepFeet`。修正：「每隔 N 秒」原本在開局即觸發（create 時的時鐘與 update 不同），改為第一格畫面才開始計時。
+- `src/scenes/PlayScene.js`：主角改變 `pmod`（樣子、大小、速度、跳躍、攻擊）及 `setPlayerLook`、`setPlayerSize`（以腳底為準；上方有地面時延後並提示「這裏太窄」）、`resetPlayerMods`（重生時重設）、`teleportPlayer`、`bouncePlayer`、`ruleDamage`；無敵（碰到小怪打倒牠）；新按鍵 ↓/S、Q、K；新一刻 jump、heart，hurt 帶死因，defeat 帶小怪種類；HUD 顯示分數／能量（有規則用到時）；近戰範圍和子彈位置跟大小放大。
+- `src/textures.js`：`PLAYER_LOOKS`（金色戰甲、紅色疾風、紫色暗影，原創換色）＋對應動畫。
+- `src/design/ops.js`：`updateRule`（enabled／once／match）、`add/set/removeCondition`、`add/set/removeEffect`，全部經同一個驗證＋復原流程。
+- `src/ui/rulesPanel.js` 重寫：如果清單（分組選單「發生的一刻／現在的狀態」，「一刻／狀態」小標籤，按連接詞切換和／或）、就／同時清單、＋ 加條件／＋ 加效果、移除按鈕、提示、白話句子。CSS 加 `.rule-side`、`.rule-kw.match`、`.rule-tag`、`.rule-rm`、`.rule-more`、`.rule-warn`；面板闊 440px。
+- `src/config.js`、`src/compare.js`：載入和比較時轉換舊規則；比較時新加的停用卡標「停用中」。`src/telemetry.js`：schema 3、appVersion 0.9.0。`EditScene`：地圖標示位置線、生成點、傳送點。`EndScene`：死因「規則卡」。
+- 文件：DESIGN_SPEC §4.3（重寫）、§5（schema 3、`rule_fired.actions`、死因 `rule`、擊倒方式 `star`）；DECISIONS D-031、T-019；AGENTS 代碼表＋規則 11；gg-zai.md v1.2；課程 v2.2（§4 例子、§12）；ROADMAP（同學作品平台待決定）。
+
+**怎樣測試**（內置瀏覽器；面板隱藏，約 2–3 fps，所以多用直接呼叫遊戲函數）
+- 詞彙：每個條件和效果的預設值都通過驗證；白話句子逐一檢查；v1 規則（走到第 N 格＋已取得 KEY＋回滿血；每隔 10 秒＋寶物數＋小怪速度）轉換正確。
+- 操作層：加／改／移除條件和效果、切換和／或；移除最後一個條件被拒；不合法數值被拒；復原 3 步回到原狀。
+- 面板：真實點擊「和」→「或」、＋ 加條件、改選單；分組選單 13＋12 項。
+- 試玩：「按下 Q 鍵 和 主角在空中」→ 地上按不觸發、空中按觸發（變金色戰甲、2 格高、射擊；碰撞框 56 高）；收集寶物 → 能量 +1，能量 ≥ 2 → 無敵＋提示（只一次）；「每隔 10 秒 或 主角被飛行怪弄傷」→ 被飛行怪傷觸發、被尖刺傷不觸發、開局不觸發、10 秒後觸發；走到第 12 格 → 傳送到第 40 格地面＋地面怪 3 倍大；變 2 格高後死亡 → 重生回 1 格高，再由「主角重生」規則變紅色疾風；假天花板下變 3 格高 → 等待＋提示，移走天花板後自動變大並站穩；無敵時碰地面怪 → 打倒（by: star）；通關冒煙測試 → clear、8/8、結果畫面正常。
+- 版本比較：舊格式規則與新格式規則比較，文字正確。build 成功；重新載入後 console 沒有新錯誤（列出的錯誤是編輯途中熱更新的舊版本）。
+- 測試後已把 localStorage 還原為測試前的狀態（預設設計 v1、沒有規則、沒有試玩記錄、未輸入編號）。
+
+**已知問題**
+- 傳送在路線圖上會畫成一條直線（同一條命的路線不分段）。
+- 變大的地面怪如上方有地面，可能被卡住（未做空間檢查）。
+- 一刻條件只在那一刻成立，兩個一刻用「和」幾乎不會觸發（面板會提示，但不禁止）。
+- 詞彙仍待擁有人確認。
+
+**下一步**
+- 擁有人審閱 v0.9 詞彙；決定同學作品平台的數據放哪裏（ROADMAP）。
+
+## 2026-11-29 — Claude：沙盒 v0.8 版本比較
+
+**做了甚麼**
+- 新增 `src/compare.js`（T-017）：`versionGroups`、`diffDesigns`（設定、物件移動／加入／移走、地形按種類合併、規則卡加／刪／改／啟用停用；每項附改動格子）、`versionStats`（通關、平均死亡、時間、最遠、停留、寶物、最常死因）。
+- 新增 `src/ui/comparePanel.js`：編輯器頂部「比較版本」按鈕打開；兩個版本下拉、「全部試玩／只計同學試玩」篩選（兩版都有同學試玩時預設後者）、改動清單（多於一項會提示「每次只改一項」）、兩版地圖（所有試玩路線、停留、死亡，改動位置橙框）、統計及中性差距；少於 2 次試玩時提示數據只作參考；未有兩版試玩時顯示做法。Esc 關閉；打開時停用編輯器鍵盤。
+- 新增 `src/ui/mapCanvas.js`（T-018）：共用地圖繪圖（HTML canvas，2 倍像素）。`EndScene` 改用它（功能不變）。
+- CSS：`.compare-panel`、`.cmp-*`、`.end-map`。
+
+**怎樣測試**（內置瀏覽器，面板顯示中）
+- 未有試玩：顯示做法說明。
+- 用腳本做 3 個版本的試玩（第 1 版自己試＋同學試；第 2 版只移動一個寶物，同學試 2 次；第 3 版改了飛行怪速度和主角血量，同學試＋自己試）。
+- 第 2 → 3 版：「改了 2 項」＋提示；預設「只計同學試玩」；統計和差距正確（修正：差距原本用未四捨五入的平均值，出現「20 → 13 格（−6）」，改為用顯示的數值計算）。
+- 第 1 → 2 版：「寶物：第 43 格 → 第 47 格」，兩張地圖都框出新舊位置；切換「全部試玩」後次數正確。
+- `diffDesigns` 直接測試：平台＋1 格、地面改尖刺 3 格（顯示「其中 3 格原本是地面」）、加／停用／刪規則卡。
+- 結果畫面（改用 canvas 後）：地圖、圖例、播放路線正常。console 無錯誤；build 成功。
+- 測試後把設計還原為原狀（預設設計、v1），清除試玩記錄和測試編號。
+
+**已知問題／限制**
+- 只計這部電腦上的試玩（localStorage）。如學生換電腦，記錄不會跟着走；教師可用教師面板匯出。
+- 統計是簡單平均，沒有統計檢定（課堂用，不是研究分析）。
+
+**下一步**
+- 沙盒：只試一段、試玩摘要（ROADMAP）。
+
+## 2026-11-29 — Claude：沙盒 v0.7 路線記錄
+
+**做了甚麼**
+- `src/telemetry.js`：`routeStart` / `sample` / `routeEnd`；資料在 `session.route.segments`（每條命一段，`[t, x, y]`）。取樣規則見 T-016。摘要加 `furthestCol`、`highestRow`、`stops`。匯出的 `appVersion` 改為 0.7.0（之前一直停在 0.4.0）。
+- 新增 `src/route.js`：`findStops`（半格內 ≥ 2 秒）、`routeStats`。
+- `PlayScene`：關卡開始和重生時開新一段；每幀 `sample()`（在 telemetry 內節流）；死亡時結束該段；通關時記最後位置。
+- `EndScene`：「路線及死亡地圖」——每條命一種顏色、起點圓點、停留白圈、死亡紅格；「播放路線」按鈕（3–12 秒重播，白點＝試玩者，顯示時間）；統計加「最遠 第 N 格」。舊記錄（無路線）照舊只顯示死亡地圖。
+- CSS：`.lg-route`、`.lg-stop`、`.end-map-tools`、`.end-replay-time`。
+
+**怎樣測試**（內置瀏覽器）
+- 用假時鐘直接測 `Telemetry`：行走時每 0.2 秒一點；站着每秒一點；站 3 秒找到 1 處停留（3.1 秒）；重生開新一段；3000 點後 `truncated: true`。
+- 真實物理試玩（模擬按住右鍵、跳）：3 條命、2 次死亡（深坑、地面怪），各段 `end` 為 death／death／clear；地圖上三種顏色的跳躍弧線正確；播放路線中途顯示「00:06 / 00:14」，死亡按時間出現，播完回復全圖。
+- 開始時站 3 秒再走：`stops: 1`。刪走 `route` 的舊記錄：沒有播放按鈕、圖例沒有路線。console 無錯誤；build 成功。測試數據已清除（設計未改動）。
+- 注意：瀏覽器分頁在背景時（內置瀏覽器面板隱藏）遊戲幀數會被節流，路線點會很疏；測試要在面板顯示時做。
+
+**已知問題／限制**
+- 取樣間隔大（例如電腦很慢）時，線段可能穿過平台；正常 60 fps 下不會。
+- 編輯器內未顯示上次試玩路線（如有需要，可以之後加「在編輯畫面疊上次路線」）。
+
+**下一步**
+- 沙盒：只試一段、版本比較、試玩摘要（ROADMAP）。
+
+## 2026-11-29 — Claude：沙盒 v0.6 規則卡（進階玩法）
+
+**做了甚麼**
+- 擁有人選擇「規則卡」作進階玩法（D-030）。
+- 新增 `src/rules/vocab.js`（全部詞彙：10 個事件、8 個條件、7 個動作；`defaultRule`、`cleanRule`、`validateRule`、`ruleToText`）、`src/rules/engine.js`（試玩時觸發、`rule_fired` 記錄、生成上限 8 隻）、`src/ui/rulesPanel.js`（右側面板，藥丸形下拉、啟用／只一次切換、白話預覽）。
+- `design/ops.js`：`listRules`、`addRule`、`updateRule`（支援 `{event}`／`{cond}`／`{action}` 捷徑，自動清除無用欄位）、`removeRule`；復原和 `describe()` 包括規則。
+- 設計資料加入 `rules`（`config.js` 載入時丟棄無效規則；設計快照包括規則，改規則會令版本 +1）；telemetry session 加入 `rules`。
+- `PlayScene` 在各事件呼叫 `rules.fire()`，每幀 `rules.update()`；`enemies.js` 支援「停住」（藍色、動畫暫停）和「速度」倍數。
+- `EditScene`：頂部「規則卡」按鈕（顯示張數）、面板開關、地圖上標示觸發線和生成位置。
+
+**怎樣測試**（內置瀏覽器）
+- 介面：新增規則卡 → 改事件為「主角走到第 N 格」（地圖出現第 20 格虛線及標籤）→ 條件改為不設 → 動作改為生成小怪；預覽句子正確。
+- 操作層加兩張卡（收集寶物 → 提示，每次；受傷 → 小怪停住）。試玩：走到第 21 格生成 1 隻飛行怪；收集寶物顯示「提示：做得好」；受傷後 8 隻小怪停住；`rule_fired` 三條記錄齊全；session 含 3 張規則。
+- 驗證：不合法的秒數被拒；給「受傷」事件加 `col` 會被清除。重新載入後規則仍在。console 無錯誤；build 成功。
+
+**已知問題／限制**
+- 設定一個沒有改變的值仍會推入一步復原（無害）。
+- 未有 Blockly 檢視；未有規則卡工作紙。
+
+**下一步**
+- ~~擁有人審閱詞彙~~：擁有人確認詞彙可以（同日）。規則卡工作紙待決定。
+- 沙盒：路線記錄（Session 2 前）。
+
+## 2026-11-29 — Claude：沙盒 v0.5（動作、清晰文字、拖放、設計操作層）
+
+**做了甚麼**
+- **動作（D-026）**：`textures.js` 新增 `FRAMES`（由像素圖衍生的動畫幀）及 `ANIMS`；主角待機／行走／跳躍、無人機、爬行機械、寶物、急救箱、檢查點、尖刺、出口門都會動。`PlayScene`、`EditScene`、`enemies.js` 播放動畫；出口門改為 staticSprite。
+- **清晰文字（D-027）**：移除像素字體及 `@fontsource/dotgothic16`；HUD、提示（toast）、編輯器標籤（`worldLabel` + `syncLabels` 每幀定位）、結果畫面卡全部改為 HTML。
+- **拖放（D-028）**：`EditScene` 重寫拖放：工具列 → 畫面放置（document 層級 pointer 事件、拖曳影像、可否放置以顏色顯示）；畫面物件拖曳移動、拖回工具列刪除；按一下工具列物件作畫筆。寶物工具顯示 n/8。
+- **設計操作層（T-015）**：新增 `src/design/ops.js`，所有修改經此驗證、記錄（含 source）及復原；`window.__ggedu.design` 可供測試，日後供積木系統和 MCP 使用。
+- 修正：試玩最後的提示會留在結果畫面標題上（場景關閉時清除 toast）。
+
+**怎樣測試**（內置瀏覽器 1280×780）
+- 真實滑鼠：由工具列拖飛行怪到畫面（F 3→4，記錄 place）；把它拖回工具列（F 4→3，提示「已刪除飛行怪」）。
+- 編輯器所有物件的動畫在播放（treasure-shine、flyer-fly、walker-walk、heart-pulse、player-idle、spikes-glint、door-locked）。
+- 操作層：血量設 9 被拒；未知變數被拒；在出口門上放寶物被拒；第 9 個寶物被拒；畫筆一筆畫 5 格地面，復原一次全部還原；`describe()` 輸出摘要。
+- 試玩：主角行走／待機／跳躍動畫切換；HTML HUD 正常；死亡後通關，結果卡正常，無殘留提示。console 無錯誤；`npm run build` 成功。
+
+**已知問題／限制**
+- 觸控裝置未測試（拖放用 pointer 事件，理論上支援）。
+- 畫面上的地面／平台方塊不能拖曳（用擦除或畫筆修改）。
+- 欄號尺仍是畫布文字（裝飾用）。
+
+**下一步**
+- 擁有人試用拖放和動作。
+- 路線記錄（Session 2 前）。
+- 進階玩法（規則卡／積木）與 MCP：等擁有人決定（D-029）。
+
+## 2026-11-29 — Claude：課程 v2、GG 仔 agent 規格、沙盒 v0.4（單關、像素風測試室、dark mode 藥丸形）
+
+**做了甚麼**
+- 擁有人與 GPT 寫成課程 v1；擁有人決定：AILit／Pintrich／MDA／ADDIE、單關無 Boss、個人學習單位、評估設計交 Claude、要有科技產品（不接受純紙上試走）。見 DECISIONS D-018 至 D-025。
+- 新增 `course/`：`…_v1.md`（擁有人原檔副本）及 `…_v2.md`（Claude 整合：四項學習成果、個人＋兩人一組流程、沙盒在課程中的用法、設計紀錄、情境題 A／B＋評分準則、對話編碼、評估設計 EQ1–EQ4、ADDIE 時間表、沙盒修改計劃、成品清單、Project Contract 英文草稿）。
+- 新增 `agents/gg-zai.md`：GG 仔作為「有能力的合作者」的獨立規格（系統指令、示範／撤架模式、回覆格式、知識庫、四種假設、示例、私隱、上線前測試清單）。
+- 沙盒 v0.4：
+  - 封存 `src/learning/*`、`src/ui/coachPanel.js`、`src/ui/loopUI.js`、`src/missions.js`、`src/boss.js` → `archive/v0.3-learning-layer/`（附 README）。
+  - 單關：`levels.js` 只剩第 1 關；`SKELETON` 為 P、D；碰出口門（有 KEY）即 STAGE CLEAR；`config.js` 移除 boss，舊存檔只取 `levels[1]`；`state.js` 簡化（`startPlay(game, mode)`）；`telemetry.js` summary 移除 bossHits，匯出不再含學習日誌。
+  - `EditScene` 重寫：無任務／循環／教練；所有物件和工具開放；頂部列（品牌、關卡、設計版本、復原、自己試、同學試玩）。
+  - `bubbles.js`：主角泡泡分「生存」「攻擊」藥丸分頁；修正隱藏列在 `replaceChildren` 顯示為 "null" 的錯誤。
+  - 視覺：`textures.js` 改為文字像素圖（測試員、無人機、爬行機械、數據晶體、急救箱、信標、警示紋尖刺、防爆門、金屬地台、格柵平台、背景網格）；`PlayScene` 加 `drawChamber()`（網格、每 5 格亮線、欄號尺）、像素字 HUD；`EndScene` 改為 STAGE CLEAR／GAME OVER＋死亡地圖（彩色圖例）；`main.js` 啟用 `pixelArt`、先載入 DotGothic16；`style.css` 全面改為 dark mode 藥丸形。
+  - 依賴：`@fontsource/dotgothic16`（OFL）。
+
+**怎樣測試**（內置瀏覽器 1280×780）
+- `npm run build` 成功；console 無錯誤。
+- 歡迎對話框（dark）→ 輸入編號 → 設計模式；精靈以 4 倍放大逐一檢查。
+- 自己試：集齊 8 個寶物 → KEY → 出口門 → STAGE CLEAR（outcome clear，maxTreasures 8）；結果畫面按鈕正常。
+- 泡泡：主角兩個分頁；揀射擊後出現「射擊間隔」；飛行怪 5 列；沒有 "null"。
+- 同學試玩：拒絕與設計者相同的編號；沒有「重新開始」；死亡後 GAME OVER，死亡地圖顯示紅點，只有「試玩完畢，回到設計」。
+
+**已知問題／限制**
+- DotGothic16 未必包含所有繁體字，缺字會以系統字體顯示（字形略有不同）。
+- 像素字在非整數縮放下邊緣可能不均勻。
+- 路線記錄、只試一段、版本比較、試玩摘要尚未做（DESIGN_SPEC §7）。
+- GG 仔未接任何 AI 平台。
+
+**下一步**
+- 擁有人審閱課程 v2 及 `agents/gg-zai.md`，並試玩 v0.4 的新風格。
+- 沙盒：路線記錄（Session 2 前）。
+
+## 2026-11-28 — Claude：暫停開發，重新對齊教學主軸（未改代碼）
+- 擁有人試用 v0.3 後認為：工具「唔係好有用」，而且**沒有以教 AI 素養為主軸**；暫時不要考慮用哪個 AI 模型；要先對齊，再設計。
+- Claude 的初步診斷（待擁有人確認）：
+  1. AI 只是側邊的輔助面板，遊戲機制沙盒和 SRL 流程佔了中心。
+  2. 「防外判」的設計令 AI 永遠不給答案，反而拿走了 AI 素養要練習的選擇（何時、怎樣用 AI；怎樣核對 AI；誰負責決定）。學生沒有機會「管理」AI。
+  3. 規則引擎的回答固定、永遠「正確」，學生沒有需要評估或質疑的 AI 輸出。原 proposal 的 Agency Bursts（質疑 AI、要求理由、自行修正）需要一個真的會給建議、甚至會出錯的 AI。
+- 在對齊之前不再加新功能。下一步：與擁有人逐項對齊——核心學習成果（可觀察的 AI 素養行為）、AI 在工具中的角色、遊戲機制的角色、「有用」對誰而言。
+
+## 2026-11-28 — Claude：v0.3 五步循環、AI 夥伴「GG 仔」（離線規則引擎）、預測校準
+
+**做了甚麼**
+- 新增 `src/learning/journal.js`（學習日誌：每個任務的循環狀態＋事件記錄）、`src/learning/coach.js`（AI 夥伴規則引擎與知識庫）、`src/ui/coachPanel.js`（AI 夥伴面板）、`src/ui/loopUI.js`（步驟列與各張卡、設計日誌）。
+- `EditScene`：頂部列改為五步循環步驟列＋「日誌」；進入任務自動開「先想」；AI 夥伴在「先想」前鎖住；改設定後按任務撤架程度主動質疑；四張提問卡；未問 AI 就試玩會提示（可跳過、記錄）；同學試玩前預測、回來後由同學評分→預測 vs 結果→AI 問落差→我定→回看；「再改一次」回到再問；任務完成後選單顯示 ✓。
+- `missions.js`：每個任務加入 `scaffold`、`focusLevel`、`idea`、`defaultTopic`。
+- `state.js`：`pendingPeer`（同學試玩完回到設計時觸發評分）。`PlayScene`／`EndScene`：同學試玩不可重來。
+- `telemetry.js` 匯出加入 `learning`；教師面板「清除」一併清除學習日誌。
+- `textures.js` 新增 AI 夥伴頭像；`icons.js` 新增圖示。
+
+**為甚麼**
+- 擁有人指出 v0.2 看不到「質疑、AI 意見、SRL、後設認知」——這是整個 project 的核心。決定見 `docs/DECISIONS.md` D-014 至 D-017、T-012。
+
+**怎樣測試**（內置瀏覽器 1280×780，真實滑鼠＋腳本）
+- 歡迎→先想卡（空白提交有錯誤提示）→完成後步驟列 ✓先想、AI 解鎖並以學生的目標問候。
+- 改血量為 1 → GG 仔即時問「一擊即死：你估……」；用自己的說話回答（記錄在 replies）；「質疑我的設計」按設定給出問題。
+- 同學試玩：預測卡（S07）→ 試玩死 3 次 Game Over → 結果畫面只有「填寫感受」→ 評分卡 → 結果卡（死亡 估 2／真 3 準；挫敗 估 2／真 5 有落差；最多死在尖刺；同學意見）→ GG 仔指出「挫敗感」落差並問原因 → 我定（保留）→ 回看 → 步驟全部 ✓；設計日誌顯示準確度；任務選單任務 1 有 ✓。
+- 任務 2：先想自動開啟；未完成先想時按自己試會再開先想；未問 AI 試玩出現提示，「直接試」記錄 `skip_ask`；「再改一次」回到再問（iteration 2）。
+- 無 console 錯誤；`npm run build` 成功。
+
+**已知問題／限制**
+- 修正了：AI 訊息用了與面板相同的 CSS class `coach`，令訊息蓋住面板（改為 `from-coach`／`from-me`）。
+- 修正了：落差問題原本只看死亡次數；現在會指出所有估錯的項目。
+- AI 夥伴是規則引擎，回答固定、不能自由對話；問題字眼由 Claude 草擬，未經擁有人審閱。
+- 若在「落差問題」未回答時重新載入頁面，會直接打開「我定」卡（不影響數據）。
+- 預測未包括通關時間和最難部份；準確度未有趨勢圖。
+
+**下一步**
+- 擁有人試用整個循環，修改 GG 仔的問題字眼和卡片文字。
+- 擁有人決定生成式 AI 平台 → v0.4。
+
+## 2026-11-28 — Claude：v0.2 遊戲內設計介面（maker 式）
+
+**做了甚麼**
+- 新增 `src/scenes/EditScene.js`：遊戲內編輯器。關卡以縮小鏡頭顯示在上下兩條 HTML 工具列之間；點擊物件開設定泡泡；地圖工具（畫地面／平台／尖刺／寶物／檢查點／補血／小怪、擦除、拖曳移動）；機制預覽（路徑、範圍、子彈、隨機）；復原（Ctrl+Z）；試玩前檢查（8 件寶物、起點、門、Boss）；首次開啟輸入設計者編號；「點我設定…」提示。
+- 新增 `src/missions.js`（任務 1–4＋自由設計，各自解鎖的泡泡和工具）、`src/ui/bubbles.js`（`ROW_UI`＋`BUBBLES`）、`src/ui/overlay.js`（HTML overlay、`h()`、toast、modal）、`src/ui/icons.js`（Tabler 圖示）、`src/ui/teacherPanel.js`（隱藏教師面板，`?teacher` 或 Ctrl+Shift+T）。
+- 刪除 `src/ui/panel.js`（學生參數面板）；`config.js` 移除 `SCHEMA`，設計加入 `levels`、`lastPlayed`；飛行怪預設速度 80→70。
+- `state.js`：`startPlay(game, mode, level)`、`restartRun`、`backToEdit`；設計版本在「改過後再試玩」時 +1。
+- `telemetry.js`：schema 2（`mode`、`startLevel`、`levels`、outcome `quit`）。
+- `PlayScene` 讀學生的地圖；右下角試玩列（自己試／同學試玩・編號、重新開始、回到設計）；E 鍵回到設計。`EndScene` 用 session 內的地圖畫死亡位置，加「再玩一次／回到設計」按鈕。
+- `main.js`：ResizeObserver 令畫布跟容器大小；`window.__ggedu` 加入 `startPlay`、`backToEdit`、`restartRun`、`levels`。
+- 依賴：`@tabler/icons`（MIT）。
+
+**為甚麼**
+- 擁有人：學生面對參數面板會放棄，要求所有設定在遊戲畫面內完成（D-010）；敵人同類一齊改（D-011）。
+
+**怎樣測試**（內置瀏覽器，1280×780）
+- 真實滑鼠操作：輸入編號→點主角開泡泡→揀一擊即死（提示及頭上標籤更新）→任務選單切換→點飛行怪→揀波浪及隨機（預覽更新）→任務 3 擦寶物（7/8 紅色）→放寶物（8/8）→第 9 件被擋→拖曳起點→復原→任務 4 點 Boss 泡泡。
+- 腳本：自己試由第 2 關開始；E 回到設計（outcome quit）；同學試玩拒絕與設計者相同的編號；S07 開始、版本 v1→v2；移動過的寶物在遊戲中出現；完整通關到結果畫面；R／E 鍵無錯誤；自由設計可切換第 2 關、工具全部解鎖；教師面板開關。
+- `npm run build` 成功。
+
+**已知問題／限制**
+- 修正了：在試玩中按 R／E 時，場景即時停止後同一格畫面仍讀取已銷毀的物件（PlayScene.update 加守衛）。
+- 復原紀錄只在同一任務內有效（切換任務即清空）。
+- 同學試玩未有預測表和評分表（v0.3）。
+- 試玩只支援鍵盤；未有觸控按鈕。
+- 預設地圖和數值未經真人試玩。
+- 測試時不要用 `import('/src/state.js')`：Vite 熱更新後會得到第二個模組實例（見 AGENTS.md）。
+
+**下一步**
+- 擁有人親自試用 v0.2，回饋泡泡文字、圖示、任務目標字眼。
+- v0.3：五步循環流程、同學試玩前的預測表、試玩後的評分表、預測校準。
+
+## 2026-11-28 — Claude：介面方向轉為遊戲內設計（未改代碼）
+- 擁有人指出：學生面對參數面板會放棄，要求所有設定在遊戲介面內完成（maker 式）。
+- 已記錄為 `docs/DECISIONS.md` D-010；草案寫入 `docs/DESIGN_SPEC.md` §6.1；`docs/ROADMAP.md` 的 v0.2 改為遊戲內設計介面（併入原地圖編輯器），五步循環移到 v0.3。
+- 代碼未改。v0.1 的遊戲核心（PlayScene、enemies、boss、telemetry、config）會保留；要改的是前端：新增設計模式場景、物件泡泡選項、工具列，地圖改為存入設計。
+- 待擁有人決定：敵人設定「同類一齊改」還是「逐隻改」；試玩裝置（電腦或平板）。
+
+## 2026-11-28 — Claude：建立專案框架及 v0.1 可玩沙盒
+
+**做了甚麼**
+- 建立 Vite＋Phaser 3 專案（`package.json`、`index.html`、`src/style.css`、`.gitignore`、`.claude/launch.json`）。
+- 沙盒核心：
+  - `src/levels.js`：AT4 兩關 ASCII 地圖（第 1 關 80×17，8 件寶物、7 隻小怪、2 個檢查點、尖刺、補血、門；第 2 關 30×17 Boss 房）。
+  - `src/scenes/PlayScene.js`：主角移動／可變跳躍高度、單向平台、寶物→鑰匙→門、血量／無敵時間／擊退、死亡／重生（三種模式）、死後寶物掉回原位、檢查點、補血、三種攻擊（踩頭、近戰、射擊）、生存模式、HUD。
+  - `src/enemies.js`：飛行怪（巡邏／波浪／追蹤）、地面怪（巡邏／衝刺／跳躍）、碰撞或子彈攻擊、隨機成份。
+  - `src/boss.js`：Boss 狀態機（預告→衝撞／跳起落地震／射擊彈幕／召喚→停頓）、三種弱點、兩種半血階段、三種「主角死後」規則。
+  - `src/scenes/EndScene.js`：結果畫面，含每關死亡位置圖（熱點圖原型）。
+- `src/config.js`：全部可調變數（`DEFAULT_CONFIG`）及面板 schema。
+- `src/ui/panel.js`：左邊設計面板（設計者／試玩者編號、任務 1、2、4 的變數、進階鎖定、套用並重新開始＝新設計版本、重設、匯出 JSON、清除數據、最近一次試玩摘要）。
+- `src/telemetry.js`、`src/state.js`：試玩事件記錄、摘要、localStorage、匯出。
+- 交接文件：`AGENTS.md`、`CLAUDE.md`、`README.md`、`docs/DESIGN_SPEC.md`、`docs/DECISIONS.md`、`docs/ROADMAP.md`、本日誌。
+
+**為甚麼**
+- 擁有人決定以 AT4 平台遊戲為藍本，並內建可玩沙盒（見 `docs/DECISIONS.md` D-006、D-007）。先做最核心、風險最高的可玩部份。
+
+**怎樣測試**（在內置瀏覽器以 `window.__ggedu` 腳本測試，console 無錯誤）
+- `npm run build` 成功（Phaser bundle 約 1.2 MB 的 chunk size 警告可忽略）。
+- 完整流程：8 件寶物→鑰匙→門開→第 2 關→擊敗 Boss→結果畫面；summary `outcome: clear`、`maxTreasures: 8`。
+- 死後寶物掉回原位（8 件重新出現、鑰匙消失）、檢查點重生、命數歸零→Game Over。
+- 非預設設定冒煙測試：一擊即死、無限命、原地重生、射擊、追蹤飛行怪＋子彈、會跳地面怪、隨機 60%、Boss 跳躍＋召喚、只在停頓時可打、半血轉換、死後減血 → 無錯誤。
+- 不能攻擊 → Boss 房出現 45 秒生存計時。
+- 面板：改設定→出現「有未套用的改動」→套用→版本 v2、localStorage 已存、HUD 心數按新血量。
+- 鍵盤：→ 移動約 100 px／0.5 秒；空白鍵跳起並落地。
+
+**已知問題／限制**
+- 未有任務流程（五步循環）、預測表、評分表、AI 夥伴、自適應規則、地圖編輯器、版本比較、教師總覽。
+- 平衡未經真人試玩：地圖難度、Boss 數值都是初步數字。
+- 結果畫面的死亡位置是簡單紅點，未做真正熱點圖或版本疊加。
+- 只支援鍵盤操作。
+- 這個 repo 位於不記錄檔案擁有權的磁碟，git 會報 "dubious ownership"；可用 `git -c safe.directory=E:/7000/GGEdu <指令>`，或由擁有人自行加入全域 safe.directory。
+
+**下一步**（見 `docs/ROADMAP.md` v0.2）
+- 五步循環的任務流程畫面＋預測表＋評分表＋預測校準。這是後設認知的核心，應先於 AI 夥伴。

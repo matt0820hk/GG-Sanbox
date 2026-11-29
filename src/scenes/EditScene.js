@@ -1,0 +1,729 @@
+// The in-game editor ("design mode") of the playtest sandbox.
+//
+// Interaction (D-028, owner: "everything can be dragged from the bottom onto the main screen"):
+//   * drag any toolbar item onto the stage to place it;
+//   * drag an object on the stage to move it; drop it on the toolbar to delete it;
+//   * click the protagonist / an enemy to open its settings bubble;
+//   * click a toolbar item (without dragging) to use it as a brush: click or drag on the stage to paint.
+// Every change goes through the design-operations layer (src/design/ops.js), never directly into state.
+//
+// Layout (game pixels): top bar 0–48 (HTML), stage view 48–488 (Phaser camera, zoomed out), toolbar 488–544 (HTML).
+// All text over the stage is HTML (crisp), positioned from world coordinates every frame (syncLabels).
+
+import Phaser from 'phaser';
+import { appTabs } from '../ui/tabs.js';
+import { platformMode, fetchSessionsFor } from '../platform/store.js';
+import { state, saveUi, saveDesignSoon, startPlay } from '../state.js';
+import { TILE, SKELETON, parseLevel, countChar } from '../levels.js';
+import * as ops from '../design/ops.js';
+import { buildBubble } from '../ui/bubbles.js';
+import { createRulesPanel } from '../ui/rulesPanel.js';
+import { createComparePanel } from '../ui/comparePanel.js';
+import { h, addToOverlay, clearOverlay, toast, modal, clientToGame } from '../ui/overlay.js';
+import { icon } from '../ui/icons.js';
+import { BG_COLOR, drawChamber } from './PlayScene.js';
+
+const BAR_TOP = 48;
+const BAR_BOTTOM = 56;
+const VIEW_H = 544 - BAR_TOP - BAR_BOTTOM;
+const LEVEL = 1;
+
+export const TOOLS = {
+  select: { label: '選取', icon: 'hand-finger' },
+  ground: { label: '地面', char: '#', tex: 'groundTop' },
+  platform: { label: '平台', char: '=', tex: 'platform' },
+  spikes: { label: '尖刺', char: '^', tex: 'spikes' },
+  treasure: { label: '寶物', char: 'T', tex: 'treasure' },
+  checkpoint: { label: '檢查點', char: 'C', tex: 'checkpointOn' },
+  heart: { label: '補血', char: 'H', tex: 'heart' },
+  flying: { label: '飛行怪', char: 'F', tex: 'flyer' },
+  walking: { label: '地面怪', char: 'W', tex: 'walker' },
+  erase: { label: '擦除', char: '.', icon: 'eraser' },
+};
+
+const TYPE_OF = { P: 'player', F: 'flying', W: 'walking' };
+const TYPE_NAME = { player: '主角', flying: '飛行怪', walking: '地面怪' };
+const SPRITE = {
+  // char: [texture, animation, y offset inside the cell]
+  T: ['treasure', 'treasure-shine', 16],
+  '^': ['spikes', 'spikes-glint', 24],
+  H: ['heart', 'heart-pulse', 16],
+  C: ['checkpointOff', null, 12],
+  D: ['doorLocked', 'door-locked', 0],
+  F: ['flyer', 'flyer-fly', 16],
+  W: ['walker', 'walker-walk', 20],
+  P: ['player', 'player-idle', 17],
+};
+
+export class EditScene extends Phaser.Scene {
+  constructor() {
+    super('Edit');
+  }
+
+  create() {
+    this.tool = 'select';
+    this.tileImages = [];
+    this.objects = []; // { ch, col, row, sprite }
+    this.wLabels = []; // { el, x, y } HTML labels anchored to world positions
+    this.bubble = null;
+    this.selected = null;
+    this.selectedPos = null;
+    this.painting = null;
+    this.pan = null;
+    this.docDrag = null;
+    this.ghost = null;
+
+    const cam = this.cameras.main;
+    cam.setViewport(0, BAR_TOP, 960, VIEW_H);
+    cam.setZoom(VIEW_H / 544);
+    cam.setBackgroundColor(BG_COLOR);
+
+    this.lvl = parseLevel(this.rows);
+    drawChamber(this, this.lvl);
+    this.previewG = this.add.graphics().setDepth(5);
+    this.hoverG = this.add.graphics().setDepth(30);
+
+    this.rebuild(true);
+    this.setupInput();
+    this.buildBars();
+    const unsub = ops.onChange((op) => this.onDesignChanged(op));
+    this.events.once('shutdown', () => {
+      unsub();
+      this.endDocDrag();
+      if (this.rulesPanel) this.rulesPanel.close();
+      this.rulesPanel = null;
+      if (this.comparePanel) this.comparePanel.close();
+      this.comparePanel = null;
+      this.input.keyboard.enabled = true;
+      clearOverlay('Edit');
+    });
+
+    if (!state.design.designerId) this.showWelcome();
+  }
+
+  get rows() {
+    return state.design.levels[LEVEL];
+  }
+
+  onDesignChanged(op) {
+    this.rebuild();
+    this.refreshStatus();
+    if (this.selectedPos) {
+      this.selected = this.objects.find((o) => o.col === this.selectedPos.col && o.row === this.selectedPos.row) || null;
+      if (this.selected) this.drawSelection();
+      else this.closeBubble();
+    }
+    if (op.op === 'set') this.flashType(op.key.split('.')[0]);
+  }
+
+  // ---------- drawing the stage ----------
+
+  rebuild(first = false) {
+    for (const o of this.tileImages) o.destroy();
+    for (const o of this.objects) o.sprite.destroy();
+    this.tileImages = [];
+    this.objects = [];
+    const lvl = parseLevel(this.rows);
+    this.lvl = lvl;
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, lvl.width * TILE, lvl.height * TILE);
+    if (first) cam.setScroll(0, 0);
+
+    for (let r = 0; r < lvl.height; r++) {
+      for (let c = 0; c < lvl.width; c++) {
+        const t = lvl.grid[r][c];
+        if (t === '#') this.tileImages.push(this.add.image(c * TILE + 16, r * TILE + 16, lvl.tileAt(c, r - 1) !== '#' ? 'groundTop' : 'ground').setDepth(2));
+        else if (t === '=') this.tileImages.push(this.add.image(c * TILE + 16, r * TILE + 6, 'platform').setDepth(2));
+        else if (SPRITE[t]) this.addObjectSprite(t, c, r);
+      }
+    }
+    this.drawPreviews();
+  }
+
+  addObjectSprite(ch, c, r) {
+    const [tex, anim, oy] = SPRITE[ch];
+    const x = c * TILE + 16;
+    let y = r * TILE + oy;
+    if (ch === 'D') y = (r + 1) * TILE - 32;
+    const s = this.add.sprite(x, y, tex).setDepth(ch === 'P' ? 8 : 6);
+    if (anim) s.play({ key: anim, startFrame: Phaser.Math.Between(0, 1) });
+    if (ch === 'C' && state.design.config.player.respawn !== 'checkpoint') s.setAlpha(0.35);
+    this.objects.push({ ch, col: c, row: r, sprite: s });
+  }
+
+  worldLabel(x, y, text, cls = '') {
+    const el = h('div', { class: `world-label ${cls}` }, text);
+    addToOverlay(el, 'Edit');
+    this.wLabels.push({ el, x, y });
+    return el;
+  }
+
+  /** Keep HTML labels glued to their world positions (called every frame). */
+  syncLabels() {
+    if (!this.wLabels.length) return;
+    const cam = this.cameras.main;
+    for (const l of this.wLabels) {
+      const sx = cam.x + (l.x - cam.worldView.x) * cam.zoom;
+      const sy = cam.y + (l.y - cam.worldView.y) * cam.zoom;
+      const visible = sx > 0 && sx < 960 && sy > BAR_TOP + 10 && sy < BAR_TOP + VIEW_H;
+      l.el.style.display = visible ? '' : 'none';
+      l.el.style.left = `${sx}px`;
+      l.el.style.top = `${sy}px`;
+    }
+  }
+
+  /** Visualise mechanics in the editor so students can predict Dynamics before playing. */
+  drawPreviews() {
+    const g = this.previewG.clear();
+    for (const l of this.wLabels) l.el.remove();
+    this.wLabels = [];
+    const cfg = state.design.config;
+    const lives = cfg.player.lives === -1 ? '∞' : cfg.player.lives;
+    for (const o of this.objects) {
+      const { x, y } = o.sprite;
+      if (o.ch === 'F') {
+        const c = cfg.flying;
+        g.lineStyle(2, 0x9d7cf6, 0.8);
+        if (c.movement === 'patrol') {
+          g.lineBetween(x - 96, y, x + 96, y);
+          g.fillStyle(0x9d7cf6, 0.8).fillTriangle(x - 104, y, x - 92, y - 6, x - 92, y + 6).fillTriangle(x + 104, y, x + 92, y - 6, x + 92, y + 6);
+        } else if (c.movement === 'wave') {
+          g.beginPath();
+          for (let dx = -96; dx <= 96; dx += 4) {
+            const yy = y + Math.sin(dx / 30) * 40;
+            if (dx === -96) g.moveTo(x + dx, yy);
+            else g.lineTo(x + dx, yy);
+          }
+          g.strokePath();
+        } else {
+          g.fillStyle(0x9d7cf6, 0.06).fillCircle(x, y, 320);
+          g.lineStyle(2, 0x9d7cf6, 0.45).strokeCircle(x, y, 320);
+        }
+        this.drawAttackAndRandom(g, x, y, c);
+      } else if (o.ch === 'W') {
+        const c = cfg.walking;
+        if (c.movement === 'charge') {
+          g.fillStyle(0xff6b6b, 0.1).fillRect(x - 260, y - 36, 520, 48);
+          g.lineStyle(2, 0xff6b6b, 0.45).strokeRect(x - 260, y - 36, 520, 48);
+        } else if (c.movement === 'jump') {
+          g.lineStyle(2, 0xff6b6b, 0.75);
+          g.beginPath();
+          g.arc(x, y + 4, 34, Math.PI, 0, false);
+          g.strokePath();
+        } else {
+          g.lineStyle(2, 0xff6b6b, 0.75).lineBetween(x - 44, y + 14, x + 44, y + 14);
+          g.fillStyle(0xff6b6b, 0.75).fillTriangle(x - 52, y + 14, x - 42, y + 9, x - 42, y + 19).fillTriangle(x + 52, y + 14, x + 42, y + 9, x + 42, y + 19);
+        }
+        this.drawAttackAndRandom(g, x, y, c);
+      } else if (o.ch === 'P') {
+        this.worldLabel(x, y - 20, `HP ${cfg.player.maxHp}・命 ${lives}`);
+      } else if (o.ch === 'C' && cfg.player.respawn !== 'checkpoint') {
+        this.worldLabel(x, y - 24, '未啟用', 'muted');
+      }
+    }
+    // Rule cards tied to a map column: show where they trigger / spawn.
+    (state.design.rules || []).forEach((rule, i) => {
+      if (!rule.enabled) return;
+      const H = this.lvl.height * TILE;
+      let labelY = 64;
+      for (const c of rule.if) {
+        if (c.id !== 'reach' && c.id !== 'where') continue;
+        const rx = c.col * TILE;
+        g.fillStyle(0x4fd1c5, 0.7);
+        for (let yy = 0; yy < H; yy += 24) g.fillRect(rx - 1, yy, 3, 12);
+        const what = c.id === 'reach' ? '走到這裏' : c.side === 'right' ? '這裏或以右' : '這裏以左';
+        this.worldLabel(rx, labelY, `規則 ${i + 1}：${what}`, 'rule');
+        labelY += 26;
+      }
+      for (const e of rule.then) {
+        if (e.id === 'spawn' && e.where === 'col') {
+          const sx = e.col * TILE + 16;
+          const sy = e.what === 'F' ? 6 * TILE : 13 * TILE;
+          g.lineStyle(2, 0xff8a3d, 0.9).strokeCircle(sx, sy, 18);
+          this.worldLabel(sx, sy - 22, `規則 ${i + 1}：生成`, 'rule spawn');
+        } else if (e.id === 'teleport' && e.to === 'col') {
+          const tx = e.col * TILE + 16;
+          g.lineStyle(2, 0x9d7cf6, 0.9).strokeCircle(tx, 12 * TILE, 18);
+          this.worldLabel(tx, 12 * TILE - 22, `規則 ${i + 1}：傳送到這裏`, 'rule teleport');
+        }
+      }
+    });
+    // "Click me" invitations, until the student has opened that object's bubble once.
+    for (const type of ['player', 'flying', 'walking']) {
+      if (state.ui.seen[type]) continue;
+      const o = this.objects.filter((ob) => TYPE_OF[ob.ch] === type).sort((a, b) => a.col - b.col)[0];
+      if (o) this.worldLabel(o.sprite.x, o.sprite.y - (type === 'player' ? 44 : 30), `點我設定${TYPE_NAME[type]}`, 'invite');
+    }
+    this.syncLabels();
+  }
+
+  drawAttackAndRandom(g, x, y, c) {
+    if (c.attack === 'shoot') g.fillStyle(0xff8a3d, 1).fillRect(x + 16, y - 18, 6, 6).fillRect(x + 28, y - 22, 4, 4);
+    if (c.randomness > 0) this.worldLabel(x - 18, y - 14, '?'.repeat(Math.max(1, Math.round(c.randomness / 34))), 'random');
+  }
+
+  // ---------- input on the stage (canvas) ----------
+
+  setupInput() {
+    this.input.mouse.disableContextMenu();
+    this.input.on('pointerdown', (p) => this.onDown(p));
+    this.input.on('pointermove', (p) => this.onMove(p));
+    this.input.on('pointerup', () => this.onUp());
+    this.input.on('gameout', () => !this.docDrag && this.hoverG.clear());
+    this.input.on('wheel', (p, over, dx, dy) => this.scrollBy((dx + dy) * 0.8));
+    this.keys = this.input.keyboard.addKeys({ left: 'LEFT', right: 'RIGHT', a: 'A', d: 'D' }, false);
+    this.input.keyboard.on('keydown-Z', (e) => (e.ctrlKey || e.metaKey) && this.undo());
+    this.input.keyboard.on('keydown-ESC', () => {
+      this.closeBubble();
+      this.endDocDrag();
+      this.rebuild();
+    });
+  }
+
+  update(time, delta) {
+    const k = this.keys;
+    const sp = 0.7 * delta;
+    if (k.left.isDown || k.a.isDown) this.scrollBy(-sp);
+    if (k.right.isDown || k.d.isDown) this.scrollBy(sp);
+    this.syncLabels();
+  }
+
+  scrollBy(dx) {
+    this.cameras.main.scrollX += dx;
+    if (this.bubble) this.closeBubble();
+  }
+
+  /** Stage cell under a game-pixel position, or null when outside the stage view. */
+  cellAtGame(gx, gy) {
+    if (gy < BAR_TOP || gy > BAR_TOP + VIEW_H || gx < 0 || gx > 960) return null;
+    const wp = this.cameras.main.getWorldPoint(gx, gy);
+    const col = Math.floor(wp.x / TILE);
+    const row = Math.floor(wp.y / TILE);
+    if (col < 0 || row < 0 || col >= this.lvl.width || row >= this.lvl.height) return null;
+    return { col, row, wx: wp.x, wy: wp.y };
+  }
+
+  objectAt(wx, wy) {
+    const order = [...this.objects].sort((a, b) => b.sprite.depth - a.sprite.depth);
+    return order.find((o) => o.sprite.getBounds().contains(wx, wy)) || null;
+  }
+
+  onDown(p) {
+    if (this.docDrag) return;
+    if (p.rightButtonDown() || p.middleButtonDown()) {
+      this.pan = { x: p.x, scroll: this.cameras.main.scrollX };
+      return;
+    }
+    const cell = this.cellAtGame(p.x, p.y);
+    if (!cell) return;
+    if (this.tool === 'select') {
+      const hit = this.objectAt(cell.wx, cell.wy);
+      if (hit) this.beginObjectDrag(hit, p.event);
+      else this.closeBubble();
+      return;
+    }
+    // brush mode
+    this.closeBubble();
+    ops.beginStroke();
+    this.painting = { last: null, warned: false };
+    this.paintAt(cell);
+  }
+
+  onMove(p) {
+    if (this.docDrag) return;
+    if (this.pan) {
+      const cam = this.cameras.main;
+      cam.scrollX = this.pan.scroll - (p.x - this.pan.x) / cam.zoom;
+      return;
+    }
+    const cell = this.cellAtGame(p.x, p.y);
+    this.drawHover(cell);
+    if (cell && this.painting) {
+      const key = `${cell.col},${cell.row}`;
+      if (key !== this.painting.last) this.paintAt(cell);
+    }
+  }
+
+  onUp() {
+    this.pan = null;
+    this.painting = null;
+  }
+
+  paintAt(cell) {
+    this.painting.last = `${cell.col},${cell.row}`;
+    const r = ops.paint(TOOLS[this.tool].char, cell.col, cell.row);
+    if (!r.ok && !this.painting.warned) {
+      this.painting.warned = true;
+      toast(r.reason);
+    }
+  }
+
+  drawHover(cell) {
+    const g = this.hoverG.clear();
+    if (!cell) return;
+    if (this.tool === 'select') {
+      const o = this.objectAt(cell.wx, cell.wy);
+      if (o) {
+        const b = o.sprite.getBounds();
+        g.lineStyle(2, 0x4fd1c5, 1).strokeRect(b.x - 4, b.y - 4, b.width + 8, b.height + 8);
+      }
+      return;
+    }
+    const ch = TOOLS[this.tool].char;
+    this.drawCellHover(cell, ch === '.' ? true : ops.canPlace(ch, cell.col, cell.row).ok);
+  }
+
+  drawCellHover(cell, okToPlace) {
+    this.hoverG.clear().lineStyle(2, okToPlace ? 0x4fd1c5 : 0xff4d4f, 1).strokeRect(cell.col * TILE, cell.row * TILE, TILE, TILE);
+  }
+
+  // ---------- drag & drop (document-level pointer events, so drags can cross the HTML bars) ----------
+
+  endDocDrag() {
+    if (this.docDrag) {
+      document.removeEventListener('pointermove', this.docDrag.move);
+      document.removeEventListener('pointerup', this.docDrag.up);
+      this.docDrag = null;
+    }
+    if (this.ghost) this.ghost.remove();
+    this.ghost = null;
+    if (this.bottomEl) this.bottomEl.classList.remove('drop-delete');
+    this.hoverG.clear();
+  }
+
+  listenDoc(move, up) {
+    this.docDrag = { move, up };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+  }
+
+  /** Pointer down on a toolbar item: drag → place on the stage; plain click → choose it as the brush. */
+  onToolPointerDown(e, key) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const t = TOOLS[key];
+    const draggable = t.char && t.char !== '.';
+    const start = { x: e.clientX, y: e.clientY };
+    let dragging = false;
+    const move = (ev) => {
+      if (!dragging && draggable && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 6) {
+        dragging = true;
+        this.closeBubble();
+        const ghost = h('img', { class: 'drag-ghost', src: this.textures.getBase64(t.tex), alt: '' });
+        const src = this.textures.get(t.tex).getSourceImage();
+        ghost.style.width = `${src.width}px`;
+        ghost.style.height = `${src.height}px`;
+        this.ghost = addToOverlay(ghost, 'Edit');
+      }
+      if (!dragging) return;
+      const { gx, gy } = clientToGame(ev.clientX, ev.clientY);
+      this.ghost.style.left = `${gx}px`;
+      this.ghost.style.top = `${gy}px`;
+      const cell = this.cellAtGame(gx, gy);
+      if (cell) {
+        const v = ops.canPlace(t.char, cell.col, cell.row);
+        this.drawCellHover(cell, v.ok);
+        this.ghost.classList.toggle('bad', !v.ok);
+      } else {
+        this.hoverG.clear();
+        this.ghost.classList.remove('bad');
+      }
+    };
+    const up = (ev) => {
+      const wasDragging = dragging;
+      let cell = null;
+      if (wasDragging) {
+        const { gx, gy } = clientToGame(ev.clientX, ev.clientY);
+        cell = this.cellAtGame(gx, gy);
+      }
+      this.endDocDrag();
+      if (!wasDragging) {
+        this.selectTool(key);
+        return;
+      }
+      if (!cell) return;
+      const r = ops.place(t.char, cell.col, cell.row);
+      if (!r.ok) toast(r.reason);
+    };
+    this.listenDoc(move, up);
+  }
+
+  /** Pointer down on a stage object: drag → move (or drop on the toolbar to delete); plain click → settings. */
+  beginObjectDrag(obj, startEv) {
+    const start = { x: startEv.clientX, y: startEv.clientY };
+    let moved = false;
+    let target = null;
+    const deletable = !SKELETON.has(obj.ch);
+    const move = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 6) {
+        moved = true;
+        this.closeBubble();
+        obj.sprite.setAlpha(0.75).setDepth(40);
+      }
+      if (!moved) return;
+      const { gx, gy } = clientToGame(ev.clientX, ev.clientY);
+      const overBin = gy > BAR_TOP + VIEW_H;
+      this.bottomEl.classList.toggle('drop-delete', overBin && deletable);
+      const cell = this.cellAtGame(gx, gy);
+      if (cell) {
+        target = cell;
+        obj.sprite.setPosition(cell.col * TILE + 16, cell.row * TILE + 16);
+        this.drawCellHover(cell, true);
+      } else {
+        target = overBin ? 'bin' : null;
+        this.hoverG.clear();
+      }
+    };
+    const up = () => {
+      this.endDocDrag();
+      if (!moved) {
+        if (TYPE_OF[obj.ch]) this.openBubbleFor(obj);
+        else toast(`拖曳可以移動${ops.NAMES[obj.ch]}；拖到下方工具列可以刪除`, 1800);
+        return;
+      }
+      let r = { ok: true };
+      if (target === 'bin') {
+        r = ops.remove(obj.col, obj.row);
+        if (r.ok) toast(`已刪除${ops.NAMES[obj.ch]}`, 1000);
+      } else if (target) {
+        r = ops.move({ col: obj.col, row: obj.row }, { col: target.col, row: target.row });
+      }
+      if (!r.ok) toast(r.reason);
+      if (!r.ok || !target || (target !== 'bin' && target.col === obj.col && target.row === obj.row)) this.rebuild(); // snap back
+    };
+    this.listenDoc(move, up);
+  }
+
+  selectTool(key) {
+    this.tool = key;
+    this.closeBubble();
+    for (const b of this.bottomEl.querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.tool === key);
+    if (key !== 'select') toast(key === 'erase' ? '擦除：在畫面點擊或拖過要刪除的地方' : `畫筆：在畫面點擊或拖曳，畫出${TOOLS[key].label}`, 1600);
+  }
+
+  undo() {
+    const r = ops.undo();
+    toast(r.ok ? '已復原上一步' : r.reason, 900);
+  }
+
+  // ---------- settings bubbles ----------
+
+  openBubbleFor(obj) {
+    const type = TYPE_OF[obj.ch];
+    if (!type) return;
+    this.closeBubble();
+    if (!state.ui.seen[type]) {
+      state.ui.seen[type] = true;
+      saveUi();
+      this.drawPreviews();
+    }
+    this.selected = obj;
+    this.selectedPos = { col: obj.col, row: obj.row };
+    const bubble = buildBubble({
+      type,
+      getCfg: () => state.design.config,
+      onChange: (key, value) => {
+        const r = ops.setVariable(key, value);
+        if (!r.ok) toast(r.reason);
+      },
+      onClose: () => this.closeBubble(),
+    });
+    addToOverlay(bubble, 'Edit');
+    this.bubble = bubble;
+    this.positionBubble();
+    this.drawSelection();
+  }
+
+  positionBubble() {
+    if (!this.bubble || !this.selected) return;
+    const cam = this.cameras.main;
+    cam.preRender(); // make sure worldView is current
+    const s = this.selected.sprite;
+    const sx = cam.x + (s.x - cam.worldView.x) * cam.zoom;
+    const sy = cam.y + (s.y - cam.worldView.y) * cam.zoom;
+    const w = this.bubble.offsetWidth || 300;
+    const hgt = this.bubble.offsetHeight || 200;
+    const maxRight = this.rulesPanel ? 960 - 450 : 950; // keep clear of the rule-card drawer
+    const left = sx + 40 + w < maxRight ? sx + 40 : Math.max(8, sx - 40 - w);
+    const top = Math.min(Math.max(BAR_TOP + 6, sy - hgt / 2), BAR_TOP + VIEW_H - hgt - 6);
+    this.bubble.style.left = `${left}px`;
+    this.bubble.style.top = `${Math.max(BAR_TOP + 6, top)}px`;
+  }
+
+  drawSelection() {
+    if (this.selRing) this.selRing.destroy();
+    this.selRing = null;
+    if (!this.selected) return;
+    const b = this.selected.sprite.getBounds();
+    this.selRing = this.add.graphics().setDepth(29);
+    this.selRing.lineStyle(2, 0x4fd1c5, 1).strokeRect(b.x - 6, b.y - 6, b.width + 12, b.height + 12);
+  }
+
+  closeBubble() {
+    if (this.bubble) this.bubble.remove();
+    this.bubble = null;
+    this.selected = null;
+    this.selectedPos = null;
+    if (this.selRing) this.selRing.destroy();
+    this.selRing = null;
+  }
+
+  flashType(type) {
+    const targets = this.objects.filter((o) => TYPE_OF[o.ch] === type).map((o) => o.sprite);
+    if (targets.length > 1) this.tweens.add({ targets, alpha: 0.25, yoyo: true, duration: 140, repeat: 1 });
+  }
+
+  // ---------- HTML bars ----------
+
+  buildBars() {
+    this.versionEl = h('span', { class: 'pill-badge' });
+    const top = h(
+      'div',
+      { class: 'ed-top' },
+      appTabs(this.game, 'Edit'),
+      this.versionEl,
+      h('span', { class: 'spacer' }),
+      (this.rulesBtn = h(
+        'button',
+        { class: 'btn', title: '規則卡（進階）：如果…就…', 'aria-pressed': 'false', onclick: () => this.toggleRules() },
+        h('span', { html: icon('list-details', 16) }),
+        '規則卡',
+        (this.rulesCount = h('span', { class: 'count' })),
+      )),
+      h('button', { class: 'btn', title: '比較兩個版本：改了甚麼、試玩數據', onclick: () => this.toggleCompare() }, h('span', { html: icon('switch-horizontal', 16) }), '比較版本'),
+      h('button', { class: 'btn', title: '復原（Ctrl+Z）', onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 16) }), '復原'),
+      h('button', { class: 'btn', onclick: () => this.playSelf() }, h('span', { html: icon('player-play', 16) }), '自己試'),
+      h('button', { class: 'btn primary', onclick: () => this.playPeer() }, h('span', { html: icon('users', 16) }), '同學試玩'),
+    );
+    addToOverlay(top, 'Edit');
+
+    this.treasureBadge = h('span', { class: 'tool-badge' });
+    const tools = Object.entries(TOOLS).map(([key, t]) => {
+      const img = t.tex ? h('img', { src: this.textures.getBase64(t.tex), alt: '', draggable: 'false' }) : h('span', { html: icon(t.icon, 20) });
+      return h(
+        'button',
+        {
+          class: `tool${key === this.tool ? ' on' : ''}${t.char && t.char !== '.' ? ' draggable' : ''}`,
+          'data-tool': key,
+          title: t.char && t.char !== '.' ? `${t.label}：拖到畫面放置，或按一下作畫筆` : t.label,
+          onpointerdown: (e) => this.onToolPointerDown(e, key),
+          onkeydown: (e) => (e.key === 'Enter' || e.key === ' ') && this.selectTool(key),
+        },
+        h('span', { class: 'tool-img' }, img, key === 'treasure' ? this.treasureBadge : null),
+        h('span', { class: 'tool-label' }, t.label),
+      );
+    });
+    this.statusEl = h('div', { class: 'ed-status' });
+    this.bottomEl = h(
+      'div',
+      { class: 'ed-bottom' },
+      h('div', { class: 'ed-tools' }, tools),
+      this.statusEl,
+      h('div', { class: 'drop-delete-hint', 'aria-hidden': 'true' }, h('span', { html: icon('eraser', 18) }), '放開即刪除'),
+    );
+    addToOverlay(this.bottomEl, 'Edit');
+    this.refreshStatus();
+  }
+
+  refreshStatus() {
+    if (!this.statusEl) return;
+    const n = countChar(this.rows, 'T');
+    this.treasureBadge.textContent = `${n}/8`;
+    this.treasureBadge.classList.toggle('bad', n !== 8);
+    this.statusEl.replaceChildren(h('span', { class: 'ed-hint' }, '拖到畫面放置・拖回這裏刪除・點擊主角或小怪改設定・每次只改一項'));
+    if (this.versionEl) this.versionEl.textContent = `設計 v${state.design.version}`;
+    if (this.rulesCount) {
+      const n = (state.design.rules || []).length;
+      this.rulesCount.textContent = n ? String(n) : '';
+      this.rulesCount.style.display = n ? '' : 'none';
+    }
+  }
+
+  toggleRules() {
+    if (this.rulesPanel) {
+      this.rulesPanel.close();
+      this.rulesPanel = null;
+    } else {
+      this.closeBubble();
+      this.rulesPanel = createRulesPanel({ owner: 'Edit', onClose: () => this.toggleRules() });
+    }
+    this.rulesBtn.classList.toggle('on', !!this.rulesPanel);
+    this.rulesBtn.setAttribute('aria-pressed', String(!!this.rulesPanel));
+  }
+
+  /** Version comparison covers the editor; editor keys (scroll, Ctrl+Z) are off while it is open. */
+  async toggleCompare() {
+    if (this.comparePanel) {
+      this.comparePanel.close();
+      this.comparePanel = null;
+      this.input.keyboard.enabled = true;
+      return;
+    }
+    if (this.compareLoading) return;
+    this.closeBubble();
+    if (this.rulesPanel) this.toggleRules();
+    // Classmates' playtests on the 作品平台 (cloud) are fetched first, so they count as peer playtests here.
+    let extra = [];
+    if (platformMode() === 'cloud' && state.design.designerId) {
+      this.compareLoading = true;
+      toast('正在取回作品平台的試玩數據…', 1500);
+      try {
+        extra = await fetchSessionsFor(state.design.designerId);
+      } catch {
+        toast('未能連接作品平台：只顯示這部電腦的試玩數據', 2600);
+      }
+      this.compareLoading = false;
+      if (!this.sys.isActive() || this.comparePanel) return;
+    }
+    this.input.keyboard.enabled = false;
+    this.comparePanel = createComparePanel({ owner: 'Edit', designerId: state.design.designerId, extraSessions: extra, onClose: () => this.toggleCompare() });
+  }
+
+  // ---------- play ----------
+
+  playSelf() {
+    const issues = ops.validate();
+    if (issues.length) return toast(issues[0], 2600);
+    startPlay(this.game, 'self');
+  }
+
+  playPeer() {
+    const issues = ops.validate();
+    if (issues.length) return toast(issues[0], 2600);
+    this.closeBubble();
+    modal({
+      owner: 'Edit',
+      title: '同學試玩',
+      body: '請試玩的同學輸入編號。只玩一次、不可以重來；試玩時不要提示，留意他去了哪裏、在哪裏停下或死亡。試完問他：「你頭先點解咁做？」「當時覺得點？」',
+      inputLabel: '試玩同學的編號',
+      placeholder: '例如 S07',
+      okText: '開始試玩',
+      cancelText: '取消',
+      onOk: (v) => {
+        if (!v) return '請先輸入試玩同學的編號';
+        if (v === state.design.designerId) return '試玩者要是另一位同學（編號不可以和設計者相同）';
+        state.testerId = v;
+        startPlay(this.game, 'peer');
+        return '';
+      },
+    });
+  }
+
+  showWelcome() {
+    modal({
+      owner: 'Edit',
+      title: '歡迎來到 GGEdu 測試室',
+      body: '你會設計一個單關平台遊戲：集齊 8 個寶物換取 KEY，再到出口門通關。把下方的物件拖到畫面，點擊主角或小怪改規則，然後請同學試玩，用證據判斷你的設計。先輸入老師給你的編號。',
+      inputLabel: '你的編號',
+      placeholder: '例如 S01',
+      okText: '開始設計',
+      onOk: (v) => {
+        if (!v) return '請先輸入編號';
+        state.design.designerId = v;
+        saveDesignSoon();
+        this.refreshStatus();
+        return '';
+      },
+    });
+  }
+}
