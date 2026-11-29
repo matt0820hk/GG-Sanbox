@@ -16,6 +16,10 @@ HKU MSc(TDLL) TDLL7000 Capstone（Development & Evaluation Project）的產品�
 
 ## 試玩沙盒
 
+網上版：https://matt0820hk.github.io/GG-Sanbox/ （push 到 `main` 自動更新；未設定雲端，作品平台是本機示範模式）
+
+本機開發：
+
 ```bash
 npm install
 npm run dev

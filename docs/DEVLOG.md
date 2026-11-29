@@ -13,6 +13,27 @@
 
 ---
 
+## 2026-11-29 — Claude：放上 GitHub，網站上線（GitHub Pages）
+
+**做了甚麼**（擁有人要求 push 上 GitHub）
+- 擁有人選擇：Public repository（免費 Pages 需要）、名稱「GG Sanbox」（GitHub 轉為 `GG-Sanbox`）、commit 作者用 GitHub 私人電郵。
+- 在擁有人的 Chrome（擁有人自己用 Google 登入 GitHub）建立 https://github.com/matt0820hk/GG-Sanbox （空白，不加 README）。
+- 本機 git：分支改名 `main`；作者只設在這個 repository 的本機設定（`matt0820hk`，GitHub no-reply 電郵），沒有改全域設定；第一個 commit `e12bdd0`（54 個檔案，v0.10）；remote `origin`。
+- push：Claude 的 shell 不能彈出登入視窗，改在擁有人的終端機執行，擁有人在 Git Credential Manager 授權一次（之後 push 不用再登入）。
+- Settings → Pages → Source 設為 GitHub Actions。
+- 文件：ROADMAP（部署、repository 完成）、AGENTS（repository、網站網址、push 即部署）、README（網上版網址）、PLATFORM_SETUP（第 1–2 步已完成）。
+
+**怎樣測試**
+- push 前檢查全部 54 個檔案：沒有密碼、key、姓名或電郵；`.env*`（除 `.env.example`）及 `.claude/settings.local.json` 已被 ignore。
+- 第一次 workflow run #1：build、deploy 都成功。打開 https://matt0820hk.github.io/GG-Sanbox/ ：載入正常，顯示歡迎視窗（輸入編號）和設計室／作品平台分頁。
+
+**已知問題／未做**
+- 網站未設定 Supabase 變數，作品平台是本機示範模式（符合 AGENTS 規則 8，ethics 批准前不設定）。
+- repository 名稱是「Sanbox」（擁有人所寫）；如要改名，可在 Settings → General 改，網址會跟着改，要同時更新以上文件。
+
+**下一步**
+- ethics 申請寫入雲端儲存；批准後做 `docs/PLATFORM_SETUP.md` 第 3–4 步並在真正的 Supabase 上測試。
+
 ## 2026-11-29 — Claude：沙盒 v0.10 作品平台（分頁）＋GitHub Pages／Supabase
 
 **做了甚麼**（擁有人要求做一個分頁平台讓同學互相試玩；選擇「GitHub Pages＋雲端」，D-032）

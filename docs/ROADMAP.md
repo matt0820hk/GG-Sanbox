@@ -33,9 +33,9 @@
 - [x] v0.8 版本比較：改了哪些項目（多於一項會提示）＋兩版路線地圖和數據並排（2026-11-29）
 - [ ] 試玩摘要（一鍵複製）
 - [ ] 擁有人試玩後調整預設地圖難度和像素美術
-- [ ] 部署為靜態網站（GitHub Pages／Cloudflare Pages）（2027-03）
+- [x] 部署為靜態網站：GitHub Pages，https://matt0820hk.github.io/GG-Sanbox/ （2026-11-29；push 到 `main` 自動部署）
 - [x] v0.10 作品平台（分頁）：發佈、試玩同學作品、一句意見、數據回到比較版本；本機示範模式＋Supabase 雲端模式；GitHub Pages 部署檔（D-032，2026-11-29）
-- [ ] 擁有人：建立 GitHub repository、push、開啟 Pages（`docs/PLATFORM_SETUP.md` 第 1–2 步）
+- [x] 建立 GitHub repository（https://github.com/matt0820hk/GG-Sanbox ，Public）、push、開啟 Pages（2026-11-29，`docs/PLATFORM_SETUP.md` 第 1–2 步）
 - [ ] ethics 申請寫入作品平台的雲端儲存（`docs/PLATFORM_SETUP.md` 末段有描述範本）
 - [ ] ethics 批准後：建立 Supabase project、執行 `supabase/schema.sql`、設定兩個 repository variables（第 3 步），並在真正的 Supabase 上測試一次（v0.10 只用模擬伺服器測試過）
 

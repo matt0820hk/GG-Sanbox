@@ -36,6 +36,10 @@ npm run build    # production build into dist/ (ignored by git)
 Node 22, Vite 8, Phaser 3.90, @tabler/icons (MIT). No image files. Optional backend for the 作品平台: Supabase
 (`supabase/schema.sql`), set up by the owner — see `docs/PLATFORM_SETUP.md`. Deploy: GitHub Pages via `.github/workflows/deploy.yml`.
 
+Repository: https://github.com/matt0820hk/GG-Sanbox (public). Live site: https://matt0820hk.github.io/GG-Sanbox/ — every push to
+`main` rebuilds and redeploys it, so students see what is on `main`. Commit and push only when the owner asks. The commit author
+is set in this repository's local git config (GitHub no-reply address); do not change the global git config.
+
 ## Sandbox code map
 
 | File | Responsibility |

@@ -12,6 +12,8 @@
 
 GitHub 不做資料庫：學生要寫入就要每人有帳戶，或者在網頁放一條有寫入權限的 token（任何人都可以拿來改或刪）；公開 repo 亦等於公開研究數據。
 
+> **第 1–2 步已完成（2026-11-29）**：repository https://github.com/matt0820hk/GG-Sanbox （Public），網站 https://matt0820hk.github.io/GG-Sanbox/ 。下一步是 ethics 批准後的第 3 步。
+
 ## 1. 把代碼放上 GitHub（一次）
 
 1. 在 GitHub 建立一個新的 repository（例如 `ggedu`）。可以設為 Public（GitHub Pages 免費方案需要 public repo；代碼內沒有學生數據，也沒有密碼）。
