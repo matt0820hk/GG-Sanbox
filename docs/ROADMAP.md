@@ -40,7 +40,7 @@
 - [x] 擁有人建立 Supabase project（GG-Sanbox，Singapore）、執行 `supabase/schema.sql`、設定 Google 登入（Google Cloud project GGEdu）（`docs/PLATFORM_SETUP.md` 第 3–4 步，2026-11-30）
 - [x] v0.11 改為不分班：所有登入的人共用一個平台；學生自己取暱稱；老師可改暱稱；要登入才看到（D-034，2026-11-30）
 - [x] 在真正的 Supabase 上測試：Google 登入、匿名測試帳戶、取暱稱、發佈、試玩、讚好、留言、老師隱藏、老師改暱稱、比較版本收到雲端試玩、存取規則（冒認、未玩先讚、自己改名、未取暱稱／未登入讀資料）（2026-11-30）
-- [ ] **擁有人決定**：網上版幾時接上 Supabase（GitHub repository variables，第 5 步）。接上後任何有 Google 帳戶的人都可以登入看作品
+- [x] 網上版接上 Supabase（GitHub repository variables，第 5 步；擁有人決定，2026-12-05）。任何有 Google 帳戶的人都可以登入看作品
 - [ ] 問學校 IT：學生的學校 Google 帳戶可否登入第三方網站（18 歲以下限制）
 - [ ] ethics 申請寫入 Google 登入、暱稱、不分班的公開範圍（`docs/PLATFORM_SETUP.md` 末段有描述範本；數據現在可識別）
 - [ ] 學生使用前：ethics 批准、Google Auth Platform 改為 In production、關掉匿名登入、刪除測試帳戶

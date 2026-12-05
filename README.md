@@ -16,7 +16,7 @@ HKU MSc(TDLL) TDLL7000 Capstone（Development & Evaluation Project）的產品�
 
 ## 試玩沙盒
 
-網上版：https://matt0820hk.github.io/GG-Sanbox/ （push 到 `main` 自動更新）。設定雲端後要用 Google 登入並自己取暱稱，所有登入的人共用一個作品平台（讚好、留言，不分班）；未設定時是本機示範模式。
+網上版：https://matt0820hk.github.io/GG-Sanbox/ （push 到 `main` 自動更新）。網上版已接上雲端（2026-12-05）：要用 Google 登入並自己取暱稱，所有登入的人共用一個作品平台（讚好、留言，不分班）。沒有設定 Supabase 變數的 build（例如 `npx vite --mode demo`）是本機示範模式。
 
 本機開發：
 

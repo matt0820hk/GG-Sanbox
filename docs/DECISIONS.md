@@ -135,6 +135,7 @@
 - **要登入才看到**（擁有人選擇的建議方案）：未登入只見登入頁；登入但未取暱稱也讀不到任何資料。另一方案「未登入也可以看和玩」會把未成年人的作品和留言公開給任何人，沒有採用。
 - **研究數據**：不再按班分；需要時按日期（工作坊場次）分開。研究者仍可在 Supabase 查暱稱對應的 Google 帳戶，用來配對問卷。
 - **Google 測試模式**：原本以為「Testing」狀態只讓測試名單上的帳戶登入，但實測時名單是空的，另一個 Google 帳戶仍然登入成功；所以不可以靠它把未獲批的學生擋在外面。ethics 批准前的保障是：網上版暫時不接 Supabase（不設 repository variables），雲端版只在本機開發測試。
+- **補充（2026-12-05）**：擁有人決定把網上版接上 Supabase（GitHub repository variables 已設定）。之後任何有 Google 帳戶的人都可以在網上版登入、取暱稱、看作品和留下資料。ethics 批准前的保障改為：不把網址給學生，平台上只有老師和測試帳戶；學生使用前仍要 ethics 批准、Google Auth Platform 改為 In production、關掉匿名登入、刪除測試帳戶。
 其他方案：保留班別（D-033）；系統自動編號（P001，學生不用輸入，較難記也沒有個人感）；老師給全站唯一的編號（仍要老師分配）。
 
 **D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。

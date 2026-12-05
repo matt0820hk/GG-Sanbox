@@ -96,8 +96,9 @@ is set in this repository's local git config (GitHub no-reply address); do not c
    has the Supabase variables (D-032, D-033). Cloud mode uses Google sign-in; the e-mail stays in Supabase Auth and must never be
    shown in the app or copied into GGEdu's tables or exports. One open platform: everyone signed in with a nickname sees all
    works; nothing without signing in. The owner set up Supabase (project GG-Sanbox, Singapore) for **testing with the teacher's
-   and test accounts only** (2026-11-29/30); the live site stays in local mode (no repository variables) until the owner decides,
-   and students may use the cloud version only after ethics approval covers it. Google's "Testing" status did **not** block
+   and test accounts only** (2026-11-29/30). The owner connected the live site to Supabase on 2026-12-05 (repository variables
+   set), so anyone with a Google account can sign in there; students may use it only after ethics approval covers it, and the
+   site link is not given to students before then. Google's "Testing" status did **not** block
    accounts outside the test-user list in practice, so do not rely on it. Add no other network calls that send student data.
 9. Fixed stage requirements: single level; exactly 8 treasures → key → exit door; one flying + one walking enemy type.
 10. Do not add dependencies without recording why in `docs/DECISIONS.md`.

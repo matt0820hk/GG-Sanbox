@@ -1,7 +1,8 @@
 # Build the sandbox and publish it on GitHub Pages (D-032).
 # The 作品平台 uses Supabase only if the repository variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set
 # (Settings → Secrets and variables → Actions → Variables). Without them the site runs in local mode: no network calls.
-# Do not set them before the ethics approval covers cloud storage (AGENTS.md rule 8). Setup: docs/PLATFORM_SETUP.md.
+# The owner set them on 2026-12-05 (D-034 note), so the live site uses Supabase and Google sign-in. Students may use it
+# only after the ethics approval covers cloud storage (AGENTS.md rule 8). Setup: docs/PLATFORM_SETUP.md.
 name: Deploy to GitHub Pages
 
 on:

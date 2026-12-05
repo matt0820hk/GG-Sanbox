@@ -23,7 +23,7 @@
   - Google Cloud：project `GGEdu`（`ggedu-516216`），Google Auth Platform（External，Testing），OAuth client「GGEdu web」。
   - Supabase：Google 登入已開啟；URL Configuration 已設定；匿名登入已開啟（只為測試）。
   - 本機 `.env.local` 已填好（不會 commit）。老師帳戶暱稱「老師」已設為 teacher。
-- **未做**：GitHub repository variables（第 5 步 2–3）。未設定之前，網上版仍是本機示範模式。
+- 第 5 步 2–3（2026-12-05）：GitHub repository variables `VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY` 已設定（publishable key 由擁有人自己貼上），重新部署後網上版是雲端模式（Google 登入）。**任何有 Google 帳戶的人都可以登入**：ethics 批准前不要把網址給學生。
 
 ## 3. 建立 Supabase project
 

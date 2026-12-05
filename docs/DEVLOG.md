@@ -13,6 +13,27 @@
 
 ---
 
+## 2026-12-05 — Claude：網上版接上 Supabase（擁有人決定）
+
+**做了甚麼**
+- 擁有人決定現在接上（D-034 補充）。在擁有人的 Chrome：
+  - GitHub repository variables：`VITE_SUPABASE_URL`（Claude 加）、`VITE_SUPABASE_ANON_KEY`（publishable key，由擁有人自己貼上）。
+  - Actions →「Deploy to GitHub Pages」→ Run workflow（#5，成功）。
+- 文件：`.github/workflows/deploy.yml` 註解、AGENTS 規則 8、DECISIONS D-034 補充、PLATFORM_SETUP「已完成」、ROADMAP、README。
+
+**怎樣測試**
+- 變數頁有兩個變數；key 以 `sb_publishable_` 開頭，長度和本機 `.env.local` 的一樣（沒有印出 key）。
+- 網上版 https://matt0820hk.github.io/GG-Sanbox/ ：打開見「用 Google 登入」，沒有開發用的匿名登入按鈕。擁有人用老師的 Google 帳戶登入 → 直接入設計室（已有暱稱，不再問）→ 作品平台頂部「雲端」「老師・老師帳戶」，見到「雲端測試關」（小虎・第 2 版，試玩 1・讚 1・留言 1）和自己的作品卡；console 沒有錯誤。
+
+**已知問題／未做**
+- 現在任何有 Google 帳戶的人都可以在網上版登入、取暱稱、看作品和留下資料。ethics 批准前不要把網址給學生。
+- Supabase 匿名登入仍然開啟（為了本機用多個測試帳戶）。網上版沒有匿名按鈕，但知道 publishable key 的人可以直接呼叫 API 匿名登入；不用再在本機測試多個帳戶時應關掉。
+- Google 帳戶選擇：擁有人 Chrome 有幾個 Google 帳戶，記不起上次用哪一個；可在 Supabase **Authentication → Users** 查（老師帳戶是唯一的 Google 用戶）。
+- 學生使用前：ethics 批准、Google Auth Platform 改為 In production、關掉匿名登入、刪除測試帳戶；學校 IT（18 歲以下 Google 帳戶）。
+
+**下一步**
+- 擁有人處理 ethics 申請和學校 IT；之後用一個學生測試帳戶在網上版登入一次。
+
 ## 2026-11-30 — Claude：Supabase 和 Google 登入設定好；v0.11 改為不分班、暱稱（D-034）；雲端實測
 
 **做了甚麼**
