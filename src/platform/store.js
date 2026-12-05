@@ -15,6 +15,7 @@
 
 import { loadSessions } from '../telemetry.js';
 import { normalizeDesign, defaultDesign, onDesignSaved } from '../config.js';
+import { normalizeTower, defaultTower, onTowerSaved } from '../tower/design.js';
 
 const LOCAL_DESIGNS = 'ggedu.platform.designs'; // local mode: published designs
 const LOCAL_LIKES = 'ggedu.platform.likes'; // local mode: [{ designerId, studentId, entry, at }]
@@ -122,7 +123,7 @@ export const devSignInAnonymously = import.meta.env.DEV
 /** Sign out and remove this account's work from this browser (it is all in the cloud). */
 export async function signOut() {
   if (auth.user) localStorage.removeItem(`${OUTBOX}.${auth.user.id}`);
-  for (const k of ['ggedu.design', 'ggedu.ui', 'ggedu.sessions', OWNER_KEY]) localStorage.removeItem(k);
+  for (const k of ['ggedu.design', 'ggedu.tower', 'ggedu.ui', 'ggedu.sessions', OWNER_KEY]) localStorage.removeItem(k);
   const s = await client();
   await s.auth.signOut();
   auth.user = null;
@@ -185,35 +186,44 @@ export function isTeacher() {
   return document.body.classList.contains('teacher');
 }
 
-// ---------- the student's own design (draft) follows the account ----------
+// ---------- the student's own designs (draft) follow the account ----------
+// One draft row per student: the 2D platform design, with the 魔塔 design inside it as design.tower (D-035; no schema
+// change, older versions of the app simply ignore it). Each part keeps its own savedAt.
 
 let draftTimer = null;
-let draftPending = null;
+let draftDesign = null; // latest platform design to upload
+let draftTower = null; // latest tower to upload
+let draftDirty = false;
+
+const towerPart = (t) => (t ? { version: t.version, config: t.config, levels: t.levels, lastPlayed: t.lastPlayed, savedAt: t.savedAt } : undefined);
 
 async function saveDraftNow() {
-  const d = draftPending;
-  draftPending = null;
-  if (!d || !auth.user) return;
+  if (!draftDirty || !auth.user || !draftDesign) return;
+  draftDirty = false;
+  const d = draftDesign;
+  const t = draftTower;
   try {
     const s = await client();
-    const design = { version: d.version, config: d.config, levels: d.levels, rules: d.rules || [], lastPlayed: d.lastPlayed, savedAt: d.savedAt };
-    check(await s.from('drafts').upsert({ user_id: auth.user.id, design, updated_at: d.savedAt || new Date().toISOString() }));
+    const design = { version: d.version, config: d.config, levels: d.levels, rules: d.rules || [], lastPlayed: d.lastPlayed, savedAt: d.savedAt, tower: towerPart(t) };
+    const times = [d.savedAt, t && t.savedAt].filter(Boolean).sort();
+    check(await s.from('drafts').upsert({ user_id: auth.user.id, design, updated_at: times[times.length - 1] || new Date().toISOString() }));
   } catch {
-    // offline: the next save tries again (the design is safe in this browser)
+    draftDirty = true; // offline: the next save tries again (the designs are safe in this browser)
   }
 }
 
-function scheduleDraftSave(design) {
-  draftPending = design;
+function scheduleDraftSave() {
+  draftDirty = true;
   clearTimeout(draftTimer);
   draftTimer = setTimeout(saveDraftNow, 1500);
 }
 
 /**
- * Cloud mode, after sign-in: choose the design to work on — the cloud draft, or this browser's copy if it belongs
- * to this account and is newer — and keep the cloud draft up to date from now on.
+ * Cloud mode, after sign-in: choose the designs to work on — for each mode, the cloud draft, or this browser's copy if
+ * it belongs to this account and is newer — and keep the cloud draft up to date from now on.
+ * Returns { design, tower }.
  */
-export async function loadMyDesign(local) {
+export async function loadMyDesign(local, localTower) {
   const uid = auth.user.id;
   const owner = localStorage.getItem(OWNER_KEY);
   const mine = owner === uid;
@@ -226,22 +236,41 @@ export async function loadMyDesign(local) {
     row = null; // offline: work on this browser's copy
   }
   const t = (x) => (x ? Date.parse(x) || 0 : 0);
+  const cloudD = row ? row.design : null;
+  const cloudT = cloudD && cloudD.tower ? cloudD.tower : null;
   let d;
-  if (row && (!mine || t(local.savedAt) < t(row.updated_at))) d = normalizeDesign(row.design) || defaultDesign();
+  if (cloudD && (!mine || t(local.savedAt) < t(cloudD.savedAt || row.updated_at))) d = normalizeDesign(cloudD) || defaultDesign();
   else d = mine ? local : defaultDesign();
+  let tw;
+  if (cloudT && (!mine || t(localTower.savedAt) < t(cloudT.savedAt))) tw = normalizeTower(cloudT) || defaultTower();
+  else tw = mine ? localTower : defaultTower();
   d.designerId = auth.profile.nickname;
   localStorage.setItem('ggedu.design', JSON.stringify(d)); // keep savedAt as it is (not config.saveDesign)
+  localStorage.setItem('ggedu.tower', JSON.stringify(tw));
   localStorage.setItem(OWNER_KEY, uid);
-  onDesignSaved(scheduleDraftSave);
-  if (!row || t(d.savedAt) > t(row.updated_at)) scheduleDraftSave(d);
-  addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && draftPending && saveDraftNow());
-  return d;
+  draftDesign = d;
+  draftTower = tw;
+  onDesignSaved((x) => {
+    draftDesign = x;
+    scheduleDraftSave();
+  });
+  onTowerSaved((x) => {
+    draftTower = x;
+    scheduleDraftSave();
+  });
+  if (!cloudD || t(d.savedAt) > t(cloudD.savedAt || row.updated_at) || (tw.savedAt && t(tw.savedAt) > t(cloudT && cloudT.savedAt))) scheduleDraftSave();
+  addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && draftDirty && saveDraftNow());
+  return { design: d, tower: tw };
 }
 
 // ---------- published designs ----------
 
-/** Normalised entry: { id, designerId, version, title, design: { config, levels, rules }, createdAt }. */
-const fromRow = (r) => ({ id: r.id, designerId: r.designer_id, version: r.version, title: r.title || '', design: r.design, createdAt: r.created_at });
+/**
+ * Normalised entry: { id, designerId, version, title, design, gameMode, createdAt }.
+ * design = { config, levels, rules } (2D 平台) or { gameMode: 'tower', config, levels } (魔塔, D-035).
+ */
+const modeOf = (design) => (design && design.gameMode === 'tower' ? 'tower' : 'platform');
+const fromRow = (r) => ({ id: r.id, designerId: r.designer_id, version: r.version, title: r.title || '', design: r.design, gameMode: modeOf(r.design), createdAt: r.created_at });
 
 export async function publishDesign({ designerId, version, title, design }) {
   const entry = { designerId, version, title: (title || '').slice(0, TITLE_MAX), design };
@@ -250,7 +279,7 @@ export async function publishDesign({ designerId, version, title, design }) {
     const e = { ...entry, id: makeId(), createdAt: new Date().toISOString() };
     all.push(e);
     write(LOCAL_DESIGNS, all);
-    return e;
+    return { ...e, gameMode: modeOf(design) };
   }
   const s = await client();
   const row = check(
@@ -264,17 +293,19 @@ export async function publishDesign({ designerId, version, title, design }) {
 }
 
 /**
- * The latest published version of every designer, newest first:
- * [{ ...entry, plays, clears, playedBy: Set(tester) — this version, playedWork: Set(tester) — any version,
- *    likes, likedBy: Set(student), comments }]
+ * The latest published version of every designer in each game mode (2D 平台 / 魔塔), newest first:
+ * [{ ...entry, entryIds: Set(every version of this work), plays, clears, playedBy: Set(tester) — this version,
+ *    playedWork: Set(tester) — any version, likes, likedBy: Set(student), comments }]
+ * Likes are per designer (the likes table allows one like per designer and student), so a designer's two works
+ * show the same likes. Comments are counted per work.
  */
 export async function listDesigns() {
   let entries;
   let sessions; // [{ entry, tester, outcome }]
   let likes; // [{ designerId, studentId }]
-  let comments; // [{ designerId }] — the ones this student can see
+  let comments; // [{ designerId, entry }] — the ones this student can see
   if (!cloud()) {
-    entries = read(LOCAL_DESIGNS, []);
+    entries = read(LOCAL_DESIGNS, []).map((e) => ({ ...e, gameMode: modeOf(e.design) }));
     sessions = loadSessions()
       .filter((s) => s.platformEntry)
       .map((s) => ({ entry: s.platformEntry, tester: s.testerId, outcome: s.outcome }));
@@ -286,37 +317,48 @@ export async function listDesigns() {
       s.from('designs').select('id,designer_id,version,title,design,created_at').order('created_at', { ascending: false }).limit(500),
       s.from('sessions').select('design_row,tester_id,outcome').not('design_row', 'is', null).limit(10000),
       s.from('likes').select('designer_id,student_id').limit(5000),
-      s.from('comments').select('designer_id').limit(10000),
+      s.from('comments').select('designer_id,design_row').limit(10000),
     ]);
     entries = check(d).map(fromRow);
     sessions = check(ss).map((r) => ({ entry: r.design_row, tester: r.tester_id, outcome: r.outcome }));
     likes = check(ll).map((r) => ({ designerId: r.designer_id, studentId: r.student_id }));
-    comments = check(cc).map((r) => ({ designerId: r.designer_id }));
+    comments = check(cc).map((r) => ({ designerId: r.designer_id, entry: r.design_row }));
   }
   entries.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  const versionsOf = new Map(); // designer → Set(entry ids)
+  const work = (e) => `${e.designerId}|${e.gameMode}`;
+  const versionsOf = new Map(); // designer + mode → Set(entry ids)
   for (const e of entries) {
-    if (!versionsOf.has(e.designerId)) versionsOf.set(e.designerId, new Set());
-    versionsOf.get(e.designerId).add(e.id);
+    if (!versionsOf.has(work(e))) versionsOf.set(work(e), new Set());
+    versionsOf.get(work(e)).add(e.id);
   }
   const latest = new Map();
-  for (const e of entries) if (!latest.has(e.designerId)) latest.set(e.designerId, e);
-  const finished = (x) => x.outcome === 'clear' || x.outcome === 'gameover';
+  for (const e of entries) if (!latest.has(work(e))) latest.set(work(e), e);
+  // A 魔塔 hero never dies: a classmate who gets stuck ends the playtest ('quit'), and that play counts (D-035).
+  const finished = (x, e) => x.outcome === 'clear' || x.outcome === 'gameover' || (e.gameMode === 'tower' && x.outcome === 'quit');
   return [...latest.values()].map((e) => {
-    const mine = sessions.filter((x) => x.entry === e.id && finished(x));
-    const ids = versionsOf.get(e.designerId);
+    const mine = sessions.filter((x) => x.entry === e.id && finished(x, e));
+    const ids = versionsOf.get(work(e));
     const myLikes = likes.filter((l) => l.designerId === e.designerId);
     return {
       ...e,
+      entryIds: ids,
       plays: mine.length,
       clears: mine.filter((x) => x.outcome === 'clear').length,
       playedBy: new Set(mine.map((x) => x.tester)),
       playedWork: new Set(sessions.filter((x) => ids.has(x.entry)).map((x) => x.tester)),
       likes: myLikes.length,
       likedBy: new Set(myLikes.map((l) => l.studentId)),
-      comments: comments.filter((c) => c.designerId === e.designerId).length,
+      comments: comments.filter((c) => ids.has(c.entry)).length,
     };
   });
+}
+
+/** Game mode of every published version of one designer: Map(entry id → 'platform' | 'tower'). */
+export async function entryModes(designerId) {
+  if (!cloud()) return new Map(read(LOCAL_DESIGNS, []).filter((e) => e.designerId === designerId).map((e) => [e.id, modeOf(e.design)]));
+  const s = await client();
+  const rows = check(await s.from('designs').select('id,mode:design->>gameMode').eq('designer_id', designerId).limit(2000));
+  return new Map(rows.map((r) => [r.id, r.mode === 'tower' ? 'tower' : 'platform']));
 }
 
 // ---------- outbox (cloud): playtests, likes and comments wait here until they are sent ----------

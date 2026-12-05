@@ -3,7 +3,7 @@
 // Other users and research data only ever show the nickname; the Google e-mail stays in Supabase Auth.
 
 import Phaser from 'phaser';
-import { state } from '../state.js';
+import { state, editorKey } from '../state.js';
 import { BG_COLOR } from './PlayScene.js';
 import { h, addToOverlay, clearOverlay } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
@@ -140,13 +140,15 @@ export class LoginScene extends Phaser.Scene {
   async enter() {
     this.show(h('p', { class: 'muted' }, '正在載入你的設計…'));
     try {
-      state.design = await loadMyDesign(state.design);
+      const mine = await loadMyDesign(state.design, state.tower);
+      state.design = mine.design;
+      state.tower = mine.tower; // 魔塔 (D-035)
     } catch {
-      // keep the design in this browser
+      // keep the designs in this browser
     }
     flushOutbox(); // uploads left over from last time
     this.game.events.emit('signed-in');
-    this.scene.start('Edit');
+    this.scene.start(editorKey());
   }
 
   async switchAccount() {

@@ -21,12 +21,14 @@ export const designOf = (s) => ({ config: s.config, levels: s.levels, rules: (s.
  * Group one designer's sessions by design version.
  * Returns [{ version, design, sessions }] sorted by version; sessions = finished runs only (clear / gameover).
  * If a version number was reused (teacher reset the design), only sessions with the latest design of that number count.
+ * gameMode: which game's sessions; counts(s): which runs count (魔塔: src/tower/compare.js towerFinished).
  */
-export function versionGroups(allSessions, designerId) {
+export function versionGroups(allSessions, designerId, { gameMode = 'platform', counts = (s) => FINISHED.has(s.outcome) } = {}) {
   const byVersion = new Map();
   for (const s of allSessions) {
     if (designerId && s.designerId !== designerId) continue;
-    if (!FINISHED.has(s.outcome) || !s.summary) continue;
+    if ((s.gameMode || 'platform') !== gameMode) continue; // 2D 平台 and 魔塔 have separate version numbers (D-035)
+    if (!counts(s) || !s.summary) continue;
     if (!byVersion.has(s.designVersion)) byVersion.set(s.designVersion, []);
     byVersion.get(s.designVersion).push(s);
   }

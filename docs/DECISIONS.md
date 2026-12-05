@@ -138,7 +138,7 @@
 - **補充（2026-12-05）**：擁有人決定把網上版接上 Supabase（GitHub repository variables 已設定）。之後任何有 Google 帳戶的人都可以在網上版登入、取暱稱、看作品和留下資料。ethics 批准前的保障改為：不把網址給學生，平台上只有老師和測試帳戶；學生使用前仍要 ethics 批准、Google Auth Platform 改為 In production、關掉匿名登入、刪除測試帳戶。
 其他方案：保留班別（D-033）；系統自動編號（P001，學生不用輸入，較難記也沒有個人感）；老師給全站唯一的編號（仍要老師分配）。
 
-**D-035（2026-12-05）網站分兩個模式：「2D 平台」和「魔塔」（魔塔 Maker）**（擁有人要求；三個設計選擇由擁有人決定；**未開始開發**）
+**D-035（2026-12-05）網站分兩個模式：「2D 平台」和「魔塔」（魔塔 Maker）**（擁有人要求；設計選擇由擁有人決定；**v0.12 已開發**，2026-12-06，技術做法見 T-023）
 起因：擁有人想多一種場景類型「魔塔」：俯視 2D、主角有 HP／攻擊／防禦、三款門和對應的鑰匙。
 - **魔塔的規則**（網上資料整理：魔塔論壇、貼吧、thinkygames、TIGSource）：源自 1990 年代日本免費遊戲 *Tower of the Sorcerer*，後來在中國成為一個類型（H5mota 有幾百座自製魔塔）；沒有隨機，所有結果可以預先計算。
   - 戰鬥：主角先打，雙方輪流一下一下打（自動、快速的動畫）。主角每下傷害＝主角攻擊－怪物防禦（≤0 打不動）；怪物每下傷害＝怪物攻擊－主角防禦（最少 0）；回合數＝怪物 HP÷主角每下傷害（進一）；主角扣血＝（回合數－1）×怪物每下傷害。
@@ -151,7 +151,8 @@
 - **沿用**：方格地圖格式、`design/ops.js`、版本比較、作品平台、試玩記錄；所有設定在畫面上點物件改（不用參數面板）；原創圖像，不抄現成魔塔的地圖、怪物或樓層。
 - **課程**：工作坊的核心任務暫時仍是 2D 平台（課程 v2 §4、AGENTS 規則 9 的固定要求只適用於平台模式）；魔塔模式是網站的另一個模式。學生在工作坊改做魔塔要另外決定，並要一併改課程、評估和 ethics 申請。
 - **教學上的好處**（供課程討論）：數字是確定的，學生試玩前可以準確預測（LO1），可以用計算核對 AI 的建議（LO3）；例如攻擊＋1 和防禦＋1 對不同怪物慳的血不同，是資源和風險回報的設計。
-- **待定**（開始開發時再問）：每層大小（傳統約 11×11）、通關條件（例如到達最高層的出口或打倒最後的怪）、層數上限、怎樣切換模式（例如頂部切換，每個模式各有自己的設計）、魔塔的固定要求。
+- **擁有人第二輪的選擇**（開始開發時）：每層 **11×11**；**通關條件由學生設定**（到達出口，或打倒魔王）；**最多 10 層**；設計室**頂部切換**「2D 平台｜魔塔」，每個模式各有自己的設計；作品平台兩種作品都顯示。
+- **魔塔模式沒有固定要求**（課程未用）：只檢查玩得到（有起點、有通關條件要的出口或魔王、樓梯配對）。起點、出口、魔王整座塔各一個；上、下樓梯每層各一條（Claude 定的，令「上樓到哪裏」沒有歧義）。
 其他方案：單層（試玩快、易比較；擁有人選了多層）；預測傷害一定顯示或一定不顯示；打不過照打然後輸。
 
 **D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
@@ -247,6 +248,18 @@
 - **前端**：`store.js` 的 `auth.member` 改為 `auth.profile = { nickname, role }`；`joinClass` → `chooseNickname`；新增 `renameNickname`（教師面板）；`exportClass` → `exportPlatform`（含 `profiles` 的暱稱和角色，不含電郵）；本機示範模式不再按班別過濾，`?class=` 不再使用。`LoginScene` 只有一格暱稱。設計室歡迎視窗和換位試玩改問暱稱（同一規則）。
 - **比較設計**：`config.designSnapshot` 先把物件的鍵排序才轉成字串，因為 Postgres jsonb 會重排鍵的次序；否則從雲端讀回的設計和這部電腦的設計會被當成不同（「你之後改過設計」、比較版本分組錯誤）。
 - **實測**（真正的 Supabase，2026-11-30）：見 DEVLOG v0.11。
+
+**T-023（2026-12-06）魔塔模式的技術做法**（D-035）
+- **兩份設計**：`state.design`（平台，`ggedu.design`）和 `state.tower`（魔塔，`ggedu.tower`），各有版本號；`state.ui.gameMode` 記住設計室顯示哪個模式。格式 `{ version, config, levels: {1..n: 11 行字串}, lastPlayed, savedAt }`；符號見 DESIGN_SPEC §8.6。暱稱只存在平台設計（`design.designerId`），兩個模式共用。
+- **操作層** `src/tower/ops.js`：與 `design/ops.js` 同一套（驗證、`source`、復原、`onChange`），另加 `addFloor`／`removeFloor`、跨層 `move`。`setVariable` 接受 `LIMITS` 範圍內的任何整數（平台版只接受介面上有的檔位），因為魔塔的數值是連續的。
+- **場景**：`TowerEditScene`、`TowerPlayScene`；`EndScene`、作品平台、版本比較按 `gameMode` 分支。轉場景仍然只經 `state.js`（`startPlay(game, mode, gameMode)`、`switchGameMode`、`editorKey()`）。
+- **雲端**：不改資料庫。草稿把魔塔放在平台草稿內（`drafts.design.tower`），兩部份各自比較 `savedAt`；發佈的魔塔是 `designs.design = { gameMode: 'tower', config, levels }`。`listDesigns` 按（設計者, gameMode）取最新版本；留言按作品（`design_row`）分開。
+- **讚好仍按設計者計**：`likes` 的主鍵是 `(designer_id, user_id)`，所以同一位設計者的兩件作品顯示同一個讚數。要分開就要改 `supabase/schema.sql`（加欄位、改主鍵）——要擁有人決定和在 Supabase 執行，暫時不做。
+- **算作證據的試玩**：勇者不會死，同學卡住只能結束試玩，所以魔塔的「玩完」＝通關或**同學**中途結束（`towerFinished`）；作品平台的試玩次數也計魔塔的 `quit`。
+- **Telemetry schema 4**：加 `gameMode`；魔塔有自己的事件和摘要（DESIGN_SPEC §8.6），路線每層一段（`floor`）。平台記錄的欄位不變。
+- **移動**：按鍵的 down 事件把一步放入佇列，所以很快的一下（按下和放開在同一格畫面）也不會漏；按住時 230 ms 後每 120 ms 走一步。測試時發現：瀏覽器分頁在背景時畫面每秒只更新約 1 次，原本用 `JustDown` 會漏掉按鍵。
+- **遊戲下面的操作提示**跟隨正在顯示的模式（`main.js`）。
+- 美術原創（`textures.js` 的 `T_*` 像素圖）；預設兩層地圖原創，不抄現成魔塔。
 
 **T-011（2026-11-28）編輯器鏡頭縮小顯示整個關卡高度**
 做法：鏡頭 viewport 在上下兩條 HTML 工具列之間（y 48–488），zoom = 440/544；第 1 關可水平捲動（滾輪、← →、右鍵拖曳）。

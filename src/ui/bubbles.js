@@ -7,6 +7,7 @@
 //   steps   — a row of dots from `low` to `high`; values[] are the real config values
 //   hearts  — clickable hearts 1..n
 //   multi   — toggle buttons, between 1 and `max` selected
+//   number  — − / + buttons around the value; steps = [small, big] (魔塔 HP / ATK / DEF, D-035)
 
 import { getPath } from '../config.js';
 import { h } from './overlay.js';
@@ -61,8 +62,8 @@ function nearestIndex(values, v) {
   return best;
 }
 
-function renderRow(key, cfg, onChange, flashHint) {
-  const ui = ROW_UI[key];
+function renderRow(key, cfg, onChange, flashHint, rowUi = ROW_UI) {
+  const ui = rowUi[key];
   if (!ui || (ui.showIf && !ui.showIf(cfg))) return null;
   const value = getPath(cfg, key);
   const hint = h('span', { class: 'b-hint' }, ui.hint ? ui.hint(value) : '');
@@ -92,6 +93,18 @@ function renderRow(key, cfg, onChange, flashHint) {
       { class: 'b-hearts' },
       ui.values.map((v) => h('button', { class: `b-heart${v <= value ? ' on' : ''}`, 'aria-label': `${ui.label} ${v}`, html: icon('heart', 18), onclick: () => onChange(key, v) })),
       hint,
+    );
+  } else if (ui.kind === 'number') {
+    const [small, big] = ui.steps;
+    const btn = (d, text) => h('button', { class: 'b-num-btn', 'aria-label': `${ui.label} ${d > 0 ? '+' : '−'}${Math.abs(d)}`, onclick: () => onChange(key, value + d) }, text);
+    ctrl = h(
+      'div',
+      { class: 'b-num' },
+      btn(-big, `−${big}`),
+      btn(-small, `−${small}`),
+      h('b', { class: 'b-num-val' }, String(value)),
+      btn(small, `+${small}`),
+      btn(big, `+${big}`),
     );
   } else if (ui.kind === 'multi') {
     ctrl = h(
@@ -126,9 +139,11 @@ function renderRow(key, cfg, onChange, flashHint) {
  * Build the bubble element. getCfg() returns the live config; onChange(key, value) applies a change.
  * The bubble re-renders itself after every change.
  */
-export function buildBubble({ type, getCfg, onChange, onClose }) {
-  const def = BUBBLES[type];
-  let tab = 0;
+export function buildBubble({ type, getCfg, onChange, onClose, defs = null, startTab = 0 }) {
+  const bubbles = defs ? defs.bubbles : BUBBLES;
+  const rowUi = defs ? defs.rows : ROW_UI;
+  const def = bubbles[type];
+  let tab = Math.min(startTab, def.tabs.length - 1);
   const el = h('div', { class: 'bubble', role: 'dialog', 'aria-label': `${def.title}設定` });
   const flashHint = (key, text) => {
     const hintEl = el.querySelector(`.b-row[data-key="${key}"] .b-hint`);
@@ -156,6 +171,7 @@ export function buildBubble({ type, getCfg, onChange, onClose }) {
           render();
         },
         flashHint,
+        rowUi,
       ),
     );
     // replaceChildren() would print null as the text "null" — drop hidden rows / missing tab bar.

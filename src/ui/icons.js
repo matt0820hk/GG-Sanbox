@@ -68,6 +68,14 @@ import check from '@tabler/icons/outline/check.svg?raw';
 import minimize from '@tabler/icons/outline/minimize.svg?raw';
 import arrowRight from '@tabler/icons/outline/arrow-right.svg?raw';
 import brain from '@tabler/icons/outline/brain.svg?raw';
+// 魔塔 (D-035)
+import buildingCastle from '@tabler/icons/outline/building-castle.svg?raw';
+import crown from '@tabler/icons/outline/crown.svg?raw';
+import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
+import key from '@tabler/icons/outline/key.svg?raw';
+import plus from '@tabler/icons/outline/plus.svg?raw';
+import settings from '@tabler/icons/outline/settings.svg?raw';
+import stairs from '@tabler/icons/outline/stairs.svg?raw';
 
 const ICONS = {
   'arrow-back-up': arrowBackUp,
@@ -137,6 +145,13 @@ const ICONS = {
   message,
   send,
   'heart-filled': heartFilled,
+  'building-castle': buildingCastle,
+  crown,
+  'door-exit': doorExit,
+  key,
+  plus,
+  settings,
+  stairs,
 };
 
 /** Returns inline SVG markup for an icon name (empty string if unknown). */

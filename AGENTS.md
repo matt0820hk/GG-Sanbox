@@ -50,15 +50,15 @@ is set in this repository's local git config (GitHub no-reply address); do not c
 | `src/rules/vocab.js` | **Rule-card vocabulary (D-030, v2 D-031)** — `CONDITIONS` (kind `moment` / `state`) and `EFFECTS` with their parameters and allowed values; rule = `{ match: 'all'|'any', if: [...], then: [...] }`; `defaultRule`, `condFor` / `effectFor`, `cleanRule`, `validateRule`, `ruleToText`, `ruleWarning`, `migrateRule` (v1 → v2). Add or remove vocabulary **only here**; the panel and the engine read it. |
 | `src/rules/engine.js` | `RuleEngine`: runs the rule cards during play. `fire(moment, info)` from PlayScene hooks; `update()` makes the frame moments (reach / every / press) and fires rules whose state part turns true (rising edge, T-019). Applies effects (player changes via PlayScene `setPlayerLook` / `setPlayerSize` / `teleportPlayer` / `pmod`…), counters (分數／能量), logs `rule_fired`. Spawn cap 8, chain depth 3. |
 | `src/ui/rulesPanel.js` | Right-hand rule-card drawer: 如果 list (grouped menu 發生的一刻 / 現在的狀態, 和／或 toggle) + 就 list, ＋ 加條件 / ＋ 加效果, on/off and once toggles, warning, plain-language preview. Calls `design/ops.js` only. |
-| `src/state.js` | Shared state (design, editor UI state, run, telemetry). `startPlay(game, mode)`, `startPlatformPlay(game, entry)`, `restartRun`, `backToEdit`, `switchTab` are the only ways to switch scenes. `run.design` = the design being played (own, or a classmate's from the 作品平台). `commitVersion()` bumps the version when a changed design is played or published. |
-| `src/telemetry.js` | Playtest event log (schema 2), **route recording** (`routeStart` / `sample` / `routeEnd`, one segment per life, T-016), per-session summary, localStorage, JSON export. **Research data — keep the schema stable.** |
+| `src/state.js` | Shared state (design, editor UI state, run, telemetry). `startPlay(game, mode, gameMode)`, `startPlatformPlay(game, entry)`, `restartRun`, `backToEdit`, `switchTab`, `switchGameMode` are the only ways to switch scenes. Two designs: `state.design` (2D 平台) and `state.tower` (魔塔, D-035); `state.ui.gameMode` = which one the 設計室 shows (`currentGameMode()`, `editorKey()`); `run.gameMode` = which game is being played. `run.design` = the design being played (own, or a classmate's from the 作品平台). `commitVersion(gameMode)` bumps that design's version when it is played or published changed. |
+| `src/telemetry.js` | Playtest event log (schema 4: `gameMode`; 魔塔 events and `summarizeTower`, DESIGN_SPEC §8.6), **route recording** (`routeStart` / `sample` / `routeEnd`, one segment per life, T-016), per-session summary, localStorage, JSON export. **Research data — keep the schema stable.** |
 | `src/route.js` | Route analysis: `routeSegments`, `findStops` (≥ 2 s within half a tile), `routeStats` (furthest column, highest row, stops). Pure functions, used by the summary and the result screen. |
 | `src/textures.js` | **Pixel-art sprites as text pixel maps** (one char = one logical pixel, palette `PAL`, drawn 2×) + tiles. Animation frames are derived from the base maps (`FRAMES`) and registered as Phaser animations (`ANIMS`). Original art only. |
 | `src/scenes/BootScene.js` | Generates textures, opens the editor (cloud mode: the sign-in scene first). |
 | `src/scenes/EditScene.js` | In-game editor: stage view (zoomed camera between the HTML bars), animated sprites, mechanic previews, HTML world labels (`syncLabels`), **drag & drop** (toolbar → stage to place; stage object → toolbar to delete; document-level pointer events), click object → settings bubble, brush mode, self-test / peer-test buttons. All edits call `design/ops.js`. |
 | `src/scenes/PlayScene.js` | The playable stage: player (walk / idle / jump animations), collisions, damage / death / respawn, treasures → key → exit door = stage clear, HTML HUD, play bar. Rule-card changes to the protagonist live in `pmod` (look, size in tiles, speed, jump, attack; reset on respawn). Also exports `BG_COLOR`, `drawChamber()` (test-chamber backdrop + column ruler). |
 | `src/enemies.js` | Flying / walking enemy behaviour (from `config.flying` / `config.walking`). |
-| `src/scenes/EndScene.js` | Result screen: HTML summary card + map (`ui/mapCanvas.js`) of the stage actually played with the route (one colour per life), stops, deaths, and a "播放路線" replay. Sessions without a route (before v0.7) show the death map only. |
+| `src/scenes/EndScene.js` | Result screen (2D 平台 or 魔塔: `towerCard`, floor maps from `tower/towerMap.js`): HTML summary card + map (`ui/mapCanvas.js`) of the stage actually played with the route (one colour per life), stops, deaths, and a "播放路線" replay. Sessions without a route (before v0.7) show the death map only. |
 | `src/compare.js` | Version comparison logic (T-017): `versionGroups` (finished runs of one designer by version), `diffDesigns` (what changed, one entry per "項", with cells), `versionStats`. Pure functions. |
 | `src/ui/comparePanel.js` | "比較版本" panel opened from the editor top bar: two version selects, all / peer-only filter, change list (+ warning if more than one change), two maps with all runs and changed cells, stats with neutral differences. |
 | `src/ui/mapCanvas.js` | **The one stage mini-map renderer** (T-018): `createMapCanvas`, `runData(session)`, `drawMap(canvas, { rows, scale, runs, tMax, highlight })`. HTML canvas at 2× pixels. Used by the result screen and the version comparison. |
@@ -69,9 +69,17 @@ is set in this repository's local git config (GitHub no-reply address); do not c
 | `src/platform/store.js` | **作品平台 data and sign-in (D-032, D-033, D-034, T-021, T-022)**: `platformMode()` ('cloud' when the build has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`, else 'local': no sign-in, no network). One platform, no classes; the nickname (`NICK_RE`) is the student's ID everywhere. Cloud: `@supabase/supabase-js` (dynamic import), `initAuth` / `signInWithGoogle` / `chooseNickname` / `renameNickname` (teacher) / `signOut` / `account` / `isTeacher`, `loadMyDesign` (cloud draft ↔ this browser). Both modes: `publishDesign`, `listDesigns` (plays, likes, comment counts), outbox (`queueSession`, `afterPlatformPlay`, `flushOutbox`), `setLike`, `addComment` / `listComments` / `deleteComment` / `setCommentHidden`, `fetchSessionsFor`, `exportPlatform`. Access rules live in `supabase/schema.sql` (row-level security). The only file that talks to the network. |
 | `src/scenes/LoginScene.js` | Cloud mode only: Google sign-in → choose a nickname (first time) → load the student's design → 設計室. |
 | `src/scenes/PlatformScene.js` | 作品平台 tab: my work (publish, see comments), everyone else's latest versions (thumbnail, plays, 試玩, 讚, 留言), one work's detail panel (comments「我玩到… / 我建議…」, teacher hide, delete own), sign out (cloud). |
-| `src/ui/tabs.js` | The two top-left tabs 設計室 / 作品平台 (`switchTab` in state.js). |
+| `src/ui/tabs.js` | The two top-left tabs 設計室 / 作品平台 (`switchTab` in state.js) and the 設計室 mode switch 2D 平台｜魔塔 (`modeSwitch`). |
 | `src/style.css` | Outer UI: **dark mode, pill-shaped controls** (CSS variables at the top). |
-| `src/main.js` | Phaser config (`pixelArt: true`), overlay, teacher toggle, keyboard focus guard, `window.__ggedu` debug handle (incl. `design` = ops). |
+| `src/main.js` | Phaser config (`pixelArt: true`), overlay, teacher toggle, keyboard focus guard, controls line under the game (follows the mode), `window.__ggedu` debug handle (incl. `design` = ops, `tower` = 魔塔 ops). |
+| `src/tower/design.js` | **魔塔 (D-035, T-023)**: map legend and limits (11×11, ≤ 10 floors, one P / X / M per tower, one `>` / `<` per floor), `DEFAULT_TOWER_CONFIG`, the original 2-floor default tower, `normalizeTower` (cleans any saved / cloud / published tower), load/save (`ggedu.tower`), `towerPayload`, `findAll` / `findInTower` / `setCell`, and **`fight(hero, monster)`** — the one combat formula (editor preview, play labels and real fights). |
+| `src/tower/ops.js` | **魔塔 design operations — the only way to change `state.tower`**: place / beginStroke + paint / move (across floors) / remove / addFloor / removeFloor / setVariable (`LIMITS`) / undo / validate / getLog / onChange. |
+| `src/tower/ui.js` | `TOWER_ROW_UI` (number steppers, goal and predict choices), `TOWER_BUBBLES` (勇者: 勇者 / 寶物 / 通關; one per monster kind), `BUBBLE_OF`, `fightText`. |
+| `src/tower/towerMap.js` | Floor mini-maps on one canvas: `createTowerCanvas`, `towerRunData(session)` (segments per floor, stops, refused fights), `drawTower` (routes, stops, red × where the hero could not win, replay dot, changed cells). Used by the result screen and the tower comparison. |
+| `src/tower/compare.js` | `towerFinished` (clear, or a classmate's quit), `diffTowers` (one 「項」 per number / object move-add-remove / one floor's walls / floors added-removed), `towerStats`. Pure functions. |
+| `src/scenes/TowerEditScene.js` | 魔塔 editor: left palette (drag to place, drag back to delete, brush), the current floor (drag to move, drop on a floor button = move to that floor, click → bubble, damage preview), right panel (floors, add / remove floor, 勇者 and 通關 cards, checks). All edits call `tower/ops.js`. |
+| `src/scenes/TowerPlayScene.js` | 魔塔 play: grid movement (queued taps + held-key repeat), auto fights with a short animation, 打不過 refusal, doors and keys, items, stairs, exit / boss goal; HUD (left), this floor's monsters (right), predicted HP loss on the map; telemetry. |
+| `src/ui/towerComparePanel.js` | 魔塔 version comparison (same layout as `comparePanel.js`): changes, floor maps with all runs, stats, classmates' notes. |
 
 ## Rules
 
@@ -81,7 +89,8 @@ is set in this repository's local git config (GitHub no-reply address); do not c
    GG 仔's replies (in `agents/gg-zai.md`) are Hong Kong Cantonese by design.
 3. **No parameter panels for students.** Settings live in object bubbles (`ROW_UI` + `BUBBLES`, ≤ ~5 rows per tab) or the toolbar.
    Everything in the toolbar must be draggable onto the stage, and stage objects must be draggable back to delete (D-028).
-   **Every design change goes through `src/design/ops.js`** — never write to `state.design` from UI code.
+   **Every design change goes through `src/design/ops.js`** (魔塔: `src/tower/ops.js`) — never write to `state.design` /
+   `state.tower` from UI code.
 4. **Adding a mechanic variable:** add it to `DEFAULT_CONFIG`, add a `ROW_UI` entry and put the key in a bubble tab, read it in
    the game, add an editor preview if it changes visible behaviour, document it in `docs/DESIGN_SPEC.md` §4.1, update the
    sandbox list in `agents/gg-zai.md` §2 (so GG 仔 only suggests testable changes), and log it in `docs/DEVLOG.md`.
@@ -100,7 +109,8 @@ is set in this repository's local git config (GitHub no-reply address); do not c
    set), so anyone with a Google account can sign in there; students may use it only after ethics approval covers it, and the
    site link is not given to students before then. Google's "Testing" status did **not** block
    accounts outside the test-user list in practice, so do not rely on it. Add no other network calls that send student data.
-9. Fixed stage requirements: single level; exactly 8 treasures → key → exit door; one flying + one walking enemy type.
+9. Fixed stage requirements (**2D 平台 mode only**; the 魔塔 mode has none, only playability checks — D-035): single level;
+   exactly 8 treasures → key → exit door; one flying + one walking enemy type.
 10. Do not add dependencies without recording why in `docs/DECISIONS.md`.
 11. **Rule cards are an extension (D-030, v2 D-031)**, not part of the 6-hour core. Changing the vocabulary: edit `src/rules/vocab.js`
     (and the engine if it is a new condition/effect), then update `docs/DESIGN_SPEC.md` §4.3 and the rule-card line in `agents/gg-zai.md` §2.
@@ -141,4 +151,22 @@ console.log(state.telemetry.session.summary); // expect outcome 'clear', maxTrea
    a flying enemy, a walking enemy; brush-paint ground then Ctrl+Z (one step); peer test rejects the designer's own ID, no restart.
 5. Operations layer: `window.__ggedu.design.setVariable('player.maxHp', 9)` must fail; `design.describe()` returns a summary.
 
-Afterwards clear test data: `['ggedu.sessions','ggedu.design','ggedu.ui'].forEach(k => localStorage.removeItem(k))` and reload.
+6. 魔塔 (switch to 魔塔 at the top of the 設計室). Walk the default tower with the hero's `step` (bypasses the keyboard) — expect
+   the jelly fight to cost 50 HP, the golem to be refused (打不過, 2970 HP), and a clear at the exit:
+
+```js
+const { game, state, startPlay } = window.__ggedu;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+startPlay(game, 'self', 'tower'); await sleep(600);
+const s = game.scene.getScene('TowerPlay');
+const D = { R: [1, 0], L: [-1, 0], U: [0, -1], D: [0, 1] };
+const idle = async () => { while (s.busy && !s.ended) await sleep(30); }; // busy stays true after the end
+const walk = async (seq) => { for (const c of seq) { await idle(); s.step(...D[c]); await sleep(40); await idle(); } };
+await walk('RRDDRRRUURRRRDDLLDDDDRRRDD');               // 1F → 2F
+await walk('UUUULLUURRUULLLLDLDDDDRLLRRUULLUUULLU');  // golem refused, yellow door locked, blue key + door, exit
+await sleep(800); console.log(state.telemetry.session.summary); // outcome 'clear', fights 1, refused 1, doors 2
+```
+
+   A hidden browser tab runs at about 1 frame per second; the walk still works, only slower.
+
+Afterwards clear test data: `['ggedu.sessions','ggedu.design','ggedu.tower','ggedu.ui'].forEach(k => localStorage.removeItem(k))` and reload.

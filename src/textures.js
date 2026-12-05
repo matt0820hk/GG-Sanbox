@@ -23,6 +23,8 @@ export const PAL = {
   G: 0x1f7a52, // dark green
   p: 0x9d7cf6, // violet
   P: 0x5a3fb0, // dark violet
+  b: 0x4c8dff, // blue (魔塔 blue doors / keys / gems)
+  B: 0x1f4fa8, // dark blue
 };
 
 function pixel(scene, key, rows, scale = SCALE) {
@@ -265,6 +267,26 @@ function tiles(scene) {
   g.fillStyle(0x1b2335, 1).fillRect(0, 0, 32, 2).fillRect(0, 0, 2, 32);
   done('bgCell', 32, 32);
 
+  // 魔塔 floor: light stone slab with a bevel and two specks (lighter than the walls, so corridors read clearly)
+  g.fillStyle(0x2b3549, 1).fillRect(0, 0, 32, 32);
+  g.fillStyle(0x36425a, 1).fillRect(0, 0, 32, 2).fillRect(0, 0, 2, 32);
+  g.fillStyle(0x222a3b, 1).fillRect(30, 0, 2, 32).fillRect(0, 30, 32, 2);
+  g.fillStyle(0x3a4762, 1).fillRect(8, 10, 2, 2).fillRect(22, 20, 2, 2);
+  done('tFloor', 32, 32);
+
+  // 魔塔 wall: dark bricks with a lit top edge
+  px(0, 0, 16, 16, 'k');
+  for (const [y, off] of [[0, 0], [4, 4], [8, 0], [12, 4]]) {
+    for (let x = -off; x < 16; x += 8) {
+      const x0 = Math.max(0, x);
+      const w = Math.min(x + 7, 16) - x0;
+      if (w <= 0) continue;
+      px(x0, y, w, 3, 'd');
+      px(x0, y, w, 1, 'm');
+    }
+  }
+  done('tWall', 32, 32);
+
   g.destroy();
 }
 
@@ -276,6 +298,252 @@ const withRows = (base, rep) => base.map((r, i) => (rep[i] !== undefined ? rep[i
 const recolor = (base, from, to) => base.map((r) => [...r].map((c) => (from.includes(c) ? to[from.indexOf(c)] : c)).join(''));
 /** Set single pixels [[row, col], ...] to a palette letter (only where the sprite is not transparent). */
 const setPx = (base, pts, ch) => base.map((r, y) => [...r].map((c, x) => (c !== '.' && pts.some(([py, px]) => py === y && px === x) ? ch : c)).join(''));
+
+
+// ---------- 魔塔 (D-035): top-view sprites, 16 × 16 logical px. Original art. ----------
+
+const T_HERO = [
+  '......kkkk......',
+  '.....kllllk.....',
+  '....kllllllk....',
+  '....klcwcclk....',
+  '....klcccclk....',
+  '.....kllllk.....',
+  '...kkommmmokk...',
+  '..kdkmmccmmkdk..',
+  '..kdkmmmmmmkdk..',
+  '..kkkmmmmmmkkk..',
+  '....kmmmmmmk....',
+  '....kmmkkmmk....',
+  '....kmk..kmk....',
+  '....kok..kok....',
+  '....kkk..kkk....',
+  '................',
+];
+
+const T_JELLY = [
+  '................',
+  '................',
+  '................',
+  '......kkkk......',
+  '....kkggggkk....',
+  '...kggggggggk...',
+  '..kggwwggggggk..',
+  '..kgwwggggggGk..',
+  '.kggggkggkggggk.',
+  '.kggggkggkgggGk.',
+  '.kgggggggggggGk.',
+  '.kGggggggggggGk.',
+  '..kGGGGGGGGGGk..',
+  '...kkkkkkkkkk...',
+  '................',
+  '................',
+];
+
+const T_BAT = [
+  '................',
+  '................',
+  'k..............k',
+  'kk............kk',
+  'kpk...k..k...kpk',
+  'kppk..kkkk..kppk',
+  'kpppkkppppkkpppk',
+  '.kpppprwwrppppk.',
+  '.kPppppppppppPk.',
+  '..kPPppppppPPk..',
+  '...kkPPPPPPkk...',
+  '.....kk..kk.....',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const T_GOLEM = [
+  '................',
+  '....kkkkkkkk....',
+  '...kllllllllk...',
+  '...klmmmmmmlk...',
+  '...kmoommoomk...',
+  '...kmmmmmmmmk...',
+  '..kkkmmddmmkkk..',
+  '.kllkmmmmmmkllk.',
+  '.klmkmmddmmkmlk.',
+  '.kmmkmmmmmmkmmk.',
+  '.kkkkmmddmmkkkk.',
+  '....kmmmmmmk....',
+  '....kmmkkmmk....',
+  '...kddk..kddk...',
+  '...kkkk..kkkk...',
+  '................',
+];
+
+const T_BOSS = [
+  '.kk..........kk.',
+  '.kwk........kwk.',
+  '..kwk.kkkk.kwk..',
+  '...kkkRRRRkkk...',
+  '....kRRRRRRk....',
+  '....kRyRRyRk....',
+  '....kRRRRRRk....',
+  '..kkkkRwwRkkkk..',
+  '.krrrkkkkkkrrrk.',
+  'krrrrrRRRRrrrrrk',
+  'krRrrrRyyRrrrRrk',
+  'krRkrrRRRRrrkRrk',
+  '.kk.krrrrrrk.kk.',
+  '....krrkkrrk....',
+  '....kkk..kkk....',
+  '................',
+];
+
+const T_KEY = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '.kkkk...........',
+  'kywyyk..........',
+  'kykkykkkkkkkkk..',
+  'kykkyyyyyyyyyyk.',
+  'kyyyykkkkkkyyyk.',
+  '.kkkk......kyk..',
+  '...........kkk..',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const T_DOOR = [
+  'kkkkkkkkkkkkkkkk',
+  'kYyyyyyyyyyyyyYk',
+  'kyYYYYYYYYYYYYyk',
+  'kyYyyyyyyyyyyYyk',
+  'kyYyyyyyyyyyyYyk',
+  'kyYyyyykkyyyyYyk',
+  'kyYyyykkkkyyyYyk',
+  'kyYyyyykkyyyyYyk',
+  'kyYyyyykkyyyyYyk',
+  'kyYyyyyyyyyyyYyk',
+  'kyYyyyyyyyyyyYyk',
+  'kyYYYYYYYYYYYYyk',
+  'kyyyyyyyyyyyyyyk',
+  'kYYYYYYYYYYYYYYk',
+  'kmmmmmmmmmmmmmmk',
+  'kkkkkkkkkkkkkkkk',
+];
+
+const T_GEM = [
+  '................',
+  '................',
+  '................',
+  '......kkkk......',
+  '.....krrrrk.....',
+  '....krwrrrRk....',
+  '...krwrrrrrRk...',
+  '..krrrrrrrrrRk..',
+  '..kRrrrrrrrRRk..',
+  '...kRrrrrrRRk...',
+  '....kRrrrRRk....',
+  '.....kRRRRk.....',
+  '......kRRk......',
+  '.......kk.......',
+  '................',
+  '................',
+];
+
+const T_POTION = [
+  '................',
+  '......kkkk......',
+  '......kOOk......',
+  '......kkkk......',
+  '......kwlk......',
+  '......kwlk......',
+  '.....kwlllk.....',
+  '....kwrrrrrk....',
+  '...kwrrrrrrrk...',
+  '...krwrrrrrrk...',
+  '...krrrrrrRRk...',
+  '...krrrrrRRRk...',
+  '....kRRRRRRk....',
+  '.....kkkkkk.....',
+  '................',
+  '................',
+];
+
+const T_STAIRS = [
+  '................',
+  '...........kkkkk',
+  '...........kwwlk',
+  '........kkkkllmk',
+  '........kwwlmmmk',
+  '.....kkkkllmmmmk',
+  '.....kwwlmmmmmmk',
+  '..kkkkllmmmmmmmk',
+  '..kwwlmmmmmmmmmk',
+  'kkkllmmmmmmmmmmk',
+  'kwlmmmmmmmmmmmmk',
+  'kmmmmmmmmmmmmmmk',
+  'kddddddddddddddk',
+  'kkkkkkkkkkkkkkkk',
+  '................',
+  '................',
+];
+
+const T_EXIT = [
+  '....kkkkkkkk....',
+  '...kggggggggk...',
+  '..kgGGGGGGGGgk..',
+  '.kgGkkkkkkkkGgk.',
+  '.kgGkcccccckGgk.',
+  '.kgGkcwccwckGgk.',
+  '.kgGkccwwcckGgk.',
+  '.kgGkccwwcckGgk.',
+  '.kgGkcwccwckGgk.',
+  '.kgGkcccccckGgk.',
+  '.kgGkcccccckGgk.',
+  '.kgGkcccccckGgk.',
+  '.kgGkkkkkkkkGgk.',
+  '.kggggggggggggk.',
+  '.kkkkkkkkkkkkkk.',
+  '................',
+];
+
+/** Set pixels [[row, col], ...] to a palette letter, transparent ones too. */
+const paintPx = (base, pts, ch) => base.map((r, y) => [...r].map((c, x) => (pts.some(([py, px]) => py === y && px === x) ? ch : c)).join(''));
+/** Move the sprite down by 1 px (the last row must be empty): a small bob. */
+const bob = (base) => ['.'.repeat(base[0].length), ...base.slice(0, -1)];
+const mirror = (base) => base.map((r) => [...r].reverse().join(''));
+const ARROW_UP = [[1, 2], [2, 1], [2, 2], [2, 3], [3, 0], [3, 1], [3, 2], [3, 3], [3, 4], [4, 2], [5, 2]];
+const ARROW_DOWN = [[1, 13], [2, 13], [3, 11], [3, 12], [3, 13], [3, 14], [3, 15], [4, 12], [4, 13], [4, 14], [5, 13]];
+const T_UP = paintPx(T_STAIRS, ARROW_UP, 'c');
+const T_DOWN = paintPx(mirror(T_STAIRS), ARROW_DOWN, 'o');
+const KEY_COLORS = { y: 'yY', b: 'bB', r: 'rR' };
+const DOOR_COLORS = { Y: 'yY', B: 'bB', R: 'rR' };
+
+/** 魔塔 map character → [texture, animation]. */
+export const TOWER_SPRITE = {
+  P: ['tHero', 't-hero-idle'],
+  X: ['tExit', 't-exit'],
+  '>': ['tUp', 't-up'],
+  '<': ['tDown', 't-down'],
+  y: ['tKey_y', 't-key-y'],
+  b: ['tKey_b', 't-key-b'],
+  r: ['tKey_r', 't-key-r'],
+  Y: ['tDoor_Y', 't-door-Y'],
+  B: ['tDoor_B', 't-door-B'],
+  R: ['tDoor_R', 't-door-R'],
+  A: ['tGem_A', 't-gem-A'],
+  D: ['tGem_D', 't-gem-D'],
+  H: ['tPotion', 't-potion'],
+  J: ['tJelly', 't-jelly'],
+  V: ['tBat', 't-bat'],
+  G: ['tGolem', 't-golem'],
+  M: ['tBoss', 't-boss'],
+};
+
 
 const FRAMES = {
   player_idle: [PLAYER, withRows(PLAYER, { 3: '..klccwcck..', 8: '.kdmmCCmmdk.' })],
@@ -293,6 +561,30 @@ const FRAMES = {
   checkpointOn: [CHECKPOINT_ON, CHECKPOINT_OFF.map((r, i) => (i >= 2 && i <= 3 ? r.replace(/d/g, 'G') : r))],
   spikes: [SPIKES, recolor(SPIKES, 'w', 'l')],
 };
+
+
+// 魔塔 frames: monsters bob, items shine, doors glint, stairs blink.
+const shine = (base, pts) => setPx(base, pts, 'w');
+FRAMES.tHeroIdle = [T_HERO, withRows(T_HERO, { 3: '....klccwclk....' })];
+FRAMES.tHeroWalk = [T_HERO, withRows(T_HERO, { 12: '...kmk....kmk...', 13: '...kok....kok...', 14: '...kkk....kkk...' })];
+FRAMES.tJelly = [T_JELLY, bob(T_JELLY)];
+FRAMES.tBat = [T_BAT, withRows(T_BAT, { 2: '................', 3: '................', 4: '......k..k......', 5: 'kk....kkkk....kk', 6: 'kppkkkppppkkkppk' })];
+FRAMES.tGolem = [T_GOLEM, recolor(T_GOLEM, 'o', 'y')];
+FRAMES.tBoss = [T_BOSS, recolor(T_BOSS, 'y', 'o'), bob(T_BOSS)];
+for (const [k, to] of Object.entries(KEY_COLORS)) {
+  const base = recolor(T_KEY, 'yY', to);
+  FRAMES[`tKey_${k}`] = [base, shine(base, [[7, 6], [7, 7]]), shine(base, [[7, 10], [7, 11]])];
+}
+for (const [k, to] of Object.entries(DOOR_COLORS)) {
+  const base = recolor(T_DOOR, 'yY', to);
+  FRAMES[`tDoor_${k}`] = [base, shine(base, [[3, 3], [4, 3], [3, 4]])];
+}
+FRAMES.tGem_A = [T_GEM, shine(T_GEM, [[6, 6], [7, 7]]), shine(T_GEM, [[8, 9], [9, 8]])];
+FRAMES.tGem_D = FRAMES.tGem_A.map((f) => recolor(f, 'rR', 'bB'));
+FRAMES.tPotion = [T_POTION, shine(T_POTION, [[10, 5], [11, 6]]), shine(T_POTION, [[8, 8], [9, 9]])];
+FRAMES.tUp = [T_UP, recolor(T_UP, 'c', 'C')];
+FRAMES.tDown = [T_DOWN, recolor(T_DOWN, 'o', 'O')];
+FRAMES.tExit = [T_EXIT, recolor(T_EXIT, 'cw', 'wc'), recolor(T_EXIT, 'gG', 'Gg')];
 
 // Protagonist looks for the rule-card effect 「主角變身」 (D-031): recolours of every player frame.
 // Palette swap helmet (l), suit (m), dark parts (d), visor (c / C). Ids match LOOKS in src/rules/vocab.js.
@@ -323,6 +615,25 @@ const ANIMS = [
   ['spikes-glint', 'spikes', 1.5],
   ['door-locked', 'doorLocked', 2],
   ['door-open', 'doorOpen', 2],
+  // 魔塔
+  ['t-hero-idle', 'tHeroIdle', 2],
+  ['t-hero-walk', 'tHeroWalk', 10],
+  ['t-jelly', 'tJelly', 3],
+  ['t-bat', 'tBat', 6],
+  ['t-golem', 'tGolem', 1.5],
+  ['t-boss', 'tBoss', 3],
+  ['t-key-y', 'tKey_y', 3],
+  ['t-key-b', 'tKey_b', 3],
+  ['t-key-r', 'tKey_r', 3],
+  ['t-door-Y', 'tDoor_Y', 1.5],
+  ['t-door-B', 'tDoor_B', 1.5],
+  ['t-door-R', 'tDoor_R', 1.5],
+  ['t-gem-A', 'tGem_A', 4],
+  ['t-gem-D', 'tGem_D', 4],
+  ['t-potion', 'tPotion', 3],
+  ['t-up', 'tUp', 2],
+  ['t-down', 'tDown', 2],
+  ['t-exit', 'tExit', 4],
 ];
 
 export function makeTextures(scene) {
@@ -340,6 +651,20 @@ export function makeTextures(scene) {
   pixel(scene, 'playerBullet', PLAYER_BULLET);
   pixel(scene, 'enemyBullet', ENEMY_BULLET);
   pixel(scene, 'slash', SLASH);
+  // 魔塔 base textures (toolbar icons, drag ghosts)
+  pixel(scene, 'tHero', T_HERO);
+  pixel(scene, 'tJelly', T_JELLY);
+  pixel(scene, 'tBat', T_BAT);
+  pixel(scene, 'tGolem', T_GOLEM);
+  pixel(scene, 'tBoss', T_BOSS);
+  pixel(scene, 'tGem_A', T_GEM);
+  pixel(scene, 'tGem_D', recolor(T_GEM, 'rR', 'bB'));
+  pixel(scene, 'tPotion', T_POTION);
+  pixel(scene, 'tUp', T_UP);
+  pixel(scene, 'tDown', T_DOWN);
+  pixel(scene, 'tExit', T_EXIT);
+  for (const [k, to] of Object.entries(KEY_COLORS)) pixel(scene, `tKey_${k}`, recolor(T_KEY, 'yY', to));
+  for (const [k, to] of Object.entries(DOOR_COLORS)) pixel(scene, `tDoor_${k}`, recolor(T_DOOR, 'yY', to));
   for (const [name, list] of Object.entries(FRAMES)) list.forEach((rows, i) => pixel(scene, `${name}_${i}`, rows));
   tiles(scene);
   makeAnimations(scene);

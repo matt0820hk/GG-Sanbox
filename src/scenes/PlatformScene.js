@@ -1,4 +1,5 @@
 // 作品平台 (D-032, D-033, D-034): the second tab. Publish your own design; play everyone else's latest published designs;
+// both game modes (D-035): each student can have one 2D 平台 work and one 魔塔 work, each with its own versions;
 // like and comment (「我玩到… / 我建議…」) on what you played. Playtests and comments come back to the designer's
 // 「比較版本」. The teacher can hide comments. Storage: src/platform/store.js (cloud = Supabase with Google sign-in
 // when configured; otherwise this browser only).
@@ -6,6 +7,9 @@
 import Phaser from 'phaser';
 import { state, startPlatformPlay, commitVersion } from '../state.js';
 import { designSnapshot, clone } from '../config.js';
+import { towerPayload, floorCount } from '../tower/design.js';
+import * as towerOps from '../tower/ops.js';
+import { createTowerCanvas, drawTower } from '../tower/towerMap.js';
 import { BG_COLOR } from './PlayScene.js';
 import { h, addToOverlay, clearOverlay, toast, modal } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
@@ -32,7 +36,9 @@ import {
 const THUMB = 3; // game px per tile: 80 × 17 tiles → 240 × 51
 const DETAIL_THUMB = 7; // → 560 × 119
 
-const titleOf = (e) => e.title || `${e.designerId} 的關卡`;
+const MODE_NAME = { platform: '2D 平台', tower: '魔塔' };
+const titleOf = (e) => e.title || `${e.designerId} 的${e.gameMode === 'tower' ? '魔塔' : '關卡'}`;
+const own = (gameMode) => (gameMode === 'tower' ? state.tower : state.design);
 const me = () => state.design.designerId;
 const when = (iso) => {
   const d = new Date(iso);
@@ -102,35 +108,47 @@ export class PlatformScene extends Phaser.Scene {
     if (this.detail) this.renderDetail();
   }
 
-  thumb(rows, scale = THUMB, onclick = null) {
-    const c = createMapCanvas(rows, scale, `plat-thumb${onclick ? ' click' : ''}`);
-    drawMap(c, { rows, scale });
+  /** Map thumbnail of a design: the 2D 平台 stage, or the first floors of a 魔塔. */
+  thumb(design, gameMode, big = false, onclick = null) {
+    const cls = `plat-thumb${onclick ? ' click' : ''}`;
+    let c;
+    if (gameMode === 'tower') {
+      const opts = big ? { scale: 10, perRow: 5, gap: 8 } : { scale: 5, perRow: 4, gap: 4, labels: false, maxFloors: 4 };
+      c = createTowerCanvas(design.levels, opts, cls);
+      drawTower(c, { levels: design.levels, ...opts });
+    } else {
+      const rows = design.levels[1];
+      const scale = big ? DETAIL_THUMB : THUMB;
+      c = createMapCanvas(rows, scale, cls);
+      drawMap(c, { rows, scale });
+    }
     if (onclick) c.addEventListener('click', onclick);
     return c;
   }
 
-  entryOf(designerId) {
-    return (this.entries || []).find((e) => e.designerId === designerId) || null;
+  entryOf(designerId, gameMode) {
+    return (this.entries || []).find((e) => e.designerId === designerId && e.gameMode === gameMode) || null;
   }
 
-  myCard() {
+  myCard(gameMode) {
     const id = me();
-    const mine = this.entryOf(id);
-    const same = mine && designSnapshot(mine.design) === designSnapshot(state.design);
+    const mine = this.entryOf(id, gameMode);
+    const same = mine && designSnapshot(mine.design) === designSnapshot(own(gameMode));
+    const what = gameMode === 'tower' ? '魔塔' : '關卡';
     let status;
     if (!id) status = '先到設計室輸入你的暱稱。';
     else if (this.entries == null) status = this.loading ? '載入中…' : '—';
-    else if (!mine) status = '未發佈。發佈後，同學可以在自己的電腦試玩你的關卡，並讚好和留言。';
+    else if (!mine) status = `未發佈。發佈後，同學可以在自己的電腦試玩你的${what}，並讚好和留言。`;
     else if (same) status = `平台上是你現在的設計（第 ${mine.version} 版）。`;
     else status = `平台上是第 ${mine.version} 版；你之後改過設計。想同學試新版本，就再發佈。`;
     return h(
       'div',
       { class: 'plat-mine' },
-      this.thumb(state.design.levels[1]),
+      this.thumb(own(gameMode), gameMode),
       h(
         'div',
         { class: 'plat-mine-text' },
-        h('div', { class: 'plat-title' }, '我的作品', mine ? h('span', { class: 'muted' }, `　${titleOf(mine)}`) : null),
+        h('div', { class: 'plat-title' }, h('span', { class: `mode-tag ${gameMode}` }, MODE_NAME[gameMode]), '我的作品', mine ? h('span', { class: 'muted' }, `　${titleOf(mine)}`) : null),
         h('div', { class: 'plat-meta' }, status),
         mine
           ? h(
@@ -143,7 +161,7 @@ export class PlatformScene extends Phaser.Scene {
       mine ? h('button', { class: 'btn', onclick: () => this.openDetail(mine) }, h('span', { html: icon('message', 16) }), '看留言') : null,
       h(
         'button',
-        { class: 'btn primary', disabled: !id || same || this.entries == null, onclick: () => this.publish(mine) },
+        { class: 'btn primary', disabled: !id || same || this.entries == null, onclick: () => this.publish(mine, gameMode) },
         h('span', { html: icon('cloud-upload', 16) }),
         same ? '已發佈' : '發佈到平台',
       ),
@@ -172,9 +190,9 @@ export class PlatformScene extends Phaser.Scene {
     return h(
       'div',
       { class: 'plat-card' },
-      this.thumb(e.design.levels[1], THUMB, () => this.openDetail(e)),
-      h('div', { class: 'plat-title' }, titleOf(e)),
-      h('div', { class: 'plat-meta' }, `${e.designerId}・第 ${e.version} 版`),
+      this.thumb(e.design, e.gameMode, false, () => this.openDetail(e)),
+      h('div', { class: 'plat-title' }, h('span', { class: `mode-tag ${e.gameMode}` }, MODE_NAME[e.gameMode]), titleOf(e)),
+      h('div', { class: 'plat-meta' }, `${e.designerId}・第 ${e.version} 版${e.gameMode === 'tower' ? `・${floorCount(e.design)} 層` : ''}`),
       h('div', { class: 'plat-meta' }, `試玩 ${e.plays} 次・通關 ${e.clears} 次`),
       h(
         'div',
@@ -202,7 +220,8 @@ export class PlatformScene extends Phaser.Scene {
       );
     } else list = h('div', { class: 'plat-grid' }, others.map((e) => this.card(e)));
     this.main.replaceChildren(
-      this.myCard(),
+      this.myCard('platform'),
+      this.myCard('tower'),
       h(
         'div',
         { class: 'plat-head' },
@@ -239,7 +258,7 @@ export class PlatformScene extends Phaser.Scene {
 
   openDetail(e) {
     this.closeDetail();
-    this.detail = { designerId: e.designerId, comments: null, error: null, el: null };
+    this.detail = { designerId: e.designerId, gameMode: e.gameMode, comments: null, error: null, el: null };
     this.renderDetail();
     this.loadComments();
   }
@@ -253,7 +272,9 @@ export class PlatformScene extends Phaser.Scene {
     const d = this.detail;
     if (!d) return;
     try {
-      d.comments = await listComments(d.designerId, me());
+      const all = await listComments(d.designerId, me());
+      const e = this.entryOf(d.designerId, d.gameMode);
+      d.comments = e ? all.filter((c) => e.entryIds.has(c.entry)) : all; // this work only (a designer may have two)
       d.error = null;
     } catch {
       d.error = '未能載入留言（網絡問題？）。';
@@ -294,8 +315,9 @@ export class PlatformScene extends Phaser.Scene {
 
   commentForm(e) {
     const field = (label, ph) => h('input', { type: 'text', class: 'pill-input', maxlength: COMMENT_MAX, placeholder: ph, 'aria-label': label });
-    const saw = field('我玩到', '我玩到…（例如：第 30 格一直跌落深坑）');
-    const suggest = field('我建議', '我建議…（例如：把尖刺移後兩格）');
+    const tower = e.gameMode === 'tower';
+    const saw = field('我玩到', tower ? '我玩到…（例如：2F 的石像兵一直打不過）' : '我玩到…（例如：第 30 格一直跌落深坑）');
+    const suggest = field('我建議', tower ? '我建議…（例如：把藍寶石放早一點）' : '我建議…（例如：把尖刺移後兩格）');
     const err = h('span', { class: 'plat-error' });
     const send = h(
       'button',
@@ -328,7 +350,7 @@ export class PlatformScene extends Phaser.Scene {
   renderDetail() {
     const d = this.detail;
     if (!d) return;
-    const e = this.entryOf(d.designerId);
+    const e = this.entryOf(d.designerId, d.gameMode);
     if (!e) return this.closeDetail();
     const id = me();
     const own = e.designerId === id;
@@ -357,7 +379,7 @@ export class PlatformScene extends Phaser.Scene {
         !own && !playedThis ? h('button', { class: 'btn primary', onclick: () => this.play(e) }, h('span', { html: icon('player-play', 16) }), '試玩') : null,
         h('button', { class: 'b-close', 'aria-label': '關閉', html: icon('x', 16), onclick: () => this.closeDetail() }),
       ),
-      this.thumb(e.design.levels[1], DETAIL_THUMB),
+      this.thumb(e.design, e.gameMode, true),
       formOrHint,
       h('div', { class: 'plat-cmt-title' }, `留言（${d.comments ? d.comments.length : e.comments}）`),
       list,
@@ -390,7 +412,7 @@ export class PlatformScene extends Phaser.Scene {
       onOk: () => {
         deleteComment(c.id)
           .then(() => {
-            const e = this.entryOf(c.designerId);
+            const e = (this.entries || []).find((x) => x.entryIds.has(c.entry));
             if (e) e.comments = Math.max(0, e.comments - 1);
             this.render();
             this.loadComments();
@@ -403,34 +425,38 @@ export class PlatformScene extends Phaser.Scene {
 
   // ---------- publish / play / sign out ----------
 
-  publish(mine) {
+  publish(mine, gameMode) {
     const id = me();
     if (!id) return toast('請先到設計室輸入你的暱稱');
-    const issues = ops.validate();
-    if (issues.length) return toast(issues[0], 2600);
-    const prev = mine ? mine.title : `${id} 的關卡`;
+    const tower = gameMode === 'tower';
+    const issues = tower ? towerOps.validate() : ops.validate();
+    if (issues.length) return toast(`${MODE_NAME[gameMode]}：${issues[0]}`, 2600);
+    const prev = mine ? mine.title : `${id} 的${tower ? '魔塔' : '關卡'}`;
     modal({
       owner: 'Platform',
-      title: '發佈到作品平台',
-      body: `會分享你的關卡（地圖、設定、規則卡）和暱稱 ${id}。其他人在平台試玩後，路線、死亡和留言會回到你的「比較版本」。名稱不要寫真實姓名。`,
-      inputLabel: `關卡名稱（最多 ${TITLE_MAX} 字）`,
+      title: `發佈到作品平台（${MODE_NAME[gameMode]}）`,
+      body: tower
+        ? `會分享你的魔塔（每層地圖、勇者和怪物的數值、通關條件）和暱稱 ${id}。其他人在平台試玩後，路線、戰鬥和留言會回到你的「比較版本」。名稱不要寫真實姓名。`
+        : `會分享你的關卡（地圖、設定、規則卡）和暱稱 ${id}。其他人在平台試玩後，路線、死亡和留言會回到你的「比較版本」。名稱不要寫真實姓名。`,
+      inputLabel: `${tower ? '魔塔' : '關卡'}名稱（最多 ${TITLE_MAX} 字）`,
       value: prev,
       maxLength: TITLE_MAX,
       okText: '發佈',
       cancelText: '取消',
       onOk: (v) => {
-        this.doPublish(v || prev);
+        this.doPublish(v || prev, gameMode);
         return '';
       },
     });
     return null;
   }
 
-  async doPublish(title) {
-    const version = commitVersion(); // a published design is a version, like a played one
+  async doPublish(title, gameMode) {
+    const version = commitVersion(gameMode); // a published design is a version, like a played one
     const d = state.design;
+    const design = gameMode === 'tower' ? towerPayload(state.tower) : clone({ config: d.config, levels: d.levels, rules: d.rules || [] });
     try {
-      await publishDesign({ designerId: d.designerId, version, title, design: clone({ config: d.config, levels: d.levels, rules: d.rules || [] }) });
+      await publishDesign({ designerId: d.designerId, version, title, design });
       toast(`已發佈第 ${version} 版`);
     } catch {
       toast('發佈失敗：未能連接作品平台，請稍後再試', 2600);
@@ -446,7 +472,10 @@ export class PlatformScene extends Phaser.Scene {
     modal({
       owner: 'Platform',
       title: `試玩：${titleOf(e)}`,
-      body: `這是 ${e.designerId} 的第 ${e.version} 版。只玩一次、不可以重來，照你平時的玩法就可以。你的路線和死亡位置會交給 ${e.designerId} 作試玩證據；玩完可以讚好和留言。`,
+      body:
+        e.gameMode === 'tower'
+          ? `這是 ${e.designerId} 的魔塔第 ${e.version} 版。只玩一次、不可以重來。你的路線、戰鬥和用了哪些鑰匙會交給 ${e.designerId} 作試玩證據；玩完可以讚好和留言。`
+          : `這是 ${e.designerId} 的第 ${e.version} 版。只玩一次、不可以重來，照你平時的玩法就可以。你的路線和死亡位置會交給 ${e.designerId} 作試玩證據；玩完可以讚好和留言。`,
       okText: '開始試玩',
       cancelText: '取消',
       onOk: () => {

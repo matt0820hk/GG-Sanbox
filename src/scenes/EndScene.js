@@ -11,6 +11,7 @@ import { h, addToOverlay, clearOverlay } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { STOP_SECONDS } from '../route.js';
 import { createMapCanvas, drawMap, runData } from '../ui/mapCanvas.js';
+import { createTowerCanvas, drawTower, towerRunData } from '../tower/towerMap.js';
 
 export const CAUSE_LABELS = {
   spikes: '尖刺',
@@ -35,11 +36,18 @@ export class EndScene extends Phaser.Scene {
 
   create() {
     const s = this.session;
+    const peer = s.mode === 'peer';
+    this.cameras.main.setBackgroundColor(BG_COLOR);
+    this.tower = s.gameMode === 'tower';
+    addToOverlay(this.tower ? this.towerCard(s) : this.platformCard(s), 'End');
+    this.buildBar(s, peer);
+  }
+
+  /** 2D platform: summary, route and death map. */
+  platformCard(s) {
     const sum = s.summary;
     const clear = sum.outcome === 'clear';
     const peer = s.mode === 'peer';
-    this.cameras.main.setBackgroundColor(BG_COLOR);
-
     this.rows = (s.levels && s.levels[1]) || DEFAULT_LEVELS[1];
     this.run = runData(s);
     const hasRoute = this.run.segments.length > 0;
@@ -93,8 +101,66 @@ export class EndScene extends Phaser.Scene {
         h('span', { class: 'lg lg-door' }), '出口門',
       ),
     );
-    addToOverlay(card, 'End');
+    return card;
+  }
 
+  /** 魔塔 (D-035): summary, and every floor with the route, stops and the monsters the hero could not beat. */
+  towerCard(s) {
+    const sum = s.summary;
+    const peer = s.mode === 'peer';
+    const goal = s.config && s.config.game && s.config.game.goal === 'boss' ? '打倒魔王' : '到達出口';
+    this.levels = s.levels;
+    this.run = towerRunData(s);
+    const n = Object.keys(s.levels).length;
+    this.mapOpts = n <= 5 ? { scale: 14, perRow: 5, gap: 10 } : { scale: 10, perRow: 5, gap: 8 };
+    this.mapCanvas = createTowerCanvas(s.levels, this.mapOpts, 'tw-end-map');
+    this.drawRoute(Infinity);
+    const pill = (label, value) => h('span', { class: 'pill-badge' }, h('span', { class: 'muted' }, label), ' ', h('b', {}, value));
+    const hero = sum.hero;
+    const refusedBy = Object.entries(sum.refusedBy || {})
+      .map(([k, c]) => `${{ jelly: '果凍怪', bat: '蝙蝠', golem: '石像兵', boss: '魔王' }[k] || k} ×${c}`)
+      .join('、');
+    this.timeLabel = h('span', { class: 'end-replay-time' });
+    return h(
+      'div',
+      { class: 'tw-end-card' },
+      h('div', { class: `end-title${sum.outcome === 'clear' ? ' clear' : ' tw-quit'}` }, sum.outcome === 'clear' ? 'TOWER CLEAR' : '試玩結束'),
+      h('div', { class: 'end-sub' }, sum.outcome === 'clear' ? `通關：${goal}` : `未通關（通關條件：${goal}）`),
+      h(
+        'div',
+        { class: 'end-stats' },
+        pill('魔塔', `v${s.designVersion}`),
+        s.platformEntry ? pill('作品平台', `${s.designerId} 的作品`) : null,
+        pill(peer ? '同學試玩' : '自己試', peer ? s.testerId : s.designerId || '—'),
+        pill('總時間', fmtTime(sum.totalTime)),
+        pill('最高', `第 ${sum.topFloor} 層`),
+        pill('戰鬥', `${sum.fights} 次`),
+        pill('打不過', `${sum.refused} 次`),
+        pill('開門', `${sum.doors} 道`),
+        hero ? pill('最後', `HP ${hero.hp}・攻 ${hero.atk}・防 ${hero.def}`) : null,
+      ),
+      h('div', { class: 'end-causes' }, refusedBy ? `打不過的怪物：${refusedBy}` : '沒有碰到打不過的怪物'),
+      h(
+        'div',
+        { class: 'tw-end-tools' },
+        h('span', { class: 'muted' }, '路線地圖（每層）'),
+        h('span', { class: 'spacer' }),
+        this.timeLabel,
+        this.run.segments.length ? h('button', { class: 'btn small', onclick: () => this.playRoute() }, h('span', { html: icon('player-play', 14) }), '播放路線') : null,
+      ),
+      this.mapCanvas,
+      h(
+        'div',
+        { class: 'end-legend tw-legend' },
+        h('span', { class: 'lg lg-route' }), '路線',
+        h('span', { class: 'lg lg-stop' }), `停留 ${STOP_SECONDS} 秒以上 ${this.run.stops.length} 處`,
+        h('span', { class: 'lg tw-lg-x' }, '×'), '打不過',
+      ),
+    );
+  }
+
+  /** Bottom bar: play again / back, and after a 作品平台 play the like and the guided comment. */
+  buildBar(s, peer) {
     // 作品平台 (D-033): the player may like the work and leave a guided comment for the designer
     // (course v2: 「給一項具體回饋」: what I saw + one change to try). Both are sent after the playtest itself.
     // Leaving = 回到作品平台.
@@ -106,8 +172,9 @@ export class EndScene extends Phaser.Scene {
     let suggestEl = null;
     if (platform) {
       const field = (label, ph, title) => h('input', { type: 'text', class: 'pill-input end-comment', maxlength: COMMENT_MAX, placeholder: ph, title, 'aria-label': label });
-      sawEl = field('我玩到', `我玩到…（給 ${s.designerId}，可略過）`, '例如：第 30 格一直跌落深坑');
-      suggestEl = field('我建議', '我建議…（可略過）', '例如：把尖刺移後兩格');
+      const tower = s.gameMode === 'tower';
+      sawEl = field('我玩到', `我玩到…（給 ${s.designerId}，可略過）`, tower ? '例如：2F 的石像兵一直打不過' : '例如：第 30 格一直跌落深坑');
+      suggestEl = field('我建議', '我建議…（可略過）', tower ? '例如：把藍寶石放早一點' : '例如：把尖刺移後兩格');
       const paint = () => {
         likeBtn.classList.toggle('on', liked);
         likeBtn.setAttribute('aria-pressed', String(liked));
@@ -156,7 +223,8 @@ export class EndScene extends Phaser.Scene {
 
   /** Map with everything up to time tMax (Infinity = the whole run). */
   drawRoute(tMax) {
-    drawMap(this.mapCanvas, { rows: this.rows, scale: MAP_SCALE, runs: [this.run], tMax });
+    if (this.tower) drawTower(this.mapCanvas, { levels: this.levels, ...this.mapOpts, runs: [this.run], tMax });
+    else drawMap(this.mapCanvas, { rows: this.rows, scale: MAP_SCALE, runs: [this.run], tMax });
   }
 
   /** Replay the route on the map, faster than real time (3–12 s in total). */

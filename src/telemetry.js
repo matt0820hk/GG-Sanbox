@@ -4,7 +4,7 @@
 // research data exported in the workshop depends on these field names.
 
 import { clone } from './config.js';
-import { routeStats } from './route.js';
+import { routeStats, findStops } from './route.js';
 
 const SESSIONS_KEY = 'ggedu.sessions';
 
@@ -20,9 +20,13 @@ function makeId() {
 }
 
 export class Telemetry {
-  constructor({ designVersion, designerId, testerId, mode, startLevel, config, levels, rules, platformEntry }) {
+  constructor({ gameMode, designVersion, designerId, testerId, mode, startLevel, config, levels, rules, platformEntry }) {
     this.session = {
-      schema: 3, // v2 (2026-11-28): mode, startLevel, levels, outcome 'quit'. v3 (2026-11-29): rules in card format v2 (D-031)
+      // v2 (2026-11-28): mode, startLevel, levels, outcome 'quit'. v3 (2026-11-29): rules in card format v2 (D-031).
+      // v4 (2026-12-05): gameMode. 'tower' (魔塔, D-035): config = tower settings, levels = floors {1..n}, no rules,
+      // tower events, route segments carry `floor`. Sessions without gameMode are 'platform'.
+      schema: 4,
+      gameMode: gameMode || 'platform',
       id: makeId(),
       designerId: designerId || '',
       testerId: testerId || '',
@@ -48,10 +52,10 @@ export class Telemetry {
 
   // ---------- route (one segment per life) ----------
 
-  /** from: 'start' | 'respawn' */
-  routeStart(from, x, y) {
+  /** from: 'start' | 'respawn' (魔塔: 'start' | 'up' | 'down'). extra: more fields for the segment (魔塔: { floor }). */
+  routeStart(from, x, y, extra = null) {
     if (this.ended) return;
-    this.routeSeg = { from, end: null, points: [] };
+    this.routeSeg = { from, end: null, points: [], ...(extra || {}) };
     this.session.route.segments.push(this.routeSeg);
     this.sample(x, y, true);
   }
@@ -115,6 +119,7 @@ export class Telemetry {
 }
 
 export function summarize(session) {
+  if (session.gameMode === 'tower') return summarizeTower(session);
   const ev = session.events;
   const levelStart = {};
   const levelTimes = {};
@@ -150,6 +155,68 @@ export function summarize(session) {
   };
 }
 
+/**
+ * 魔塔 (D-035). Platform-only fields are kept with neutral values (deaths 0, …) so older readers do not break.
+ * hero = the hero's last HP / ATK / DEF / keys (every fight, door and item event carries them).
+ */
+function summarizeTower(session) {
+  const ev = session.events;
+  let fights = 0;
+  let refused = 0;
+  let doors = 0;
+  let locked = 0;
+  let items = 0;
+  let boss = false;
+  let topFloor = 1;
+  let hero = null;
+  const refusedBy = {};
+  for (const e of ev) {
+    if (e.type === 'fight') fights += 1;
+    if (e.type === 'fight_refused') {
+      refused += 1;
+      refusedBy[e.kind] = (refusedBy[e.kind] || 0) + 1;
+    }
+    if (e.type === 'door') doors += 1;
+    if (e.type === 'door_locked') locked += 1;
+    if (e.type === 'item') items += 1;
+    if (e.type === 'boss_defeated') boss = true;
+    if (e.type === 'floor_enter') topFloor = Math.max(topFloor, e.floor);
+    if (typeof e.hp === 'number' && typeof e.atk === 'number') hero = { hp: e.hp, atk: e.atk, def: e.def, keys: e.keys || null };
+  }
+  let steps = 0;
+  const stops = [];
+  for (const seg of (session.route && session.route.segments) || []) {
+    for (let i = 1; i < seg.points.length; i++) if (seg.points[i][1] !== seg.points[i - 1][1] || seg.points[i][2] !== seg.points[i - 1][2]) steps += 1;
+    stops.push(...findStops(seg.points));
+  }
+  const last = ev.length ? ev[ev.length - 1].t : 0;
+  return {
+    outcome: session.outcome,
+    gameMode: 'tower',
+    totalTime: last,
+    topFloor,
+    fights,
+    refused,
+    refusedBy, // monster kind → times the hero bumped into it but could not win
+    doors,
+    lockedTries: locked,
+    items,
+    bossDefeated: boss,
+    hero,
+    steps,
+    stops: stops.length,
+    // platform fields
+    levelTimes: {},
+    deaths: 0,
+    deathsByLevel: {},
+    deathCauses: {},
+    maxTreasures: 0,
+    enemiesDefeated: fights,
+    furthestCol: null,
+    highestRow: null,
+  };
+}
+
 export function loadSessions() {
   try {
     return JSON.parse(localStorage.getItem(SESSIONS_KEY)) || [];
@@ -163,12 +230,13 @@ export function clearSessions() {
 }
 
 /** Download all stored sessions plus the current design as one JSON file. */
-export function exportSessions(design) {
+export function exportSessions(design, tower = null) {
   const payload = {
     exportedAt: new Date().toISOString(),
     app: 'GGEdu',
-    appVersion: '0.11.0',
+    appVersion: '0.12.0',
     currentDesign: design,
+    currentTower: tower, // 魔塔 (D-035)
     sessions: loadSessions(),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });

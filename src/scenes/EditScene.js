@@ -11,8 +11,8 @@
 // All text over the stage is HTML (crisp), positioned from world coordinates every frame (syncLabels).
 
 import Phaser from 'phaser';
-import { appTabs } from '../ui/tabs.js';
-import { platformMode, fetchSessionsFor, listComments, NICK_RE } from '../platform/store.js';
+import { appTabs, modeSwitch } from '../ui/tabs.js';
+import { platformMode, fetchSessionsFor, listComments, entryModes, NICK_RE } from '../platform/store.js';
 import { state, saveUi, saveDesignSoon, startPlay } from '../state.js';
 import { TILE, SKELETON, parseLevel, countChar } from '../levels.js';
 import * as ops from '../design/ops.js';
@@ -581,6 +581,7 @@ export class EditScene extends Phaser.Scene {
       'div',
       { class: 'ed-top' },
       appTabs(this.game, 'Edit'),
+      modeSwitch(this.game),
       this.versionEl,
       h('span', { class: 'spacer' }),
       (this.rulesBtn = h(
@@ -672,7 +673,9 @@ export class EditScene extends Phaser.Scene {
       this.compareLoading = true;
       if (cloud) toast('正在取回試玩數據和留言…', 1500);
       try {
-        [extra, comments] = await Promise.all([fetchSessionsFor(me), listComments(me, me)]);
+        const [s, c, modes] = await Promise.all([fetchSessionsFor(me), listComments(me, me), entryModes(me)]);
+        extra = s;
+        comments = c.filter((x) => modes.get(x.entry) !== 'tower'); // comments on this student's 魔塔 are not about this stage
       } catch {
         toast('未能連接作品平台：只顯示這部電腦的試玩數據', 2600);
       }
