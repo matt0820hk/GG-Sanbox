@@ -573,13 +573,19 @@ export class TowerEditScene extends Phaser.Scene {
     const issues = ops.validate();
     this.sideEl.replaceChildren(
       h('div', { class: 'tw-head' }, `樓層（${n}/${MAX_FLOORS}）`),
-      h('div', { class: 'tw-floors' }, floors),
+      h('div', { class: `tw-floors${n > 5 ? ' two' : ''}` }, floors), // two columns with many floors, so the checks stay in view
       h(
         'div',
         { class: 'tw-row' },
         h('button', { class: 'btn small', disabled: n >= MAX_FLOORS, onclick: () => this.addFloor() }, h('span', { html: icon('plus', 14) }), '加一層'),
         h('button', { class: 'btn small', disabled: n <= 1, onclick: () => this.removeFloor() }, h('span', { html: icon('trash', 14) }), `刪除 ${this.floor}F`),
       ),
+      // checks right under the floors, so they stay in view with many floors
+      issues.length
+        ? h('ul', { class: 'tw-issues' }, issues.map((x) => h('li', {}, x)))
+        : h('p', { class: 'tw-ok' }, h('span', { html: icon('circle-check', 16) }), '可以試玩'),
+      // does not block play: the student may still test it and find out (owner, 2026-12-06)
+      h('div', {}, ops.warnings().map((x) => h('p', { class: 'tw-warn', role: 'status' }, h('span', { html: icon('alert-triangle', 16) }), x))),
       h('div', { class: 'tw-head' }, '勇者和通關'),
       h(
         'button',
@@ -597,9 +603,6 @@ export class TowerEditScene extends Phaser.Scene {
         h('span', { class: 'tw-card-ico', html: icon(cfg.game.goal === 'boss' ? 'crown' : 'door-exit', 22) }),
         h('span', {}, h('b', {}, cfg.game.goal === 'boss' ? '通關：打倒魔王' : '通關：到出口'), h('span', { class: 'muted' }, `預測傷害：${cfg.game.predict ? '顯示' : '不顯示'}`)),
       ),
-      issues.length
-        ? h('ul', { class: 'tw-issues' }, issues.map((x) => h('li', {}, x)))
-        : h('p', { class: 'tw-ok' }, h('span', { html: icon('circle-check', 16) }), '可以試玩'),
     );
     if (this.versionEl) this.versionEl.textContent = `魔塔 v${t.version}`;
   }

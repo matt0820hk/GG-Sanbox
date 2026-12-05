@@ -221,6 +221,39 @@ export function findInTower(levels, ch) {
   return null;
 }
 
+/**
+ * Can the hero get from the start to a cell with `target` (e.g. 'X' or 'M') at all? Walls block; doors, monsters and
+ * items count as passable (as if every door could be opened and every monster beaten), stairs link the floors
+ * ('>' on floor f → '<' on f+1, '<' → '>' on f-1). So `false` means a wall or a missing stair is in the way.
+ */
+export function canReach(levels, target) {
+  const start = findInTower(levels, 'P');
+  if (!start) return false;
+  const key = (f, c, r) => `${f},${c},${r}`;
+  const seen = new Set([key(start.floor, start.col, start.row)]);
+  const queue = [start];
+  const push = (floor, col, row) => {
+    const rows = levels[floor];
+    if (!rows || row < 0 || col < 0 || row >= rows.length || col >= rows[row].length || rows[row][col] === '#') return;
+    const k = key(floor, col, row);
+    if (seen.has(k)) return;
+    seen.add(k);
+    queue.push({ floor, col, row });
+  };
+  while (queue.length) {
+    const { floor, col, row } = queue.shift();
+    const ch = levels[floor][row][col];
+    if (ch === target) return true;
+    push(floor, col + 1, row);
+    push(floor, col - 1, row);
+    push(floor, col, row + 1);
+    push(floor, col, row - 1);
+    const other = ch === '>' ? [floor + 1, '<'] : ch === '<' ? [floor - 1, '>'] : null;
+    if (other && levels[other[0]]) for (const p of findAll(levels[other[0]], other[1])) push(other[0], p.col, p.row);
+  }
+  return false;
+}
+
 export function setCell(rows, col, row, ch) {
   rows[row] = rows[row].slice(0, col) + ch + rows[row].slice(col + 1);
 }

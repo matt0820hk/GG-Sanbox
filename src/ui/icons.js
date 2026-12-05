@@ -76,6 +76,7 @@ import key from '@tabler/icons/outline/key.svg?raw';
 import plus from '@tabler/icons/outline/plus.svg?raw';
 import settings from '@tabler/icons/outline/settings.svg?raw';
 import stairs from '@tabler/icons/outline/stairs.svg?raw';
+import alertTriangle from '@tabler/icons/outline/alert-triangle.svg?raw';
 
 const ICONS = {
   'arrow-back-up': arrowBackUp,
@@ -152,6 +153,7 @@ const ICONS = {
   plus,
   settings,
   stairs,
+  'alert-triangle': alertTriangle,
 };
 
 /** Returns inline SVG markup for an icon name (empty string if unknown). */

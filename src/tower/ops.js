@@ -18,6 +18,7 @@ import {
   findAll,
   findInTower,
   setCell,
+  canReach,
 } from './design.js';
 
 export { NAMES };
@@ -220,4 +221,17 @@ export function validate() {
     if (f > 1 && findAll(rows, '<').length && !findAll(t.levels[f - 1], '>').length) issues.push(`第 ${f} 層有下樓梯：第 ${f - 1} 層要有上樓梯`);
   }
   return issues;
+}
+
+/**
+ * Notes that do NOT block play (validate() issues do): the goal cannot be reached even if every door is opened and
+ * every monster beaten (a wall or a stair is missing). The student may still play and find out (owner, 2026-12-06).
+ */
+export function warnings() {
+  const t = T();
+  if (validate().length) return [];
+  const target = t.config.game.goal === 'boss' ? 'M' : 'X';
+  if (canReach(t.levels, target)) return [];
+  const at = findInTower(t.levels, target);
+  return [`即使打開所有門、打倒所有怪物，也走不到${target === 'M' ? '魔王' : '出口'}（${at.floor}F）：檢查牆和樓梯。仍然可以試玩。`];
 }

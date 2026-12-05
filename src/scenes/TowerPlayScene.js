@@ -24,6 +24,7 @@ const FIRST_REPEAT = 230; // hold a key: first repeat after this, then every REP
 const REPEAT = 120;
 const FIGHT_MS = 1500; // a whole fight animation takes at most this long
 const KIND_NAME = { jelly: '果凍怪', bat: '蝙蝠', golem: '石像兵', boss: '魔王' };
+const STAT_NAME = { atk: '攻擊力', def: '防禦力', hp: 'HP' };
 const DIRS = [
   ['up', 'w', 0, -1],
   ['down', 's', 0, 1],
@@ -217,6 +218,8 @@ export class TowerPlayScene extends Phaser.Scene {
         : h('p', { class: 'muted' }, '沒有怪物'),
       ),
       h('p', { class: 'tw-hint muted' }, predict ? '數字是打倒它會扣的 HP（用你現在的能力計算）。' : '設計者關掉了預測傷害：要自己計算。'),
+      // What each gem / potion on this floor gives, before the player takes it (owner, 2026-12-06).
+      ...this.itemList(img),
     );
 
     // Damage labels under each monster on the map.
@@ -235,6 +238,25 @@ export class TowerPlayScene extends Phaser.Scene {
       });
     }
     this.predEl.replaceChildren(...labels);
+  }
+
+  /** 「這層的寶物」: red gem / blue gem / potion on this floor, how many, and what each gives. [] if there are none. */
+  itemList(img) {
+    const all = this.rows.join('');
+    const rows = Object.entries(ITEMS)
+      .map(([ch, stat]) => [ch, stat, all.split(ch).length - 1])
+      .filter(([, , n]) => n > 0)
+      .map(([ch, stat, n]) =>
+        h(
+          'div',
+          { class: 'tw-item' },
+          img(TOWER_SPRITE[ch][0]),
+          h('b', {}, NAMES[ch]),
+          h('span', { class: 'muted' }, `× ${n}`),
+          h('span', { class: `tw-item-fx item-${stat}` }, `${STAT_NAME[stat]} +${this.cfg.item[stat]}`),
+        ),
+      );
+    return rows.length ? [h('div', { class: 'tw-head' }, '這層的寶物'), h('div', { class: 'tw-items' }, rows)] : [];
   }
 
   // ---------- movement ----------
@@ -320,7 +342,7 @@ export class TowerPlayScene extends Phaser.Scene {
       const add = this.cfg.item[stat];
       this.hero[stat] += add;
       this.removeAt(col, row);
-      this.float(col, row, `${{ atk: '攻擊力', def: '防禦力', hp: 'HP' }[stat]} +${add}`, `item-${stat}`);
+      this.float(col, row, `${STAT_NAME[stat]} +${add}`, `item-${stat}`);
       this.telemetry.log('item', { ...where, item: stat, value: add, ...this.snap() });
       this.refreshPanels();
     } else if (ch === '>') this.changeFloor(floor + 1, '<', 'up');

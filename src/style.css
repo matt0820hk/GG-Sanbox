@@ -433,6 +433,9 @@ body:not(.teacher) #panel { display: none; }
 .tw-floor.on { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); }
 .tw-floor.drop { border-color: var(--warn); background: rgba(255, 184, 107, 0.16); }
 .tw-floor .muted { font-size: 11px; }
+.tw-floors.two { display: grid; grid-template-columns: 1fr 1fr; }
+.tw-floors.two .tw-floor { padding: 4px 8px; gap: 5px; min-width: 0; }
+.tw-floors.two .tw-floor .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tw-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .tw-card { display: flex; align-items: center; gap: 10px; font: inherit; padding: 7px 12px; border-radius: 16px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); cursor: pointer; text-align: left; }
 .tw-card:hover { border-color: var(--accent); }
@@ -443,6 +446,8 @@ body:not(.teacher) #panel { display: none; }
 .tw-issues { margin: 4px 0 0; padding: 8px 10px 8px 26px; border-radius: 14px; background: rgba(255, 107, 107, 0.1); color: var(--danger); font-size: 12px; line-height: 1.55; }
 .tw-ok { display: flex; align-items: center; gap: 6px; margin: 4px 2px 0; color: var(--accent); font-size: 13px; }
 .tw-ok span { display: inline-flex; }
+.tw-warn { display: flex; gap: 6px; margin: 6px 0 0; padding: 7px 10px; border-radius: 14px; background: rgba(255, 184, 107, 0.1); color: var(--warn); font-size: 12px; line-height: 1.5; }
+.tw-warn span { display: inline-flex; flex: none; margin-top: 1px; }
 .world-label.tw-label { transform: translate(-50%, 0); font-size: 11px; padding: 0 7px; }
 .world-label.tw-dmg { color: var(--ink); border-color: var(--accent); }
 .world-label.tw-bad { color: var(--danger); border-color: var(--danger); }
@@ -453,7 +458,7 @@ body:not(.teacher) #panel { display: none; }
   background: rgba(18, 23, 34, 0.95); border: 1px solid var(--line); pointer-events: none;
 }
 .tw-hud { left: 10px; width: 238px; display: flex; flex-direction: column; gap: 6px; }
-.tw-info { left: 712px; width: 238px; max-height: 420px; overflow: hidden; display: flex; flex-direction: column; gap: 8px; }
+.tw-info { left: 712px; width: 238px; max-height: 440px; overflow: hidden; display: flex; flex-direction: column; gap: 8px; }
 .tw-floor-title { font-size: 20px; font-weight: 800; letter-spacing: 1px; margin-bottom: 2px; }
 .tw-stat, .tw-key { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--panel-2); font-size: 14px; }
 .tw-stat > span:first-child { display: inline-flex; color: var(--accent); }
@@ -507,3 +512,10 @@ body:not(.teacher) #panel { display: none; }
 .ed-top .btn { padding: 7px 11px; flex: none; }
 .world-label.tw-label.tw-above { transform: translate(-50%, -100%); margin-top: -4px; }
 .tw-mons { display: flex; flex-direction: column; gap: 6px; }
+.tw-items { display: flex; flex-direction: column; gap: 4px; }
+.tw-item { display: grid; grid-template-columns: 24px auto auto 1fr; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--panel-2); font-size: 13px; }
+.tw-item img { width: 22px; height: 22px; image-rendering: pixelated; }
+.tw-item-fx { justify-self: end; font-weight: 700; }
+.tw-item-fx.item-atk { color: #ff7a7f; }
+.tw-item-fx.item-def { color: #7fb0ff; }
+.tw-item-fx.item-hp { color: #ff8fb1; }
