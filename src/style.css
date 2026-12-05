@@ -487,6 +487,10 @@ body:not(.teacher) #panel { display: none; }
 .tw-float.item-def { color: #7fb0ff; }
 .tw-float.item-hp { color: #ff8fb1; }
 @keyframes tw-rise { from { margin-top: 0; opacity: 1; } to { margin-top: -26px; opacity: 0; } }
+/* fight: one running total per side (monster above it, hero below), fades after the fight */
+.tw-float.tw-tally { animation: none; font-size: 16px; }
+.tw-float.tw-tally:empty { display: none; }
+.tw-float.tw-tally.done { animation: tw-rise 0.8s ease-out 0.15s forwards; }
 
 /* tower result */
 .tw-end-card { position: absolute; left: 60px; top: 12px; width: 840px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }

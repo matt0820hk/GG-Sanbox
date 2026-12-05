@@ -394,6 +394,18 @@ export class TowerPlayScene extends Phaser.Scene {
     let done = 0;
     let monHp = mon.hp;
     let tick = 0;
+    // One running total per side instead of a new number per hit (those piled up and were hard to read). The hero's
+    // total ends at exactly the predicted HP loss, so the player can check the prediction. Monster: above it; hero: below.
+    const tally = (c, r, cls, below) => {
+      const el = h('div', { class: `tw-float tw-tally ${cls}` });
+      el.style.left = `${BOARD.x + (c + 0.5) * VIEW_CELL}px`;
+      el.style.top = `${BOARD.y + (below ? (r + 1) * VIEW_CELL - 4 : r * VIEW_CELL - 14)}px`;
+      addToOverlay(el, 'TowerPlay');
+      return el;
+    };
+    const monTally = tally(col, row, 'hit', false);
+    const heroTally = tally(this.hero.col, this.hero.row, 'hurt', true);
+    let lost = 0;
     const timer = this.time.addEvent({
       delay: tickMs,
       repeat: ticks - 1,
@@ -408,13 +420,14 @@ export class TowerPlayScene extends Phaser.Scene {
         tick += 1;
         if (heroDealt) {
           monHp = Math.max(0, monHp - heroDealt);
-          this.float(col, row, `−${heroDealt}`, 'hit');
+          monTally.textContent = `−${mon.hp - monHp}`;
           if (s) s.setTintFill(0xffffff);
           this.time.delayedCall(50, () => s && s.active && s.clearTint());
         }
         if (taken) {
           this.hero.hp -= taken;
-          this.float(this.hero.col, this.hero.row, `−${taken}`, 'hurt');
+          lost += taken;
+          heroTally.textContent = `−${lost}`;
           this.heroSprite.setTint(0xff6b6b);
           this.time.delayedCall(60, () => this.heroSprite.clearTint());
           this.hudEl.querySelector('.tw-stat b').textContent = String(this.hero.hp);
@@ -422,6 +435,11 @@ export class TowerPlayScene extends Phaser.Scene {
         if (tick >= ticks) {
           timer.remove();
           this.hero.hp = hpBefore - res.loss; // exact, whatever the rounding of the animation
+          if (res.loss) heroTally.textContent = `−${res.loss}`;
+          for (const el of [monTally, heroTally]) {
+            el.classList.add('done'); // rise and fade
+            setTimeout(() => el.remove(), 900);
+          }
           this.removeAt(col, row);
           this.telemetry.log('fight', { ...where, hpBefore, hpAfter: this.hero.hp, rounds: res.rounds, ...this.snap() });
           this.busy = false;
