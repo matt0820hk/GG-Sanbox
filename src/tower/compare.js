@@ -2,11 +2,11 @@
 // (each change = one 「項」: one number, one object moved / added / removed, the walls of one floor, a floor added /
 // removed) and each version's playtest data. Pure functions — no DOM.
 
-import { DEFAULT_TOWER_CONFIG, NAMES, OBJECT_CHARS } from './design.js';
+import { DEFAULT_TOWER_CONFIG, OBJECT_CHARS, LOOK_NAME, colorName, monsterChars, monsterOf, monsterName, nameOf, kindName, normalizeTowerConfig } from './design.js';
 import { TOWER_ROW_UI } from './ui.js';
+import { t } from '../i18n.js';
 
-const WHO = { hero: '勇者', jelly: '果凍怪', bat: '蝙蝠', golem: '石像兵', boss: '魔王', item: '', game: '' };
-const KIND_NAME = { jelly: '果凍怪', bat: '蝙蝠', golem: '石像兵', boss: '魔王' };
+const WHO = { hero: t('勇者'), item: '', game: '' };
 
 /** Tower runs that count as evidence: cleared, or a classmate stopped playing (stuck / gave up). */
 export const towerFinished = (s) => s.outcome === 'clear' || (s.mode === 'peer' && s.outcome === 'quit');
@@ -20,29 +20,65 @@ function valueText(key, v) {
   return String(v);
 }
 
-function configChanges(a, b) {
+const STAT = { hp: 'HP', atk: t('攻擊力'), def: t('防禦力') };
+const colorText = (hex) => colorName(hex) || hex;
+
+/** Monster kinds added / deleted / changed (name, look, colour, numbers): one 項 each. */
+function monsterChanges(a, b) {
+  const out = [];
+  const chars = [...new Set([...monsterChars(a), ...monsterChars(b)])];
+  for (const ch of chars) {
+    const ma = monsterOf(a, ch);
+    const mb = monsterOf(b, ch);
+    const nb = mb && monsterName(b, ch);
+    if (!ma) {
+      out.push({ kind: 'set', key: `monsters.${ch}`, text: t('新怪物：{0}（HP {1}・攻 {2}・防 {3}）', nb, mb.hp, mb.atk, mb.def), cells: [] });
+      continue;
+    }
+    const na = monsterName(a, ch);
+    if (!mb) {
+      out.push({ kind: 'set', key: `monsters.${ch}`, text: t('刪除了怪物：{0}', na), cells: [] });
+      continue;
+    }
+    // a default name ('') follows the colour and look: only a name the student typed counts as a rename
+    if ((ma.name || '') !== (mb.name || '')) out.push({ kind: 'set', key: `monsters.${ch}.name`, text: t('怪物改名：{0} → {1}', na, nb), cells: [] });
+    if (ma.look !== mb.look) out.push({ kind: 'set', key: `monsters.${ch}.look`, text: t('{0}造型：{1} → {2}', nb, LOOK_NAME[ma.look], LOOK_NAME[mb.look]), cells: [] });
+    if (ma.color !== mb.color) out.push({ kind: 'set', key: `monsters.${ch}.color`, text: t('{0}顏色：{1} → {2}', nb, colorText(ma.color), colorText(mb.color)), cells: [] });
+    for (const k of ['hp', 'atk', 'def']) if (ma[k] !== mb[k]) out.push({ kind: 'set', key: `monsters.${ch}.${k}`, text: t('{0}{1}：{2} → {3}', nb, STAT[k], ma[k], mb[k]), cells: [] });
+  }
+  return out;
+}
+
+function configChanges(rawA, rawB) {
+  const a = normalizeTowerConfig(rawA);
+  const b = normalizeTowerConfig(rawB);
   const out = [];
   for (const [group, vars] of Object.entries(DEFAULT_TOWER_CONFIG)) {
+    if (group === 'monsters') {
+      out.push(...monsterChanges(a, b));
+      continue;
+    }
     for (const k of Object.keys(vars)) {
       const key = `${group}.${k}`;
       const va = a[group] && a[group][k];
       const vb = b[group] && b[group][k];
       if (JSON.stringify(va) === JSON.stringify(vb)) continue;
       const ui = TOWER_ROW_UI[key];
-      out.push({ kind: 'set', key, text: `${WHO[group]}${ui ? ui.label : k}：${valueText(key, va)} → ${valueText(key, vb)}`, cells: [] });
+      out.push({ kind: 'set', key, text: t('{0}{1}：{2} → {3}', WHO[group], ui ? ui.label : k, valueText(key, va), valueText(key, vb)), cells: [] });
     }
   }
   return out;
 }
 
-const at = (p) => `${p.floor}F（${p.col}, ${p.row}）`;
+const at = (p) => t('{0}F（{1}, {2}）', p.floor, p.col, p.row);
 
-function mapChanges(la, lb) {
+function mapChanges(la, lb, cfgA, cfgB) {
+  const name = (ch) => (monsterOf(cfgB, ch) ? nameOf(cfgB, ch) : nameOf(cfgA, ch));
   const out = [];
   const na = Object.keys(la).length;
   const nb = Object.keys(lb).length;
-  if (nb > na) out.push({ kind: 'floor', text: `加了 ${nb - na} 層（現在 ${nb} 層）`, cells: [] });
-  if (nb < na) out.push({ kind: 'floor', text: `少了 ${na - nb} 層（現在 ${nb} 層）`, cells: [] });
+  if (nb > na) out.push({ kind: 'floor', text: t('加了 {0} 層（現在 {1} 層）', nb - na, nb), cells: [] });
+  if (nb < na) out.push({ kind: 'floor', text: t('少了 {0} 層（現在 {1} 層）', na - nb, nb), cells: [] });
   const removed = {};
   const added = {};
   for (let f = 1; f <= Math.min(na, nb); f++) {
@@ -65,8 +101,8 @@ function mapChanges(la, lb) {
       }
     }
     if (plus || minus) {
-      const parts = [plus ? `多了 ${plus} 格` : null, minus ? `少了 ${minus} 格` : null].filter(Boolean).join('、');
-      out.push({ kind: 'tiles', text: `${f}F 的牆：${parts}`, cells: wallCells });
+      const parts = [plus ? t('多了 {0} 格', plus) : null, minus ? t('少了 {0} 格', minus) : null].filter(Boolean).join(t('、'));
+      out.push({ kind: 'tiles', text: t('{0}F 的牆：{1}', f, parts), cells: wallCells });
     }
   }
   for (const ch of OBJECT_CHARS) {
@@ -82,17 +118,17 @@ function mapChanges(la, lb) {
       }
       const from = rem.splice(best.i, 1)[0];
       const to = add.splice(best.j, 1)[0];
-      out.push({ kind: 'move', ch, text: `${NAMES[ch]}：${at(from)} → ${at(to)}`, cells: [from, to] });
+      out.push({ kind: 'move', ch, text: t('{0}：{1} → {2}', name(ch), at(from), at(to)), cells: [from, to] });
     }
-    for (const p of add) out.push({ kind: 'add', ch, text: `加了${NAMES[ch]}：${at(p)}`, cells: [p] });
-    for (const p of rem) out.push({ kind: 'remove', ch, text: `移走${NAMES[ch]}：${at(p)}`, cells: [p] });
+    for (const p of add) out.push({ kind: 'add', ch, text: t('加了{0}：{1}', name(ch), at(p)), cells: [p] });
+    for (const p of rem) out.push({ kind: 'remove', ch, text: t('移走{0}：{1}', name(ch), at(p)), cells: [p] });
   }
   return out;
 }
 
 /** Changes from tower a to tower b: [{ kind, text, cells: [{ floor, col, row }] }]. */
 export function diffTowers(a, b) {
-  return [...configChanges(a.config, b.config), ...mapChanges(a.levels, b.levels)];
+  return [...configChanges(a.config, b.config), ...mapChanges(a.levels, b.levels, normalizeTowerConfig(a.config), normalizeTowerConfig(b.config))];
 }
 
 const mean = (xs) => (xs.length ? xs.reduce((p, x) => p + x, 0) / xs.length : null);
@@ -113,7 +149,7 @@ export function towerStats(sessions) {
     refused: mean(sessions.map((s) => s.summary.refused || 0)),
     stops: mean(sessions.map((s) => s.summary.stops || 0)),
     endHp: mean(clears.filter((s) => s.summary.hero).map((s) => s.summary.hero.hp)),
-    topRefused: top ? [KIND_NAME[top[0]] || top[0], top[1]] : null,
+    topRefused: top ? [kindName(normalizeTowerConfig((sessions.find((s) => (s.summary.refusedBy || {})[top[0]]) || sessions[0]).config), top[0]), top[1]] : null,
     feedback: sessions.filter((s) => s.feedback).map((s) => ({ tester: s.testerId, text: s.feedback })),
   };
 }

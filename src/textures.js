@@ -27,7 +27,7 @@ export const PAL = {
   B: 0x1f4fa8, // dark blue
 };
 
-function pixel(scene, key, rows, scale = SCALE) {
+function pixel(scene, key, rows, scale = SCALE, pal = PAL) {
   const g = scene.make.graphics({ x: 0, y: 0, add: false });
   const w = rows[0].length;
   rows.forEach((row, y) => {
@@ -35,7 +35,7 @@ function pixel(scene, key, rows, scale = SCALE) {
     for (let x = 0; x < w; x++) {
       const ch = row[x];
       if (ch === '.') continue;
-      g.fillStyle(PAL[ch], 1).fillRect(x * scale, y * scale, scale, scale);
+      g.fillStyle(pal[ch], 1).fillRect(x * scale, y * scale, scale, scale);
     }
   });
   g.generateTexture(key, w * scale, rows.length * scale);
@@ -668,6 +668,40 @@ export function makeTextures(scene) {
   for (const [name, list] of Object.entries(FRAMES)) list.forEach((rows, i) => pixel(scene, `${name}_${i}`, rows));
   tiles(scene);
   makeAnimations(scene);
+}
+
+// ---------- 魔塔 monster kinds (owner, 2026-12-06): one of four looks in any colour ----------
+// The body's palette letters become 1 / 2 / 3 (light / main / dark) of the chosen colour; outline, eyes and highlights stay.
+const LOOK_FRAMES = { jelly: ['tJelly', 3], bat: ['tBat', 6], golem: ['tGolem', 1.5], boss: ['tBoss', 3] };
+const LOOK_BODY = { jelly: ['gG', '23'], bat: ['pP', '23'], golem: ['lmd', '123'], boss: ['rR', '23'] };
+// Preset colours that are palette colours keep their exact dark shade (so the example monsters look as before).
+const EXACT = { '#3ccf91': PAL.G, '#9d7cf6': PAL.P, '#e5484d': PAL.R, '#f2c14e': PAL.Y, '#4c8dff': PAL.B, '#f28c28': PAL.O, '#4fd1c5': PAL.C };
+const mix = (c, to, t) => [16, 8, 0].reduce((out, sh) => out | (Math.round(((c >> sh) & 255) * (1 - t) + ((to >> sh) & 255) * t) << sh), 0);
+
+function shades(hex) {
+  const c = parseInt(hex.slice(1), 16);
+  if (hex === '#3b4560') return [PAL.l, PAL.m, PAL.d]; // the golem's own grey
+  return [mix(c, 0xffffff, 0.35), c, EXACT[hex] ?? mix(c, 0x000000, 0.45)];
+}
+
+/** Texture and animation keys of a monster look in a colour (#rrggbb); made the first time they are needed. */
+export function monsterSprite(scene, look, hex) {
+  const id = `tMon_${look}_${hex.slice(1)}`;
+  const anim = `t-mon-${look}-${hex.slice(1)}`;
+  if (!scene.textures.exists(id)) {
+    const [light, main, dark] = shades(hex);
+    const pal = { ...PAL, 1: light, 2: main, 3: dark };
+    const [frames, fps] = LOOK_FRAMES[look];
+    const [from, to] = LOOK_BODY[look];
+    const list = FRAMES[frames].map((f) => recolor(f, from, to));
+    pixel(scene, id, list[0], SCALE, pal);
+    list.forEach((rows, i) => pixel(scene, `${id}_${i}`, rows, SCALE, pal));
+  }
+  if (!scene.anims.exists(anim)) {
+    const n = FRAMES[LOOK_FRAMES[look][0]].length;
+    scene.anims.create({ key: anim, frames: Array.from({ length: n }, (_, i) => ({ key: `${id}_${i}` })), frameRate: LOOK_FRAMES[look][1], repeat: -1 });
+  }
+  return [id, anim];
 }
 
 /** Every character and item loops a small animation (owner's requirement: everything has motion). */

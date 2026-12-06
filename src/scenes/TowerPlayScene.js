@@ -9,12 +9,13 @@
 import Phaser from 'phaser';
 import { state, restartRun, backToEdit } from '../state.js';
 import { clone } from '../config.js';
-import { SIZE, MONSTERS, DOORS, KEYS, ITEMS, COLOR_NAME, NAMES, fight, findAll, findInTower, setCell } from '../tower/design.js';
+import { SIZE, BOSS, DOORS, KEYS, ITEMS, COLOR_NAME, NAMES, fight, findAll, findInTower, setCell, monsterOf, monsterName } from '../tower/design.js';
 import { fightText } from '../tower/ui.js';
-import { TOWER_SPRITE } from '../textures.js';
+import { TOWER_SPRITE, monsterSprite } from '../textures.js';
 import { h, addToOverlay, clearOverlay, toast } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { BG_COLOR } from './PlayScene.js';
+import { t } from '../i18n.js';
 
 const CELL = 32;
 const VIEW_CELL = 40;
@@ -23,8 +24,7 @@ const STEP_MS = 90; // one cell
 const FIRST_REPEAT = 230; // hold a key: first repeat after this, then every REPEAT ms
 const REPEAT = 120;
 const FIGHT_MS = 1500; // a whole fight animation takes at most this long
-const KIND_NAME = { jelly: '果凍怪', bat: '蝙蝠', golem: '石像兵', boss: '魔王' };
-const STAT_NAME = { atk: '攻擊力', def: '防禦力', hp: 'HP' };
+const STAT_NAME = { atk: t('攻擊力'), def: t('防禦力'), hp: 'HP' };
 const DIRS = [
   ['up', 'w', 0, -1],
   ['down', 's', 0, 1],
@@ -80,7 +80,7 @@ export class TowerPlayScene extends Phaser.Scene {
     this.telemetry.log('floor_enter', { floor: this.hero.floor, from: 'start' });
     this.telemetry.routeStart('start', this.heroX(), this.heroY(), { floor: this.hero.floor });
     this.startedAt = this.telemetry.now();
-    toast(`魔塔　第 ${this.hero.floor} 層　${this.cfg.game.goal === 'boss' ? '目標：打倒魔王' : '目標：到出口'}`, 1800);
+    toast(t('魔塔　第 {0} 層　{1}', this.hero.floor, this.cfg.game.goal === 'boss' ? t('目標：打倒魔王') : t('目標：到出口')), 1800);
   }
 
   get rows() {
@@ -115,8 +115,9 @@ export class TowerPlayScene extends Phaser.Scene {
         const x = c * CELL + 16;
         const y = r * CELL + 16;
         this.images.push(this.add.image(x, y, ch === '#' ? 'tWall' : 'tFloor').setDepth(1));
-        if (TOWER_SPRITE[ch]) {
-          const [tex, anim] = TOWER_SPRITE[ch];
+        const spr = this.spriteOf(ch);
+        if (spr) {
+          const [tex, anim] = spr;
           const s = this.add.sprite(x, y, tex).setDepth(5);
           if (anim) s.play({ key: anim, startFrame: Phaser.Math.Between(0, 1) });
           this.sprites.set(`${c},${r}`, s);
@@ -124,6 +125,12 @@ export class TowerPlayScene extends Phaser.Scene {
       }
     }
     this.refreshPanels();
+  }
+
+  /** [texture, animation] of a map character (monsters in their own look and colour). */
+  spriteOf(ch) {
+    const m = monsterOf(this.cfg, ch);
+    return m ? monsterSprite(this, m.look, m.color) : TOWER_SPRITE[ch];
   }
 
   placeHero() {
@@ -164,10 +171,10 @@ export class TowerPlayScene extends Phaser.Scene {
       h(
         'span',
         { class: `pill-badge${peer ? ' peer' : ''}` },
-        this.run.platformEntry ? `作品平台・${this.telemetry.session.designerId} 的作品` : peer ? `同學試玩・${state.testerId}` : '自己試',
+        this.run.platformEntry ? t('作品平台・{0} 的作品', this.telemetry.session.designerId) : peer ? t('同學試玩・{0}', state.testerId) : t('自己試'),
       ),
-      peer ? null : h('button', { class: 'btn small', onclick: () => restartRun(this.game) }, '重新開始（R）'),
-      h('button', { class: 'btn small primary', onclick: () => !this.ended && this.leave() }, h('span', { html: icon('pencil', 14) }), peer ? '結束試玩（E）' : '回到設計（E）'),
+      peer ? null : h('button', { class: 'btn small', onclick: () => restartRun(this.game) }, t('重新開始（R）')),
+      h('button', { class: 'btn small primary', onclick: () => !this.ended && this.leave() }, h('span', { html: icon('pencil', 14) }), peer ? t('結束試玩（E）') : t('回到設計（E）')),
     );
     addToOverlay(bar, 'TowerPlay');
   }
@@ -176,48 +183,48 @@ export class TowerPlayScene extends Phaser.Scene {
     const H = this.hero;
     const img = (tex) => h('img', { src: this.textures.getBase64(tex), alt: '' });
     const stat = (ic, label, v) => h('div', { class: 'tw-stat' }, h('span', { html: icon(ic, 18) }), h('span', { class: 'muted' }, label), h('b', {}, String(v)));
-    const key = (k) => h('div', { class: `tw-key${H.keys[k] ? '' : ' none'}` }, img(`tKey_${k}`), h('span', { class: 'muted' }, `${COLOR_NAME[k]}鑰匙`), h('b', {}, `× ${H.keys[k]}`));
+    const key = (k) => h('div', { class: `tw-key${H.keys[k] ? '' : ' none'}` }, img(`tKey_${k}`), h('span', { class: 'muted' }, t('{0}鑰匙', COLOR_NAME[k])), h('b', {}, `× ${H.keys[k]}`));
     this.hudEl.replaceChildren(
-      h('div', { class: 'tw-floor-title' }, `第 ${H.floor} 層`),
+      h('div', { class: 'tw-floor-title' }, t('第 {0} 層', H.floor)),
       stat('heart', 'HP', H.hp),
-      stat('sword', '攻擊力', H.atk),
-      stat('shield', '防禦力', H.def),
+      stat('sword', t('攻擊力'), H.atk),
+      stat('shield', t('防禦力'), H.def),
       key('y'),
       key('b'),
       key('r'),
-      h('div', { class: 'tw-goal' }, h('span', { html: icon(this.cfg.game.goal === 'boss' ? 'crown' : 'door-exit', 16) }), this.cfg.game.goal === 'boss' ? '目標：打倒魔王' : '目標：到出口'),
-      h('p', { class: 'tw-hint muted' }, '方向鍵或 WASD 移動。碰到怪物自動戰鬥；打不過會停下來。碰到門會用同色鑰匙打開。'),
+      h('div', { class: 'tw-goal' }, h('span', { html: icon(this.cfg.game.goal === 'boss' ? 'crown' : 'door-exit', 16) }), this.cfg.game.goal === 'boss' ? t('目標：打倒魔王') : t('目標：到出口')),
+      h('p', { class: 'tw-hint muted' }, t('方向鍵或 WASD 移動。碰到怪物自動戰鬥；打不過會停下來。碰到門會用同色鑰匙打開。')),
     );
 
     // Monsters on this floor (a small "monster book"): stats, and the predicted HP loss if the designer turned it on.
     const predict = this.cfg.game.predict;
-    const kinds = [...new Set(this.rows.join('').split('').filter((ch) => MONSTERS[ch]))];
+    const kinds = [...new Set(this.rows.join('').split('').filter((ch) => monsterOf(this.cfg, ch)))];
     // replaceChildren() does not flatten arrays and prints null: wrap the list in one element.
     this.infoEl.replaceChildren(
-      h('div', { class: 'tw-head' }, '這層的怪物'),
+      h('div', { class: 'tw-head' }, t('這層的怪物')),
       h(
         'div',
         { class: 'tw-mons' },
         kinds.length
         ? kinds.map((ch) => {
-            const m = this.cfg[MONSTERS[ch]];
+            const m = monsterOf(this.cfg, ch);
             const f = fightText(H, m);
             return h(
               'div',
               { class: 'tw-mon' },
-              img(TOWER_SPRITE[ch][0]),
+              img(this.spriteOf(ch)[0]),
               h(
                 'div',
                 {},
-                h('b', {}, NAMES[ch]),
-                h('div', { class: 'muted' }, `HP ${m.hp}・攻 ${m.atk}・防 ${m.def}`),
-                predict ? h('div', { class: f.bad ? 'tw-bad-text' : 'tw-dmg-text' }, f.bad ? f.text : `打倒會扣 ${f.r.loss} HP`) : null,
+                h('b', {}, monsterName(this.cfg, ch)),
+                h('div', { class: 'muted' }, t('HP {0}・攻 {1}・防 {2}', m.hp, m.atk, m.def)),
+                predict ? h('div', { class: f.bad ? 'tw-bad-text' : 'tw-dmg-text' }, f.bad ? f.text : t('打倒會扣 {0} HP', f.r.loss)) : null,
               ),
             );
           })
-        : h('p', { class: 'muted' }, '沒有怪物'),
+        : h('p', { class: 'muted' }, t('沒有怪物')),
       ),
-      h('p', { class: 'tw-hint muted' }, predict ? '數字是打倒它會扣的 HP（用你現在的能力計算）。' : '設計者關掉了預測傷害：要自己計算。'),
+      h('p', { class: 'tw-hint muted' }, predict ? t('數字是打倒它會扣的 HP（用你現在的能力計算）。') : t('設計者關掉了預測傷害：要自己計算。')),
       // What each gem / potion on this floor gives, before the player takes it (owner, 2026-12-06).
       ...this.itemList(img),
     );
@@ -228,9 +235,9 @@ export class TowerPlayScene extends Phaser.Scene {
       this.rows.forEach((row, r) => {
         for (let c = 0; c < SIZE; c++) {
           const ch = row[c];
-          if (!MONSTERS[ch]) continue;
-          const f = fightText(H, this.cfg[MONSTERS[ch]]);
-          const el = h('div', { class: `tw-pred${f.bad ? ' bad' : ''}` }, f.bad ? '打不過' : `−${f.r.loss}`);
+          if (!monsterOf(this.cfg, ch)) continue;
+          const f = fightText(H, monsterOf(this.cfg, ch));
+          const el = h('div', { class: `tw-pred${f.bad ? ' bad' : ''}` }, f.bad ? t('打不過') : `−${f.r.loss}`);
           el.style.left = `${BOARD.x + (c + 0.5) * VIEW_CELL}px`;
           el.style.top = `${BOARD.y + (r + 1) * VIEW_CELL - 13}px`;
           labels.push(el);
@@ -256,7 +263,7 @@ export class TowerPlayScene extends Phaser.Scene {
           h('span', { class: `tw-item-fx item-${stat}` }, `${STAT_NAME[stat]} +${this.cfg.item[stat]}`),
         ),
       );
-    return rows.length ? [h('div', { class: 'tw-head' }, '這層的寶物'), h('div', { class: 'tw-items' }, rows)] : [];
+    return rows.length ? [h('div', { class: 'tw-head' }, t('這層的寶物')), h('div', { class: 'tw-items' }, rows)] : [];
   }
 
   // ---------- movement ----------
@@ -290,7 +297,7 @@ export class TowerPlayScene extends Phaser.Scene {
     if (c < 0 || r < 0 || c >= SIZE || r >= SIZE) return;
     const ch = this.rows[r][c];
     if (ch === '#') return this.bump(dx, dy);
-    if (MONSTERS[ch]) return this.tryFight(c, r, ch);
+    if (monsterOf(this.cfg, ch)) return this.tryFight(c, r, ch);
     if (DOORS[ch]) return this.tryDoor(c, r, ch);
     this.busy = true;
     this.hero.col = c;
@@ -334,7 +341,7 @@ export class TowerPlayScene extends Phaser.Scene {
     if (KEYS.has(ch)) {
       this.hero.keys[ch] += 1;
       this.removeAt(col, row);
-      this.float(col, row, `${COLOR_NAME[ch]}鑰匙 +1`, `key-${ch}`);
+      this.float(col, row, t('{0}鑰匙 +1', COLOR_NAME[ch]), `key-${ch}`);
       this.telemetry.log('item', { ...where, item: `key_${ch}`, ...this.snap() });
       this.refreshPanels();
     } else if (ITEMS[ch]) {
@@ -349,14 +356,14 @@ export class TowerPlayScene extends Phaser.Scene {
     else if (ch === '<') this.changeFloor(floor - 1, '>', 'down');
     else if (ch === 'X') {
       if (this.cfg.game.goal === 'exit') this.finish('clear');
-      else toast('這座塔的通關條件是：打倒魔王', 1600);
+      else toast(t('這座塔的通關條件是：打倒魔王'), 1600);
     }
   }
 
   changeFloor(f, arriveCh, from) {
     const rows = this.levels[f];
     const cell = rows ? findAll(rows, arriveCh)[0] : null;
-    if (!cell) return toast(from === 'up' ? '上面沒有路' : '下面沒有路', 1200);
+    if (!cell) return toast(from === 'up' ? t('上面沒有路') : t('下面沒有路'), 1200);
     this.telemetry.routeEnd(from);
     this.hero.floor = f;
     this.hero.col = cell.col;
@@ -366,7 +373,7 @@ export class TowerPlayScene extends Phaser.Scene {
     this.cameras.main.flash(160, 14, 19, 29);
     this.telemetry.log('floor_enter', { floor: f, from });
     this.telemetry.routeStart(from, this.heroX(), this.heroY(), { floor: f });
-    toast(`第 ${f} 層`, 900);
+    toast(t('第 {0} 層', f), 900);
     return null;
   }
 
@@ -377,7 +384,7 @@ export class TowerPlayScene extends Phaser.Scene {
     const where = { floor: this.hero.floor, col, row, color: k };
     if (this.hero.keys[k] <= 0) {
       this.telemetry.log('door_locked', { ...where, ...this.snap() });
-      toast(`${NAMES[ch]}：要一條${COLOR_NAME[k]}鑰匙`, 1300);
+      toast(t('{0}：要一條{1}鑰匙', NAMES[ch], COLOR_NAME[k]), 1300);
       const s = this.sprites.get(`${col},${row}`);
       if (s) this.tweens.add({ targets: s, x: s.x + 2, duration: 40, yoyo: true, repeat: 2 });
       return;
@@ -391,20 +398,21 @@ export class TowerPlayScene extends Phaser.Scene {
   // ---------- combat ----------
 
   tryFight(col, row, ch) {
-    const kind = MONSTERS[ch];
-    const mon = this.cfg[kind];
+    const mon = monsterOf(this.cfg, ch);
+    const name = monsterName(this.cfg, ch);
     const res = fight(this.hero, mon);
-    const where = { floor: this.hero.floor, col, row, kind };
+    // kind = the monster's map character (schema 5; before: 'jelly' / 'bat' / 'golem' / 'boss'); name as shown
+    const where = { floor: this.hero.floor, col, row, kind: ch, name };
     const s = this.sprites.get(`${col},${row}`);
     if (!res.canHurt || !res.win) {
       this.telemetry.log('fight_refused', { ...where, reason: res.canHurt ? 'too_strong' : 'no_damage', loss: res.canHurt ? res.loss : null, ...this.snap() });
       toast(
         res.canHurt
-          ? `打不過！打倒${KIND_NAME[kind]}要扣 ${res.loss} HP，你只有 ${this.hero.hp} HP`
-          : `打不過！你的攻擊力 ${this.hero.atk} 不高過${KIND_NAME[kind]}的防禦力 ${mon.def}，打不動它`,
+          ? t('打不過！打倒{0}要扣 {1} HP，你只有 {2} HP', name, res.loss, this.hero.hp)
+          : t('打不過！你的攻擊力 {0} 不高過{1}的防禦力 {2}，打不動它', this.hero.atk, name, mon.def),
         2200,
       );
-      this.float(col, row, '打不過', 'bad');
+      this.float(col, row, t('打不過'), 'bad');
       if (s) this.tweens.add({ targets: s, x: s.x + 3, duration: 45, yoyo: true, repeat: 3 });
       return;
     }
@@ -466,7 +474,7 @@ export class TowerPlayScene extends Phaser.Scene {
           this.telemetry.log('fight', { ...where, hpBefore, hpAfter: this.hero.hp, rounds: res.rounds, ...this.snap() });
           this.busy = false;
           this.refreshPanels();
-          if (kind === 'boss') {
+          if (ch === BOSS) {
             this.telemetry.log('boss_defeated', { floor: this.hero.floor });
             if (this.cfg.game.goal === 'boss') this.finish('clear');
           }
@@ -497,7 +505,7 @@ export class TowerPlayScene extends Phaser.Scene {
     this.telemetry.end(outcome);
     const session = this.telemetry.session;
     this.game.events.emit('run-ended', session);
-    if (outcome === 'clear') toast('通關！', 900);
+    if (outcome === 'clear') toast(t('通關！'), 900);
     this.time.delayedCall(450, () => this.scene.start('End', { session }));
   }
 }

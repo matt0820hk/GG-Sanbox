@@ -9,6 +9,7 @@ import { createEnemy, updateEnemy } from '../enemies.js';
 import { RuleEngine, KIND_CODE } from '../rules/engine.js';
 import { h, addToOverlay, clearOverlay, toast } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
+import { t } from '../i18n.js';
 
 // In-game text is (almost) all HTML for readability (D-027); FONT is only used for the faint column ruler.
 export const FONT = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
@@ -99,7 +100,7 @@ export class PlayScene extends Phaser.Scene {
     this.rules = new RuleEngine(this, state.run.design.rules);
     this.rules.start();
     this.cameras.main.fadeIn(250);
-    this.flashMessage(`${LEVEL_NAMES[this.level]}　TEST START`, 1300);
+    this.flashMessage(t('{0}　TEST START', LEVEL_NAMES[this.level]), 1300);
   }
 
   // ---------- building the level ----------
@@ -234,11 +235,11 @@ export class PlayScene extends Phaser.Scene {
       h(
         'span',
         { class: `pill-badge${peer ? ' peer' : ''}` },
-        state.run.platformEntry ? `作品平台・${this.telemetry.session.designerId} 的作品` : peer ? `同學試玩・${state.testerId}` : '自己試',
+        state.run.platformEntry ? t('作品平台・{0} 的作品', this.telemetry.session.designerId) : peer ? t('同學試玩・{0}', state.testerId) : t('自己試'),
       ),
       // A peer playtest is a first impression: one attempt only, no restart.
-      peer ? null : h('button', { class: 'btn small', onclick: () => restartRun(this.game) }, '重新開始（R）'),
-      h('button', { class: 'btn small primary', onclick: () => backToEdit(this.game) }, h('span', { html: icon('pencil', 14) }), peer ? '結束試玩（E）' : '回到設計（E）'),
+      peer ? null : h('button', { class: 'btn small', onclick: () => restartRun(this.game) }, t('重新開始（R）')),
+      h('button', { class: 'btn small primary', onclick: () => backToEdit(this.game) }, h('span', { html: icon('pencil', 14) }), peer ? t('結束試玩（E）') : t('回到設計（E）')),
     );
     addToOverlay(bar, 'Play');
   }
@@ -395,7 +396,7 @@ export class PlayScene extends Phaser.Scene {
       this.pendingSize = n;
       if (!retry || this.time.now > this.sizeMsgAt) {
         this.sizeMsgAt = this.time.now + 3000;
-        this.flashMessage('這裏太窄：到空曠的地方會自動變大', 1200);
+        this.flashMessage(t('這裏太窄：到空曠的地方會自動變大'), 1200);
       }
       return;
     }
@@ -472,10 +473,10 @@ export class PlayScene extends Phaser.Scene {
     const hearts = Array.from({ length: this.cfg.player.maxHp }, (_, i) => `<span class="hp${i < r.hp ? ' on' : ''}">${icon('heart', 16)}</span>`).join('');
     this.hudEl.innerHTML = `
       <span class="hud-group">${hearts}</span>
-      <span class="hud-item">命 <b>${r.lives === -1 ? '∞' : r.lives}</b></span>
+      <span class="hud-item">${t('命')} <b>${r.lives === -1 ? '∞' : r.lives}</b></span>
       <span class="hud-item">${icon('diamond', 15)} <b>${r.collected.size}/${this.totalTreasures}</b></span>
       <span class="hud-item${r.hasKey ? ' got' : ''}">KEY <b>${r.hasKey ? '✓' : '—'}</b></span>
-      ${ct ? `<span class="hud-item">分數 <b>${ct.score}</b></span><span class="hud-item">能量 <b>${ct.energy}</b></span>` : ''}
+      ${ct ? `<span class="hud-item">${t('分數')} <b>${ct.score}</b></span><span class="hud-item">${t('能量')} <b>${ct.energy}</b></span>` : ''}
       <span class="hud-item mono">${fmtTime(sec)}</span>`;
   }
 
@@ -527,19 +528,19 @@ export class PlayScene extends Phaser.Scene {
 
   // ---------- interactions ----------
 
-  collectTreasure(t) {
-    if (!t.active || this.playerDead) return;
-    t.disableBody(true, true);
-    this.run.collected.add(t.tid);
+  collectTreasure(tr) {
+    if (!tr.active || this.playerDead) return;
+    tr.disableBody(true, true);
+    this.run.collected.add(tr.tid);
     const count = this.run.collected.size;
-    this.telemetry.log('treasure', { level: this.level, id: t.tid, count, x: t.x, y: t.y });
+    this.telemetry.log('treasure', { level: this.level, id: tr.tid, count, x: tr.x, y: tr.y });
     if (count >= this.totalTreasures && !this.run.hasKey) {
       this.run.hasKey = true;
       this.telemetry.log('key', { level: this.level });
       if (this.door) this.door.play('door-open');
-      this.flashMessage(`寶物 ${this.totalTreasures}/${this.totalTreasures}　取得 KEY → 前往出口門`, 2000);
+      this.flashMessage(t('寶物 {0}/{1}　取得 KEY → 前往出口門', this.totalTreasures, this.totalTreasures), 2000);
     } else {
-      this.flashMessage(`寶物 ${count}/${this.totalTreasures}`, 700);
+      this.flashMessage(t('寶物 {0}/{1}', count, this.totalTreasures), 700);
     }
     this.rules.fire('treasure');
     if (this.run.hasKey && count >= this.totalTreasures) this.rules.fire('key');
@@ -551,7 +552,7 @@ export class PlayScene extends Phaser.Scene {
     hh.disableBody(true, true);
     this.run.hp += 1;
     this.telemetry.log('heal', { level: this.level, hp: this.run.hp, x: hh.x, y: hh.y });
-    this.flashMessage('補血 +1', 700);
+    this.flashMessage(t('補血 +1'), 700);
     this.rules.fire('heart');
   }
 
@@ -562,7 +563,7 @@ export class PlayScene extends Phaser.Scene {
     this.activeCheckpoint = { x: cp.x, y: cp.y - 4 };
     this.telemetry.log('checkpoint', { level: this.level, x: cp.x, y: cp.y });
     this.rules.fire('checkpoint');
-    this.flashMessage('CHECKPOINT　已記錄', 900);
+    this.flashMessage(t('CHECKPOINT　已記錄'), 900);
   }
 
   /** Reaching the exit door with the key clears the stage. */
@@ -571,7 +572,7 @@ export class PlayScene extends Phaser.Scene {
     if (!this.run.hasKey) {
       if (this.time.now > this.doorMsgAt) {
         this.doorMsgAt = this.time.now + 1500;
-        this.flashMessage(`門鎖住了：要集齊 ${this.totalTreasures} 個寶物（${this.run.collected.size}/${this.totalTreasures}）`, 1400);
+        this.flashMessage(t('門鎖住了：要集齊 {0} 個寶物（{1}/{2}）', this.totalTreasures, this.run.collected.size, this.totalTreasures), 1400);
       }
       return;
     }
@@ -670,7 +671,7 @@ export class PlayScene extends Phaser.Scene {
       for (const t of this.treasures.getChildren()) if (!t.active) t.enableBody(false, 0, 0, true, true);
       if (this.door) this.door.play('door-locked');
       this.telemetry.log('treasure_drop', { level: this.level, count: lost });
-      this.flashMessage(`死亡懲罰：${lost} 個寶物全部掉回原位`, 1800);
+      this.flashMessage(t('死亡懲罰：{0} 個寶物全部掉回原位', lost), 1800);
     }
 
     const p = this.player;

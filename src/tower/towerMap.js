@@ -2,8 +2,9 @@
 // (route per floor, stops, places where the hero could not win a fight) and highlighted cells (version changes).
 // Used by the 作品平台 cards, the result screen and the version comparison. Canvas pixels are 2× game pixels.
 
-import { SIZE } from './design.js';
+import { SIZE, isMonsterChar, monsterOf } from './design.js';
 import { findStops } from '../route.js';
+import { t } from '../i18n.js';
 
 const DPR = 2;
 const TILE = 32; // world pixels per cell in the play scene (route points)
@@ -20,7 +21,12 @@ const FILL = {
   R: '#e5484d',
 };
 const DOT = { y: '#f2c14e', b: '#4c8dff', r: '#e5484d', A: '#e5484d', D: '#4c8dff', H: '#ff8fb1', J: '#3ccf91', V: '#9d7cf6', G: '#8b96a8', M: '#ff4d4f' };
-const MONSTER = new Set(['J', 'V', 'G', 'M']);
+/** Dot colour of a cell: a monster in its own colour (the dark grey shows lighter), other objects fixed. */
+function dotColor(config, ch) {
+  const m = monsterOf(config, ch);
+  if (m) return m.color === '#3b4560' ? '#8b96a8' : m.color;
+  return DOT[ch] || (isMonsterChar(ch) ? '#ff8fb1' : null);
+}
 
 /** Layout: floors left to right, `perRow` per row, each SIZE × scale plus a "1F" label above. */
 export function towerLayout(count, { scale, perRow = 5, gap = 6, labels = true }) {
@@ -64,7 +70,7 @@ export function towerRunData(session) {
  * runs: [towerRunData + { color? }]; tMax: replay time; highlight: [{ floor, col, row }];
  * maxFloors: draw only the first n floors (a "+n" label tells how many more).
  */
-export function drawTower(canvas, { levels, scale, perRow = 5, gap = 6, labels = true, maxFloors = Infinity, runs = [], tMax = Infinity, highlight = [], lineWidth = 2, lineAlpha = 0.9 }) {
+export function drawTower(canvas, { levels, config = null, scale, perRow = 5, gap = 6, labels = true, maxFloors = Infinity, runs = [], tMax = Infinity, highlight = [], lineWidth = 2, lineAlpha = 0.9 }) {
   const total = Object.keys(levels).length;
   const n = Math.min(total, maxFloors);
   const L = towerLayout(n, { scale, perRow, gap, labels });
@@ -87,10 +93,10 @@ export function drawTower(canvas, { levels, scale, perRow = 5, gap = 6, labels =
           if (ch === '#') ctx.fillRect(x, y, scale, scale);
           else if (ch === 'Y' || ch === 'B' || ch === 'R') ctx.fillRect(x + scale * 0.1, y, scale * 0.8, scale);
           else ctx.fillRect(x + scale * 0.2, y + scale * 0.2, scale * 0.6, scale * 0.6);
-        } else if (DOT[ch]) {
-          ctx.fillStyle = DOT[ch];
+        } else if (dotColor(config, ch)) {
+          ctx.fillStyle = dotColor(config, ch);
           ctx.beginPath();
-          ctx.arc(x + scale / 2, y + scale / 2, scale * (MONSTER.has(ch) ? 0.38 : 0.24), 0, Math.PI * 2);
+          ctx.arc(x + scale / 2, y + scale / 2, scale * (isMonsterChar(ch) ? 0.38 : 0.24), 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -99,7 +105,7 @@ export function drawTower(canvas, { levels, scale, perRow = 5, gap = 6, labels =
       ctx.fillStyle = '#8b96a8';
       ctx.font = '11px "Noto Sans TC","Microsoft JhengHei",sans-serif';
       ctx.textBaseline = 'bottom';
-      const more = i === n - 1 && total > n ? `　+${total - n} 層` : '';
+      const more = i === n - 1 && total > n ? t('　+{0} 層', total - n) : '';
       ctx.fillText(`${f}F${more}`, o.x, o.y - 2);
     }
   }

@@ -10,6 +10,7 @@ import { TILE } from '../levels.js';
 import { toast } from '../ui/overlay.js';
 import { ROW_UI } from '../ui/bubbles.js';
 import { COND, validateRule, migrateRule } from './vocab.js';
+import { t } from '../i18n.js';
 
 const ESPEED = { slow: 0.5, normal: 1, fast: 1.6 };
 const KINDS = { F: ['flying'], W: ['walking'], all: ['flying', 'walking'] };
@@ -219,12 +220,12 @@ export class RuleEngine {
         if (e.amount === '-1') s.ruleDamage();
         else {
           s.run.hp = e.amount === 'full' ? s.cfg.player.maxHp : Math.min(s.cfg.player.maxHp, s.run.hp + 1);
-          toast('補血！', 900);
+          toast(t('補血！'), 900);
         }
         break;
       case 'life':
         if (s.run.lives !== -1) s.run.lives += 1;
-        toast('加 1 條命！', 900);
+        toast(t('加 1 條命！'), 900);
         break;
       case 'teleport':
         s.teleportPlayer(e.to, e.col);
@@ -264,7 +265,7 @@ export class RuleEngine {
         }
         break;
       case 'hint':
-        toast(`提示：${e.text}`, 2600);
+        toast(t('提示：{0}', e.text), 2600);
         break;
       case 'glow':
         for (const tr of s.treasures.getChildren()) {

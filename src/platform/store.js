@@ -16,6 +16,7 @@
 import { loadSessions } from '../telemetry.js';
 import { normalizeDesign, defaultDesign, onDesignSaved } from '../config.js';
 import { normalizeTower, defaultTower, onTowerSaved } from '../tower/design.js';
+import { t } from '../i18n.js';
 
 const LOCAL_DESIGNS = 'ggedu.platform.designs'; // local mode: published designs
 const LOCAL_LIKES = 'ggedu.platform.likes'; // local mode: [{ designerId, studentId, entry, at }]
@@ -131,11 +132,11 @@ export async function signOut() {
 }
 
 const NAME_ERRORS = {
-  bad_name: '暱稱只可以用中文、日文、英文字母、數字、_ 和 -，最多 12 個字，不可以有空格。',
-  name_taken: '這個暱稱已經有人用了，請換一個。',
-  no_such_name: '找不到這個暱稱。',
-  not_teacher: '只有老師帳戶可以改暱稱。',
-  not_signed_in: '請先登入。',
+  bad_name: t('暱稱只可以用中文、日文、英文字母、數字、_ 和 -，最多 12 個字，不可以有空格。'),
+  name_taken: t('這個暱稱已經有人用了，請換一個。'),
+  no_such_name: t('找不到這個暱稱。'),
+  not_teacher: t('只有老師帳戶可以改暱稱。'),
+  not_signed_in: t('請先登入。'),
 };
 const nameError = (error, fallback) => {
   const key = Object.keys(NAME_ERRORS).find((k) => (error.message || '').includes(k));
@@ -146,7 +147,7 @@ const nameError = (error, fallback) => {
 export async function chooseNickname(name) {
   const s = await client();
   const { data, error } = await s.rpc('set_nickname', { p_name: name.trim() });
-  if (error) throw nameError(error, '未能儲存暱稱（網絡問題？），請再試。');
+  if (error) throw nameError(error, t('未能儲存暱稱（網絡問題？），請再試。'));
   auth.profile = { nickname: data.nickname, role: data.role };
   return auth.profile;
 }
@@ -155,7 +156,7 @@ export async function chooseNickname(name) {
 export async function renameNickname(oldName, newName) {
   const s = await client();
   const { data, error } = await s.rpc('rename_nickname', { p_old: oldName.trim(), p_new: newName.trim() });
-  if (error) throw nameError(error, '未能改名（網絡問題？），請再試。');
+  if (error) throw nameError(error, t('未能改名（網絡問題？），請再試。'));
   if (auth.profile && data.user_id === auth.user.id) {
     auth.profile.nickname = data.nickname;
     // the design in this browser carries the old name; take the new one
@@ -235,14 +236,14 @@ export async function loadMyDesign(local, localTower) {
   } catch {
     row = null; // offline: work on this browser's copy
   }
-  const t = (x) => (x ? Date.parse(x) || 0 : 0);
+  const ms = (x) => (x ? Date.parse(x) || 0 : 0);
   const cloudD = row ? row.design : null;
   const cloudT = cloudD && cloudD.tower ? cloudD.tower : null;
   let d;
-  if (cloudD && (!mine || t(local.savedAt) < t(cloudD.savedAt || row.updated_at))) d = normalizeDesign(cloudD) || defaultDesign();
+  if (cloudD && (!mine || ms(local.savedAt) < ms(cloudD.savedAt || row.updated_at))) d = normalizeDesign(cloudD) || defaultDesign();
   else d = mine ? local : defaultDesign();
   let tw;
-  if (cloudT && (!mine || t(localTower.savedAt) < t(cloudT.savedAt))) tw = normalizeTower(cloudT) || defaultTower();
+  if (cloudT && (!mine || ms(localTower.savedAt) < ms(cloudT.savedAt))) tw = normalizeTower(cloudT) || defaultTower();
   else tw = mine ? localTower : defaultTower();
   d.designerId = auth.profile.nickname;
   localStorage.setItem('ggedu.design', JSON.stringify(d)); // keep savedAt as it is (not config.saveDesign)
@@ -258,7 +259,7 @@ export async function loadMyDesign(local, localTower) {
     draftTower = x;
     scheduleDraftSave();
   });
-  if (!cloudD || t(d.savedAt) > t(cloudD.savedAt || row.updated_at) || (tw.savedAt && t(tw.savedAt) > t(cloudT && cloudT.savedAt))) scheduleDraftSave();
+  if (!cloudD || ms(d.savedAt) > ms(cloudD.savedAt || row.updated_at) || (tw.savedAt && ms(tw.savedAt) > ms(cloudT && cloudT.savedAt))) scheduleDraftSave();
   addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && draftDirty && saveDraftNow());
   return { design: d, tower: tw };
 }
@@ -386,8 +387,8 @@ export function queueSession(session) {
  * entry = { id, designerId, version }. Local mode: stored at once.
  */
 export function afterPlatformPlay({ entry, me, like, saw, suggest }) {
-  const t = (x) => (x || '').trim().slice(0, COMMENT_MAX);
-  const c = { saw: t(saw), suggest: t(suggest) };
+  const clean = (x) => (x || '').trim().slice(0, COMMENT_MAX);
+  const c = { saw: clean(saw), suggest: clean(suggest) };
   if (!cloud()) {
     if (like != null) localLike(entry, me, like);
     if (c.saw || c.suggest) localComment(entry, me, c);

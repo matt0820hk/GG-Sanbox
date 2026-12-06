@@ -8,8 +8,9 @@
 // telemetry: the current playthrough's logger.
 
 import { loadDesign, saveDesign, designSnapshot } from './config.js';
-import { loadTower, saveTower } from './tower/design.js';
+import { loadTower, saveTower, normalizeTower } from './tower/design.js';
 import { Telemetry } from './telemetry.js';
+import { onBeforeLangSwitch } from './i18n.js';
 
 const UI_KEY = 'ggedu.ui';
 
@@ -65,6 +66,7 @@ function saveAllNow() {
   saveDesign(state.design);
   saveTower(state.tower);
 }
+onBeforeLangSwitch(saveAllNow); // the language switch reloads the page (src/i18n.js)
 
 /**
  * mode: 'self' (designer quick test) | 'peer' (formal playtest by a classmate).
@@ -73,7 +75,8 @@ function saveAllNow() {
 function newRun(mode, entry = null, gameMode = currentGameMode()) {
   const gm = entry ? entryGameMode(entry) : gameMode;
   const own = gm === 'tower' ? state.tower : state.design;
-  const d = entry ? entry.design : own;
+  // a classmate's published tower may be in an older format (e.g. before monster kinds): normalise it
+  const d = entry ? (gm === 'tower' && normalizeTower(entry.design)) || entry.design : own;
   const cfg = d.config;
   state.run = {
     mode,

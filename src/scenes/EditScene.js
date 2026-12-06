@@ -22,6 +22,7 @@ import { createComparePanel } from '../ui/comparePanel.js';
 import { h, addToOverlay, clearOverlay, toast, modal, clientToGame } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { BG_COLOR, drawChamber } from './PlayScene.js';
+import { t } from '../i18n.js';
 
 const BAR_TOP = 48;
 const BAR_BOTTOM = 56;
@@ -29,20 +30,20 @@ const VIEW_H = 544 - BAR_TOP - BAR_BOTTOM;
 const LEVEL = 1;
 
 export const TOOLS = {
-  select: { label: '選取', icon: 'hand-finger' },
-  ground: { label: '地面', char: '#', tex: 'groundTop' },
-  platform: { label: '平台', char: '=', tex: 'platform' },
-  spikes: { label: '尖刺', char: '^', tex: 'spikes' },
-  treasure: { label: '寶物', char: 'T', tex: 'treasure' },
-  checkpoint: { label: '檢查點', char: 'C', tex: 'checkpointOn' },
-  heart: { label: '補血', char: 'H', tex: 'heart' },
-  flying: { label: '飛行怪', char: 'F', tex: 'flyer' },
-  walking: { label: '地面怪', char: 'W', tex: 'walker' },
-  erase: { label: '擦除', char: '.', icon: 'eraser' },
+  select: { label: t('選取'), icon: 'hand-finger' },
+  ground: { label: t('地面'), char: '#', tex: 'groundTop' },
+  platform: { label: t('平台'), char: '=', tex: 'platform' },
+  spikes: { label: t('尖刺'), char: '^', tex: 'spikes' },
+  treasure: { label: t('寶物'), char: 'T', tex: 'treasure' },
+  checkpoint: { label: t('檢查點'), char: 'C', tex: 'checkpointOn' },
+  heart: { label: t('補血'), char: 'H', tex: 'heart' },
+  flying: { label: t('飛行怪'), char: 'F', tex: 'flyer' },
+  walking: { label: t('地面怪'), char: 'W', tex: 'walker' },
+  erase: { label: t('擦除'), char: '.', icon: 'eraser' },
 };
 
 const TYPE_OF = { P: 'player', F: 'flying', W: 'walking' };
-const TYPE_NAME = { player: '主角', flying: '飛行怪', walking: '地面怪' };
+const TYPE_NAME = { player: t('主角'), flying: t('飛行怪'), walking: t('地面怪') };
 const SPRITE = {
   // char: [texture, animation, y offset inside the cell]
   T: ['treasure', 'treasure-shine', 16],
@@ -216,9 +217,9 @@ export class EditScene extends Phaser.Scene {
         }
         this.drawAttackAndRandom(g, x, y, c);
       } else if (o.ch === 'P') {
-        this.worldLabel(x, y - 20, `HP ${cfg.player.maxHp}・命 ${lives}`);
+        this.worldLabel(x, y - 20, t('HP {0}・命 {1}', cfg.player.maxHp, lives));
       } else if (o.ch === 'C' && cfg.player.respawn !== 'checkpoint') {
-        this.worldLabel(x, y - 24, '未啟用', 'muted');
+        this.worldLabel(x, y - 24, t('未啟用'), 'muted');
       }
     }
     // Rule cards tied to a map column: show where they trigger / spawn.
@@ -231,8 +232,8 @@ export class EditScene extends Phaser.Scene {
         const rx = c.col * TILE;
         g.fillStyle(0x4fd1c5, 0.7);
         for (let yy = 0; yy < H; yy += 24) g.fillRect(rx - 1, yy, 3, 12);
-        const what = c.id === 'reach' ? '走到這裏' : c.side === 'right' ? '這裏或以右' : '這裏以左';
-        this.worldLabel(rx, labelY, `規則 ${i + 1}：${what}`, 'rule');
+        const what = c.id === 'reach' ? t('走到這裏') : c.side === 'right' ? t('這裏或以右') : t('這裏以左');
+        this.worldLabel(rx, labelY, t('規則 {0}：{1}', i + 1, what), 'rule');
         labelY += 26;
       }
       for (const e of rule.then) {
@@ -240,11 +241,11 @@ export class EditScene extends Phaser.Scene {
           const sx = e.col * TILE + 16;
           const sy = e.what === 'F' ? 6 * TILE : 13 * TILE;
           g.lineStyle(2, 0xff8a3d, 0.9).strokeCircle(sx, sy, 18);
-          this.worldLabel(sx, sy - 22, `規則 ${i + 1}：生成`, 'rule spawn');
+          this.worldLabel(sx, sy - 22, t('規則 {0}：生成', i + 1), 'rule spawn');
         } else if (e.id === 'teleport' && e.to === 'col') {
           const tx = e.col * TILE + 16;
           g.lineStyle(2, 0x9d7cf6, 0.9).strokeCircle(tx, 12 * TILE, 18);
-          this.worldLabel(tx, 12 * TILE - 22, `規則 ${i + 1}：傳送到這裏`, 'rule teleport');
+          this.worldLabel(tx, 12 * TILE - 22, t('規則 {0}：傳送到這裏', i + 1), 'rule teleport');
         }
       }
     });
@@ -252,7 +253,7 @@ export class EditScene extends Phaser.Scene {
     for (const type of ['player', 'flying', 'walking']) {
       if (state.ui.seen[type]) continue;
       const o = this.objects.filter((ob) => TYPE_OF[ob.ch] === type).sort((a, b) => a.col - b.col)[0];
-      if (o) this.worldLabel(o.sprite.x, o.sprite.y - (type === 'player' ? 44 : 30), `點我設定${TYPE_NAME[type]}`, 'invite');
+      if (o) this.worldLabel(o.sprite.x, o.sprite.y - (type === 'player' ? 44 : 30), t('點我設定{0}', TYPE_NAME[type]), 'invite');
     }
     this.syncLabels();
   }
@@ -478,13 +479,13 @@ export class EditScene extends Phaser.Scene {
       this.endDocDrag();
       if (!moved) {
         if (TYPE_OF[obj.ch]) this.openBubbleFor(obj);
-        else toast(`拖曳可以移動${ops.NAMES[obj.ch]}；拖到下方工具列可以刪除`, 1800);
+        else toast(t('拖曳可以移動{0}；拖到下方工具列可以刪除', ops.NAMES[obj.ch]), 1800);
         return;
       }
       let r = { ok: true };
       if (target === 'bin') {
         r = ops.remove(obj.col, obj.row);
-        if (r.ok) toast(`已刪除${ops.NAMES[obj.ch]}`, 1000);
+        if (r.ok) toast(t('已刪除{0}', ops.NAMES[obj.ch]), 1000);
       } else if (target) {
         r = ops.move({ col: obj.col, row: obj.row }, { col: target.col, row: target.row });
       }
@@ -498,12 +499,12 @@ export class EditScene extends Phaser.Scene {
     this.tool = key;
     this.closeBubble();
     for (const b of this.bottomEl.querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.tool === key);
-    if (key !== 'select') toast(key === 'erase' ? '擦除：在畫面點擊或拖過要刪除的地方' : `畫筆：在畫面點擊或拖曳，畫出${TOOLS[key].label}`, 1600);
+    if (key !== 'select') toast(key === 'erase' ? t('擦除：在畫面點擊或拖過要刪除的地方') : t('畫筆：在畫面點擊或拖曳，畫出{0}', TOOLS[key].label), 1600);
   }
 
   undo() {
     const r = ops.undo();
-    toast(r.ok ? '已復原上一步' : r.reason, 900);
+    toast(r.ok ? t('已復原上一步') : r.reason, 900);
   }
 
   // ---------- settings bubbles ----------
@@ -531,6 +532,9 @@ export class EditScene extends Phaser.Scene {
     addToOverlay(bubble, 'Edit');
     this.bubble = bubble;
     this.positionBubble();
+    // re-place when it changes size (switching tabs, longer English rows) so it stays inside the stage
+    this.bubbleSize = new ResizeObserver(() => this.positionBubble());
+    this.bubbleSize.observe(this.bubble);
     this.drawSelection();
   }
 
@@ -560,6 +564,8 @@ export class EditScene extends Phaser.Scene {
   }
 
   closeBubble() {
+    if (this.bubbleSize) this.bubbleSize.disconnect();
+    this.bubbleSize = null;
     if (this.bubble) this.bubble.remove();
     this.bubble = null;
     this.selected = null;
@@ -586,32 +592,32 @@ export class EditScene extends Phaser.Scene {
       h('span', { class: 'spacer' }),
       (this.rulesBtn = h(
         'button',
-        { class: 'btn', title: '規則卡（進階）：如果…就…', 'aria-pressed': 'false', onclick: () => this.toggleRules() },
+        { class: 'btn', title: t('規則卡（進階）：如果…就…'), 'aria-pressed': 'false', onclick: () => this.toggleRules() },
         h('span', { html: icon('list-details', 16) }),
-        '規則卡',
+        t('規則卡'),
         (this.rulesCount = h('span', { class: 'count' })),
       )),
-      h('button', { class: 'btn', title: '比較兩個版本：改了甚麼、試玩數據', onclick: () => this.toggleCompare() }, h('span', { html: icon('switch-horizontal', 16) }), '比較版本'),
-      h('button', { class: 'btn', title: '復原（Ctrl+Z）', onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 16) }), '復原'),
-      h('button', { class: 'btn', onclick: () => this.playSelf() }, h('span', { html: icon('player-play', 16) }), '自己試'),
-      h('button', { class: 'btn primary', onclick: () => this.playPeer() }, h('span', { html: icon('users', 16) }), '同學試玩'),
+      h('button', { class: 'btn', title: t('比較兩個版本：改了甚麼、試玩數據'), onclick: () => this.toggleCompare() }, h('span', { html: icon('switch-horizontal', 16) }), t('比較版本')),
+      h('button', { class: 'btn', title: t('復原（Ctrl+Z）'), onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 16) }), t('復原')),
+      h('button', { class: 'btn', onclick: () => this.playSelf() }, h('span', { html: icon('player-play', 16) }), t('自己試')),
+      h('button', { class: 'btn primary', onclick: () => this.playPeer() }, h('span', { html: icon('users', 16) }), t('同學試玩')),
     );
     addToOverlay(top, 'Edit');
 
     this.treasureBadge = h('span', { class: 'tool-badge' });
-    const tools = Object.entries(TOOLS).map(([key, t]) => {
-      const img = t.tex ? h('img', { src: this.textures.getBase64(t.tex), alt: '', draggable: 'false' }) : h('span', { html: icon(t.icon, 20) });
+    const tools = Object.entries(TOOLS).map(([key, tool]) => {
+      const img = tool.tex ? h('img', { src: this.textures.getBase64(tool.tex), alt: '', draggable: 'false' }) : h('span', { html: icon(tool.icon, 20) });
       return h(
         'button',
         {
-          class: `tool${key === this.tool ? ' on' : ''}${t.char && t.char !== '.' ? ' draggable' : ''}`,
+          class: `tool${key === this.tool ? ' on' : ''}${tool.char && tool.char !== '.' ? ' draggable' : ''}`,
           'data-tool': key,
-          title: t.char && t.char !== '.' ? `${t.label}：拖到畫面放置，或按一下作畫筆` : t.label,
+          title: tool.char && tool.char !== '.' ? t('{0}：拖到畫面放置，或按一下作畫筆', tool.label) : tool.label,
           onpointerdown: (e) => this.onToolPointerDown(e, key),
           onkeydown: (e) => (e.key === 'Enter' || e.key === ' ') && this.selectTool(key),
         },
         h('span', { class: 'tool-img' }, img, key === 'treasure' ? this.treasureBadge : null),
-        h('span', { class: 'tool-label' }, t.label),
+        h('span', { class: 'tool-label' }, tool.label),
       );
     });
     this.statusEl = h('div', { class: 'ed-status' });
@@ -620,7 +626,7 @@ export class EditScene extends Phaser.Scene {
       { class: 'ed-bottom' },
       h('div', { class: 'ed-tools' }, tools),
       this.statusEl,
-      h('div', { class: 'drop-delete-hint', 'aria-hidden': 'true' }, h('span', { html: icon('eraser', 18) }), '放開即刪除'),
+      h('div', { class: 'drop-delete-hint', 'aria-hidden': 'true' }, h('span', { html: icon('eraser', 18) }), t('放開即刪除')),
     );
     addToOverlay(this.bottomEl, 'Edit');
     this.refreshStatus();
@@ -631,8 +637,8 @@ export class EditScene extends Phaser.Scene {
     const n = countChar(this.rows, 'T');
     this.treasureBadge.textContent = `${n}/8`;
     this.treasureBadge.classList.toggle('bad', n !== 8);
-    this.statusEl.replaceChildren(h('span', { class: 'ed-hint' }, '拖到畫面放置・拖回這裏刪除・點擊主角或小怪改設定・每次只改一項'));
-    if (this.versionEl) this.versionEl.textContent = `設計 v${state.design.version}`;
+    this.statusEl.replaceChildren(h('span', { class: 'ed-hint' }, t('拖到畫面放置・拖回這裏刪除・點擊主角或小怪改設定・每次只改一項')));
+    if (this.versionEl) this.versionEl.textContent = t('設計 v{0}', state.design.version);
     if (this.rulesCount) {
       const n = (state.design.rules || []).length;
       this.rulesCount.textContent = n ? String(n) : '';
@@ -671,13 +677,13 @@ export class EditScene extends Phaser.Scene {
     if (me) {
       const cloud = platformMode() === 'cloud';
       this.compareLoading = true;
-      if (cloud) toast('正在取回試玩數據和留言…', 1500);
+      if (cloud) toast(t('正在取回試玩數據和留言…'), 1500);
       try {
         const [s, c, modes] = await Promise.all([fetchSessionsFor(me), listComments(me, me), entryModes(me)]);
         extra = s;
         comments = c.filter((x) => modes.get(x.entry) !== 'tower'); // comments on this student's 魔塔 are not about this stage
       } catch {
-        toast('未能連接作品平台：只顯示這部電腦的試玩數據', 2600);
+        toast(t('未能連接作品平台：只顯示這部電腦的試玩數據'), 2600);
       }
       this.compareLoading = false;
       if (!this.sys.isActive() || this.comparePanel) return;
@@ -700,16 +706,16 @@ export class EditScene extends Phaser.Scene {
     this.closeBubble();
     modal({
       owner: 'Edit',
-      title: '同學試玩',
-      body: '請試玩的同學輸入暱稱。只玩一次、不可以重來；試玩時不要提示，留意他去了哪裏、在哪裏停下或死亡。試完問他：「你頭先點解咁做？」「當時覺得點？」',
-      inputLabel: '試玩同學的暱稱',
-      placeholder: '例如 跳跳虎',
-      okText: '開始試玩',
-      cancelText: '取消',
+      title: t('同學試玩'),
+      body: t('請試玩的同學輸入暱稱。只玩一次、不可以重來；試玩時不要提示，留意他去了哪裏、在哪裏停下或死亡。試完問他：「你頭先點解咁做？」「當時覺得點？」'),
+      inputLabel: t('試玩同學的暱稱'),
+      placeholder: t('例如 跳跳虎'),
+      okText: t('開始試玩'),
+      cancelText: t('取消'),
       onOk: (v) => {
-        if (!v) return '請先輸入試玩同學的暱稱';
-        if (!NICK_RE.test(v)) return '暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格';
-        if (v.toLowerCase() === String(state.design.designerId || '').toLowerCase()) return '試玩者要是另一位同學（暱稱不可以和設計者相同）';
+        if (!v) return t('請先輸入試玩同學的暱稱');
+        if (!NICK_RE.test(v)) return t('暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格');
+        if (v.toLowerCase() === String(state.design.designerId || '').toLowerCase()) return t('試玩者要是另一位同學（暱稱不可以和設計者相同）');
         state.testerId = v;
         startPlay(this.game, 'peer');
         return '';
@@ -720,14 +726,14 @@ export class EditScene extends Phaser.Scene {
   showWelcome() {
     modal({
       owner: 'Edit',
-      title: '歡迎來到 GGEdu 測試室',
-      body: '你會設計一個單關平台遊戲：集齊 8 個寶物換取 KEY，再到出口門通關。把下方的物件拖到畫面，點擊主角或小怪改規則，然後請同學試玩，用證據判斷你的設計。先為自己取一個暱稱（其他人會看到，不要用真實姓名）。',
-      inputLabel: '你的暱稱',
-      placeholder: '例如 跳跳虎、Pixel_7',
-      okText: '開始設計',
+      title: t('歡迎來到 GGEdu 測試室'),
+      body: t('你會設計一個單關平台遊戲：集齊 8 個寶物換取 KEY，再到出口門通關。把下方的物件拖到畫面，點擊主角或小怪改規則，然後請同學試玩，用證據判斷你的設計。先為自己取一個暱稱（其他人會看到，不要用真實姓名）。'),
+      inputLabel: t('你的暱稱'),
+      placeholder: t('例如 跳跳虎、Pixel_7'),
+      okText: t('開始設計'),
       onOk: (v) => {
-        if (!v) return '請先輸入暱稱';
-        if (!NICK_RE.test(v)) return '暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格';
+        if (!v) return t('請先輸入暱稱');
+        if (!NICK_RE.test(v)) return t('暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格');
         state.design.designerId = v;
         saveDesignSoon();
         this.refreshStatus();

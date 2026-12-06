@@ -5,6 +5,7 @@
 
 import { clone } from './config.js';
 import { routeStats, findStops } from './route.js';
+import { currentLang } from './i18n.js';
 
 const SESSIONS_KEY = 'ggedu.sessions';
 
@@ -25,8 +26,12 @@ export class Telemetry {
       // v2 (2026-11-28): mode, startLevel, levels, outcome 'quit'. v3 (2026-11-29): rules in card format v2 (D-031).
       // v4 (2026-12-05): gameMode. 'tower' (魔塔, D-035): config = tower settings, levels = floors {1..n}, no rules,
       // tower events, route segments carry `floor`. Sessions without gameMode are 'platform'.
-      schema: 4,
+      // v5 (2026-12-06): 魔塔 config.monsters (the student's monster kinds: name, look, color, hp, atk, def) replaces
+      // the groups jelly / bat / golem / boss; tower fight events: kind = the monster's map character (before: the
+      // group), plus name; lang = interface language ('zh' | 'en').
+      schema: 5,
       gameMode: gameMode || 'platform',
+      lang: currentLang(),
       id: makeId(),
       designerId: designerId || '',
       testerId: testerId || '',
@@ -197,7 +202,7 @@ function summarizeTower(session) {
     topFloor,
     fights,
     refused,
-    refusedBy, // monster kind → times the hero bumped into it but could not win
+    refusedBy, // monster kind (map character; before schema 5 the group) → times the hero bumped into it but could not win
     doors,
     lockedTries: locked,
     items,

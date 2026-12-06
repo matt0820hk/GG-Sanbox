@@ -9,8 +9,9 @@ import { DEFAULT_CONFIG, designSnapshot } from './config.js';
 import { ROW_UI } from './ui/bubbles.js';
 import { NAMES } from './design/ops.js';
 import { ruleToText, migrateRule } from './rules/vocab.js';
+import { t } from './i18n.js';
 
-const WHO = { player: '主角', flying: '飛行怪', walking: '地面怪' };
+const WHO = { player: t('主角'), flying: t('飛行怪'), walking: t('地面怪') };
 const OBJECT_CHARS = ['P', 'D', 'T', 'C', 'H', 'F', 'W'];
 const TILE_CHARS = new Set(['#', '=', '^']);
 export const FINISHED = new Set(['clear', 'gameover']);
@@ -52,7 +53,7 @@ function valueText(key, v) {
   }
   if (ui.kind === 'steps') {
     const i = ui.values.indexOf(v);
-    return i >= 0 ? `${i + 1} 級` : String(v);
+    return i >= 0 ? t('{0} 級', i + 1) : String(v);
   }
   return String(v);
 }
@@ -66,18 +67,18 @@ function configChanges(a, b) {
       const vb = b[group] && b[group][k];
       if (JSON.stringify(va) === JSON.stringify(vb)) continue;
       const ui = ROW_UI[key];
-      const scale = ui && ui.kind === 'steps' ? `（1 級＝${ui.low}，${ui.values.length} 級＝${ui.high}）` : '';
-      out.push({ kind: 'set', key, text: `${WHO[group]}${ui ? ui.label : k}：${valueText(key, va)} → ${valueText(key, vb)}${scale}`, cells: [] });
+      const scale = ui && ui.kind === 'steps' ? t('（1 級＝{0}，{1} 級＝{2}）', ui.low, ui.values.length, ui.high) : '';
+      out.push({ kind: 'set', key, text: t('{0}{1}：{2} → {3}{4}', WHO[group], ui ? ui.label : k, valueText(key, va), valueText(key, vb), scale), cells: [] });
     }
   }
   return out;
 }
 
-const at = (p) => `第 ${p.col} 格`;
+const at = (p) => t('第 {0} 格', p.col);
 function heightText(from, to) {
   const d = from.row - to.row;
   if (!d) return '';
-  return d > 0 ? `，高了 ${d} 格` : `，低了 ${-d} 格`;
+  return d > 0 ? t('，高了 {0} 格', d) : t('，低了 {0} 格', -d);
 }
 
 function mapChanges(rowsA, rowsB) {
@@ -120,18 +121,18 @@ function mapChanges(rowsA, rowsB) {
       }
       const from = rem.splice(best.i, 1)[0];
       const to = add.splice(best.j, 1)[0];
-      out.push({ kind: 'move', ch, text: `${NAMES[ch]}：${at(from)} → ${at(to)}${heightText(from, to)}`, cells: [from, to] });
+      out.push({ kind: 'move', ch, text: t('{0}：{1} → {2}{3}', NAMES[ch], at(from), at(to), heightText(from, to)), cells: [from, to] });
     }
-    for (const p of add) out.push({ kind: 'add', ch, text: `加了${NAMES[ch]}：${at(p)}`, cells: [p] });
-    for (const p of rem) out.push({ kind: 'remove', ch, text: `移走${NAMES[ch]}：${at(p)}`, cells: [p] });
+    for (const p of add) out.push({ kind: 'add', ch, text: t('加了{0}：{1}', NAMES[ch], at(p)), cells: [p] });
+    for (const p of rem) out.push({ kind: 'remove', ch, text: t('移走{0}：{1}', NAMES[ch], at(p)), cells: [p] });
   }
-  for (const [ch, t] of Object.entries(tile)) {
-    const cols = t.cells.map((c) => c.col);
+  for (const [ch, tl] of Object.entries(tile)) {
+    const cols = tl.cells.map((c) => c.col);
     const c1 = Math.min(...cols);
     const c2 = Math.max(...cols);
-    const was = Object.entries(t.was).map(([w, k]) => `其中 ${k} 格原本是${NAMES[w]}`);
-    const parts = [t.plus ? `多了 ${t.plus} 格` : null, t.minus ? `少了 ${t.minus} 格` : null, ...was].filter(Boolean).join('、');
-    out.push({ kind: 'tiles', ch, text: `${NAMES[ch]}：${parts}（${c1 === c2 ? `第 ${c1} 格` : `第 ${c1}–${c2} 格`}）`, cells: t.cells });
+    const was = Object.entries(tl.was).map(([w, k]) => t('其中 {0} 格原本是{1}', k, NAMES[w]));
+    const parts = [tl.plus ? t('多了 {0} 格', tl.plus) : null, tl.minus ? t('少了 {0} 格', tl.minus) : null, ...was].filter(Boolean).join(t('、'));
+    out.push({ kind: 'tiles', ch, text: t('{0}：{1}（{2}）', NAMES[ch], parts, c1 === c2 ? t('第 {0} 格', c1) : t('第 {0}–{1} 格', c1, c2)), cells: tl.cells });
   }
   return out;
 }
@@ -142,13 +143,13 @@ function ruleChanges(ra, rb) {
   const B = new Map(rb.map((r) => [r.id, r]));
   for (const r of rb) {
     const old = A.get(r.id);
-    if (!old) out.push({ kind: 'rule', text: `加了規則卡${r.enabled ? '' : '（停用中）'}：${ruleToText(r)}`, cells: [] });
+    if (!old) out.push({ kind: 'rule', text: t('加了規則卡{0}：{1}', r.enabled ? '' : t('（停用中）'), ruleToText(r)), cells: [] });
     else if (JSON.stringify(old) !== JSON.stringify(r)) {
       const onlyToggle = JSON.stringify({ ...old, enabled: r.enabled }) === JSON.stringify(r);
-      out.push({ kind: 'rule', text: onlyToggle ? `${r.enabled ? '啟用' : '停用'}規則卡：${ruleToText(r)}` : `改了規則卡，現在是：${ruleToText(r)}`, cells: [] });
+      out.push({ kind: 'rule', text: onlyToggle ? t('{0}規則卡：{1}', r.enabled ? t('啟用') : t('停用'), ruleToText(r)) : t('改了規則卡，現在是：{0}', ruleToText(r)), cells: [] });
     }
   }
-  for (const r of ra) if (!B.has(r.id)) out.push({ kind: 'rule', text: `刪了規則卡：${ruleToText(r)}`, cells: [] });
+  for (const r of ra) if (!B.has(r.id)) out.push({ kind: 'rule', text: t('刪了規則卡：{0}', ruleToText(r)), cells: [] });
   return out;
 }
 

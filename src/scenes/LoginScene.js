@@ -19,8 +19,9 @@ import {
   NICK_RE,
   NICK_MAX,
 } from '../platform/store.js';
+import { t } from '../i18n.js';
 
-const INTRO = '你會設計一個單關平台遊戲：集齊 8 個寶物換取 KEY，再到出口門通關。把下方的物件拖到畫面，點擊主角或小怪改規則，然後請同學試玩，用證據判斷你的設計。';
+const INTRO = t('你會設計一個單關平台遊戲：集齊 8 個寶物換取 KEY，再到出口門通關。把下方的物件拖到畫面，點擊主角或小怪改規則，然後請同學試玩，用證據判斷你的設計。');
 
 export class LoginScene extends Phaser.Scene {
   constructor() {
@@ -30,14 +31,14 @@ export class LoginScene extends Phaser.Scene {
   create() {
     this.cameras.main.setBackgroundColor(BG_COLOR);
     this.events.once('shutdown', () => clearOverlay('Login'));
-    this.box = h('div', { class: 'modal login-card', role: 'dialog', 'aria-label': '登入' });
+    this.box = h('div', { class: 'modal login-card', role: 'dialog', 'aria-label': t('登入') });
     addToOverlay(h('div', { class: 'modal-backdrop' }, this.box), 'Login');
-    this.show(h('p', { class: 'muted' }, '載入中…'));
+    this.show(h('p', { class: 'muted' }, t('載入中…')));
     this.begin();
   }
 
   show(...children) {
-    this.box.replaceChildren(h('h2', {}, '歡迎來到 GGEdu 測試室'), ...children);
+    this.box.replaceChildren(h('h2', {}, t('歡迎來到 GGEdu 測試室')), ...children);
   }
 
   async begin() {
@@ -45,7 +46,7 @@ export class LoginScene extends Phaser.Scene {
     try {
       r = await initAuth();
     } catch {
-      this.show(h('p', { class: 'modal-error' }, '未能連接（網絡問題？）。請重新載入網頁再試。'));
+      this.show(h('p', { class: 'modal-error' }, t('未能連接（網絡問題？）。請重新載入網頁再試。')));
       return;
     }
     if (!r.user) this.showSignIn(r.error);
@@ -54,7 +55,7 @@ export class LoginScene extends Phaser.Scene {
   }
 
   showSignIn(error) {
-    const err = h('p', { class: 'modal-error', role: 'alert' }, error ? `登入失敗：${error}` : '');
+    const err = h('p', { class: 'modal-error', role: 'alert' }, error ? t('登入失敗：{0}', error) : '');
     const google = h(
       'button',
       {
@@ -65,12 +66,12 @@ export class LoginScene extends Phaser.Scene {
             await signInWithGoogle(); // leaves the page; comes back here signed in
           } catch {
             google.disabled = false;
-            err.textContent = '未能打開 Google 登入，請再試。';
+            err.textContent = t('未能打開 Google 登入，請再試。');
           }
         },
       },
       h('span', { html: icon('brand-google', 18) }),
-      '用 Google 登入',
+      t('用 Google 登入'),
     );
     const dev = devSignInAnonymously
       ? h(
@@ -83,16 +84,16 @@ export class LoginScene extends Phaser.Scene {
                 if (r.profile) this.enter();
                 else this.showNickname();
               } catch (e) {
-                err.textContent = `匿名登入失敗：${e.message}`;
+                err.textContent = t('匿名登入失敗：{0}', e.message);
               }
             },
           },
-          '開發測試：匿名登入',
+          t('開發測試：匿名登入'),
         )
       : null;
     this.show(
       h('p', { class: 'modal-body' }, INTRO),
-      h('p', { class: 'modal-body' }, '請用 Google 帳戶登入。其他人只會看到你自己取的暱稱，看不到你的名字或電郵。'),
+      h('p', { class: 'modal-body' }, t('請用 Google 帳戶登入。其他人只會看到你自己取的暱稱，看不到你的名字或電郵。')),
       err,
       h('div', { class: 'modal-actions' }, dev, google),
     );
@@ -100,11 +101,11 @@ export class LoginScene extends Phaser.Scene {
 
   showNickname() {
     const acct = account() || {};
-    const name = h('input', { type: 'text', maxlength: NICK_MAX, placeholder: '例如 跳跳虎、Pixel_7' });
+    const name = h('input', { type: 'text', maxlength: NICK_MAX, placeholder: t('例如 跳跳虎、Pixel_7') });
     const err = h('p', { class: 'modal-error', role: 'alert' });
     const ok = async () => {
       const v = name.value.trim();
-      if (!NICK_RE.test(v)) return (err.textContent = '暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格。');
+      if (!NICK_RE.test(v)) return (err.textContent = t('暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格。'));
       btn.disabled = true;
       try {
         await chooseNickname(v);
@@ -115,22 +116,22 @@ export class LoginScene extends Phaser.Scene {
       }
       return null;
     };
-    const btn = h('button', { class: 'btn primary', onclick: ok }, '開始');
+    const btn = h('button', { class: 'btn primary', onclick: ok }, t('開始'));
     name.addEventListener('input', () => (err.textContent = ''));
     name.addEventListener('keydown', (e) => e.key === 'Enter' && ok());
     this.show(
       h(
         'p',
         { class: 'modal-body' },
-        `已登入：${acct.email || '測試帳戶'}。第一次使用，請為自己取一個暱稱。所有人的作品都在同一個平台，其他人只會看到這個暱稱。`,
+        t('已登入：{0}。第一次使用，請為自己取一個暱稱。所有人的作品都在同一個平台，其他人只會看到這個暱稱。', acct.email || t('測試帳戶')),
       ),
-      h('p', { class: 'modal-body' }, '不要用真實姓名。暱稱之後不可以自己改（要改請找老師）。'),
-      h('label', { class: 'modal-field login-gap' }, '你的暱稱', name),
+      h('p', { class: 'modal-body' }, t('不要用真實姓名。暱稱之後不可以自己改（要改請找老師）。')),
+      h('label', { class: 'modal-field login-gap' }, t('你的暱稱'), name),
       err,
       h(
         'div',
         { class: 'modal-actions' },
-        h('button', { class: 'btn', onclick: () => this.switchAccount() }, '轉用其他帳戶'),
+        h('button', { class: 'btn', onclick: () => this.switchAccount() }, t('轉用其他帳戶')),
         btn,
       ),
     );
@@ -138,7 +139,7 @@ export class LoginScene extends Phaser.Scene {
   }
 
   async enter() {
-    this.show(h('p', { class: 'muted' }, '正在載入你的設計…'));
+    this.show(h('p', { class: 'muted' }, t('正在載入你的設計…')));
     try {
       const mine = await loadMyDesign(state.design, state.tower);
       state.design = mine.design;

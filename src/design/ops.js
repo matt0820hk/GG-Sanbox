@@ -14,11 +14,12 @@ import { DEFAULT_CONFIG, getPath, setPath } from '../config.js';
 import { SKELETON, setCell, countChar, findChar } from '../levels.js';
 import { ROW_UI } from '../ui/bubbles.js';
 import { MAX_RULES, MAX_CONDS, MAX_EFFECTS, defaultRule, validateRule, ruleToText, condFor, effectFor, cleanRule } from '../rules/vocab.js';
+import { t } from '../i18n.js';
 
 export const MAX_TREASURES = 8;
 export const TILE_CHARS = new Set(['#', '=', '^']); // can replace each other
 export const OBJECT_CHARS = new Set(['T', 'C', 'H', 'F', 'W']); // need an empty cell
-export const NAMES = { '#': '地面', '=': '平台', '^': '尖刺', T: '寶物', C: '檢查點', H: '補血', F: '飛行怪', W: '地面怪', P: '起點', D: '出口門', '.': '空格' };
+export const NAMES = { '#': t('地面'), '=': t('平台'), '^': t('尖刺'), T: t('寶物'), C: t('檢查點'), H: t('補血'), F: t('飛行怪'), W: t('地面怪'), P: t('起點'), D: t('出口門'), '.': t('空格') };
 
 const listeners = new Set();
 const undoStack = [];
@@ -53,7 +54,7 @@ function pushUndo() {
 
 export function undo() {
   const snap = undoStack.pop();
-  if (!snap) return fail('沒有可以復原的步驟');
+  if (!snap) return fail(t('沒有可以復原的步驟'));
   const o = JSON.parse(snap);
   state.design.config = o.config;
   state.design.levels = o.levels;
@@ -81,16 +82,16 @@ function isProtected(col, row) {
 }
 
 export function canPlace(ch, col, row) {
-  if (!inBounds(col, row)) return fail('在關卡範圍以外');
-  if (isProtected(col, row)) return fail('起點和出口門是固定要求：只可以拖曳移動');
+  if (!inBounds(col, row)) return fail(t('在關卡範圍以外'));
+  if (isProtected(col, row)) return fail(t('起點和出口門是固定要求：只可以拖曳移動'));
   const cur = rows()[row][col];
   if (TILE_CHARS.has(ch)) {
-    if (cur !== '.' && !TILE_CHARS.has(cur)) return fail(`那裏已經有${NAMES[cur]}`);
+    if (cur !== '.' && !TILE_CHARS.has(cur)) return fail(t('那裏已經有{0}', NAMES[cur]));
   } else if (OBJECT_CHARS.has(ch)) {
-    if (cur !== '.') return fail(`那裏已經有${NAMES[cur]}`);
-    if (ch === 'T' && countChar(rows(), 'T') >= MAX_TREASURES) return fail('寶物已有 8 個：先移走或刪走一個');
+    if (cur !== '.') return fail(t('那裏已經有{0}', NAMES[cur]));
+    if (ch === 'T' && countChar(rows(), 'T') >= MAX_TREASURES) return fail(t('寶物已有 8 個：先移走或刪走一個'));
   } else {
-    return fail('不能放這種物件');
+    return fail(t('不能放這種物件'));
   }
   return ok();
 }
@@ -113,9 +114,9 @@ export function beginStroke() {
 
 /** Paint during a brush stroke (no undo push). ch '.' erases (never the start / door). */
 export function paint(ch, col, row, source = 'student') {
-  if (!inBounds(col, row)) return fail('在關卡範圍以外');
+  if (!inBounds(col, row)) return fail(t('在關卡範圍以外'));
   if (ch === '.') {
-    if (isProtected(col, row)) return fail('起點和出口門不可以刪除');
+    if (isProtected(col, row)) return fail(t('起點和出口門不可以刪除'));
     if (rows()[row][col] === '.') return ok();
     setCell(rows(), col, row, '.');
     emit({ op: 'erase', col, row, source });
@@ -130,9 +131,9 @@ export function paint(ch, col, row, source = 'student') {
 }
 
 export function remove(col, row, source = 'student') {
-  if (!inBounds(col, row)) return fail('在關卡範圍以外');
+  if (!inBounds(col, row)) return fail(t('在關卡範圍以外'));
   const cur = rows()[row][col];
-  if (SKELETON.has(cur)) return fail('起點和出口門是固定要求，不可以刪除');
+  if (SKELETON.has(cur)) return fail(t('起點和出口門是固定要求，不可以刪除'));
   if (cur === '.') return ok();
   pushUndo();
   setCell(rows(), col, row, '.');
@@ -141,14 +142,14 @@ export function remove(col, row, source = 'student') {
 }
 
 export function move(from, to, source = 'student') {
-  if (!inBounds(from.col, from.row) || !inBounds(to.col, to.row)) return fail('在關卡範圍以外');
+  if (!inBounds(from.col, from.row) || !inBounds(to.col, to.row)) return fail(t('在關卡範圍以外'));
   const r = rows();
   const ch = r[from.row][from.col];
-  if (ch === '.') return fail('那裏沒有東西');
+  if (ch === '.') return fail(t('那裏沒有東西'));
   if (from.col === to.col && from.row === to.row) return ok();
-  if (r[to.row][to.col] !== '.') return fail('那裏已經有東西，放不下');
-  if (ch === 'D' && (to.row === 0 || r[to.row - 1][to.col] !== '.')) return fail('出口門上面要有空位');
-  if (ch !== 'D' && r[to.row + 1] && r[to.row + 1][to.col] === 'D') return fail('那裏是出口門的位置');
+  if (r[to.row][to.col] !== '.') return fail(t('那裏已經有東西，放不下'));
+  if (ch === 'D' && (to.row === 0 || r[to.row - 1][to.col] !== '.')) return fail(t('出口門上面要有空位'));
+  if (ch !== 'D' && r[to.row + 1] && r[to.row + 1][to.col] === 'D') return fail(t('那裏是出口門的位置'));
   pushUndo();
   setCell(r, from.col, from.row, '.');
   setCell(r, to.col, to.row, ch);
@@ -168,9 +169,9 @@ export function allowedValues(key) {
 }
 
 export function setVariable(key, value, source = 'student') {
-  if (getPath(DEFAULT_CONFIG, key) === undefined) return fail(`沒有這個設定：${key}`);
+  if (getPath(DEFAULT_CONFIG, key) === undefined) return fail(t('沒有這個設定：{0}', key));
   const allowed = allowedValues(key);
-  if (allowed && !allowed.includes(value)) return fail(`「${ROW_UI[key].label}」不可以設為 ${value}`);
+  if (allowed && !allowed.includes(value)) return fail(t('「{0}」不可以設為 {1}', ROW_UI[key].label, value));
   if (getPath(state.design.config, key) === value) return ok();
   pushUndo();
   const old = getPath(state.design.config, key);
@@ -189,7 +190,7 @@ export function listRules() {
 }
 
 export function addRule(source = 'student') {
-  if (rules().length >= MAX_RULES) return fail(`最多 ${MAX_RULES} 張規則卡`);
+  if (rules().length >= MAX_RULES) return fail(t('最多 {0} 張規則卡', MAX_RULES));
   pushUndo();
   const r = defaultRule();
   rules().push(r);
@@ -200,7 +201,7 @@ export function addRule(source = 'student') {
 /** Clone a rule, let mutate() change it (it may return a reason to refuse), validate, then save as one undo step. */
 function changeRule(id, mutate, detail, source) {
   const r = rules().find((x) => x.id === id);
-  if (!r) return fail('找不到這張規則卡');
+  if (!r) return fail(t('找不到這張規則卡'));
   const next = JSON.parse(JSON.stringify(r));
   const refused = mutate(next);
   if (refused) return fail(refused);
@@ -238,7 +239,7 @@ function setItem(list, id, index, patch, source) {
     id,
     (r) => {
       const cur = r[list][index];
-      if (!cur) return '找不到這一項';
+      if (!cur) return t('找不到這一項');
       const base = patch.id && patch.id !== cur.id ? make(patch.id) : cur;
       r[list][index] = { ...base, ...patch, id: patch.id || cur.id };
       if (list === 'if' && patch.id && REPEATING.has(patch.id)) r.once = false;
@@ -255,7 +256,7 @@ function addItem(list, id, itemId, source) {
   return changeRule(
     id,
     (r) => {
-      if (r[list].length >= max) return list === 'if' ? `每張規則卡最多 ${max} 個條件` : `每張規則卡最多 ${max} 個效果`;
+      if (r[list].length >= max) return list === 'if' ? t('每張規則卡最多 {0} 個條件', max) : t('每張規則卡最多 {0} 個效果', max);
       r[list].push(make(itemId));
       return null;
     },
@@ -268,7 +269,7 @@ function removeItem(list, id, index, source) {
   return changeRule(
     id,
     (r) => {
-      if (r[list].length <= 1) return list === 'if' ? '最少要有 1 個條件' : '最少要有 1 個效果';
+      if (r[list].length <= 1) return list === 'if' ? t('最少要有 1 個條件') : t('最少要有 1 個效果');
       r[list].splice(index, 1);
       return null;
     },
@@ -286,7 +287,7 @@ export const removeEffect = (id, index, source = 'student') => removeItem('then'
 
 export function removeRule(id, source = 'student') {
   const i = rules().findIndex((x) => x.id === id);
-  if (i < 0) return fail('找不到這張規則卡');
+  if (i < 0) return fail(t('找不到這張規則卡'));
   pushUndo();
   rules().splice(i, 1);
   emit({ op: 'rule_remove', id, source });
@@ -299,9 +300,9 @@ export function validate() {
   const r = rows();
   const issues = [];
   const n = countChar(r, 'T');
-  if (n !== MAX_TREASURES) issues.push(`寶物要剛好 8 個（現在 ${n} 個）`);
-  if (!findChar(r, 'P')) issues.push('沒有起點');
-  if (!findChar(r, 'D')) issues.push('沒有出口門');
+  if (n !== MAX_TREASURES) issues.push(t('寶物要剛好 8 個（現在 {0} 個）', n));
+  if (!findChar(r, 'P')) issues.push(t('沒有起點'));
+  if (!findChar(r, 'D')) issues.push(t('沒有出口門'));
   return issues;
 }
 
@@ -319,18 +320,18 @@ export function describe() {
   const c = state.design.config;
   const r = rows();
   const p = c.player;
-  const lives = p.lives === -1 ? '無限' : p.lives;
+  const lives = p.lives === -1 ? t('無限') : p.lives;
   const enemy = (k, ch, name) => {
     const e = c[k];
-    return `${name}（${countChar(r, ch)} 隻）：${optionLabel(`${k}.movement`, e.movement)}；攻擊 ${optionLabel(`${k}.attack`, e.attack)}；速度 ${e.speed}；血量 ${e.hp}；隨機 ${e.randomness}%`;
+    return t('{0}（{1} 隻）：{2}；攻擊 {3}；速度 {4}；血量 {5}；隨機 {6}%', name, countChar(r, ch), optionLabel(`${k}.movement`, e.movement), optionLabel(`${k}.attack`, e.attack), e.speed, e.hp, e.randomness);
   };
   const start = findChar(r, 'P');
   const door = findChar(r, 'D');
   return [
-    `主角：血量 ${p.maxHp}；命數 ${lives}；重生 ${optionLabel('player.respawn', p.respawn)}；受傷後無敵 ${p.iframes} 秒；死後寶物 ${optionLabel('player.treasureOnDeath', p.treasureOnDeath)}；攻擊 ${optionLabel('player.attack', p.attack)}（攻擊力 ${p.attackPower}）`,
-    enemy('flying', 'F', '飛行怪'),
-    enemy('walking', 'W', '地面怪'),
-    `地圖：寶物 ${countChar(r, 'T')} 個；尖刺 ${countChar(r, '^')} 格；檢查點 ${countChar(r, 'C')} 個；補血 ${countChar(r, 'H')} 個；起點在第 ${start ? start.col : '?'} 格；出口門在第 ${door ? door.col : '?'} 格`,
-    ...rules().map((x, i) => `規則 ${i + 1}${x.enabled ? '' : '（停用）'}：${ruleToText(x)}`),
+    t('主角：血量 {0}；命數 {1}；重生 {2}；受傷後無敵 {3} 秒；死後寶物 {4}；攻擊 {5}（攻擊力 {6}）', p.maxHp, lives, optionLabel('player.respawn', p.respawn), p.iframes, optionLabel('player.treasureOnDeath', p.treasureOnDeath), optionLabel('player.attack', p.attack), p.attackPower),
+    enemy('flying', 'F', t('飛行怪')),
+    enemy('walking', 'W', t('地面怪')),
+    t('地圖：寶物 {0} 個；尖刺 {1} 格；檢查點 {2} 個；補血 {3} 個；起點在第 {4} 格；出口門在第 {5} 格', countChar(r, 'T'), countChar(r, '^'), countChar(r, 'C'), countChar(r, 'H'), start ? start.col : '?', door ? door.col : '?'),
+    ...rules().map((x, i) => t('規則 {0}{1}：{2}', i + 1, x.enabled ? '' : t('（停用）'), ruleToText(x))),
   ].join('\n');
 }

@@ -6,6 +6,7 @@ import { h, addToOverlay, toast } from './overlay.js';
 import { icon } from './icons.js';
 import { CONDITIONS, EFFECTS, COND_GROUPS, EFFECT_GROUPS, COND, EFFECT, MATCH, MAX_RULES, MAX_CONDS, MAX_EFFECTS, normOptions, ruleToText, ruleWarning } from '../rules/vocab.js';
 import * as ops from '../design/ops.js';
+import { t } from '../i18n.js';
 
 const COND_MENU = COND_GROUPS.map((g) => ({ label: g.label, items: CONDITIONS.filter((c) => c.kind === g.kind).map((c) => [c.id, c.label]) }));
 const EFFECT_MENU = EFFECT_GROUPS.map((g) => ({ label: g, items: EFFECTS.filter((e) => e.group === g).map((e) => [e.id, e.label]) }));
@@ -34,10 +35,10 @@ function paramControl(p, value, onChange) {
   let ctrl;
   if (p.kind === 'select') ctrl = select(p.options, value, onChange, p.key);
   else if (p.kind === 'number') {
-    ctrl = h('input', { type: 'number', class: 'pill-input num', min: p.min, max: p.max, step: 1, value, 'aria-label': p.suffix || '數值' });
+    ctrl = h('input', { type: 'number', class: 'pill-input num', min: p.min, max: p.max, step: 1, value, 'aria-label': p.suffix || t('數值') });
     ctrl.addEventListener('change', () => onChange(Math.round(Number(ctrl.value))));
   } else {
-    ctrl = h('input', { type: 'text', class: 'pill-input', maxlength: p.maxLength, value, 'aria-label': '提示文字' });
+    ctrl = h('input', { type: 'text', class: 'pill-input', maxlength: p.maxLength, value, 'aria-label': t('提示文字') });
     ctrl.addEventListener('change', () => onChange(ctrl.value.trim()));
   }
   if (!p.prefix && (!p.suffix || p.kind === 'select')) return ctrl;
@@ -45,7 +46,7 @@ function paramControl(p, value, onChange) {
 }
 
 export function createRulesPanel({ owner, onClose }) {
-  const el = h('div', { class: 'rules-panel', role: 'dialog', 'aria-label': '規則卡' });
+  const el = h('div', { class: 'rules-panel', role: 'dialog', 'aria-label': t('規則卡') });
 
   const apply = (res) => {
     if (res && !res.ok) {
@@ -64,9 +65,9 @@ export function createRulesPanel({ owner, onClose }) {
       lead,
       groupedSelect(menu, item.id, onSwitch, label),
       ...(def && def.params ? def.params.filter((p) => !p.showIf || p.showIf(item)).map((p) => paramControl(p, item[p.key], (v) => onParam(p.key, v))) : []),
-      def && def.kind ? h('span', { class: `rule-tag ${def.kind}` }, def.kind === 'moment' ? '一刻' : '狀態') : null,
+      def && def.kind ? h('span', { class: `rule-tag ${def.kind}` }, def.kind === 'moment' ? t('一刻') : t('狀態')) : null,
       h('span', { class: 'spacer' }),
-      onRemove ? h('button', { class: 'rule-rm', 'aria-label': `移除這個${label}`, html: icon('x', 12), onclick: onRemove }) : null,
+      onRemove ? h('button', { class: 'rule-rm', 'aria-label': t('移除這個{0}', label), html: icon('x', 12), onclick: onRemove }) : null,
     );
 
   const card = (r, i) => {
@@ -76,23 +77,23 @@ export function createRulesPanel({ owner, onClose }) {
         'button',
         {
           class: 'rule-kw match',
-          title: '按一下切換：「和」＝全部條件都要成立；「或」＝任何一個成立就可以',
+          title: t('按一下切換：「和」＝全部條件都要成立；「或」＝任何一個成立就可以'),
           onclick: () => apply(ops.updateRule(r.id, { match: r.match === 'all' ? 'any' : 'all' })),
         },
         MATCH[r.match],
       );
 
     const condRows = r.if.map((c, k) =>
-      itemRow(k === 0 ? kw('如果') : matchBtn(), COND_MENU, COND[c.id], c, {
-        label: '條件',
+      itemRow(k === 0 ? kw(t('如果')) : matchBtn(), COND_MENU, COND[c.id], c, {
+        label: t('條件'),
         onSwitch: (id) => apply(ops.setCondition(r.id, k, { id })),
         onParam: (key, v) => apply(ops.setCondition(r.id, k, { [key]: v })),
         onRemove: r.if.length > 1 ? () => apply(ops.removeCondition(r.id, k)) : null,
       }),
     );
     const effectRows = r.then.map((e, k) =>
-      itemRow(kw(k === 0 ? '就' : '同時'), EFFECT_MENU, EFFECT[e.id], e, {
-        label: '效果',
+      itemRow(kw(k === 0 ? t('就') : t('同時')), EFFECT_MENU, EFFECT[e.id], e, {
+        label: t('效果'),
         onSwitch: (id) => apply(ops.setEffect(r.id, k, { id })),
         onParam: (key, v) => apply(ops.setEffect(r.id, k, { [key]: v })),
         onRemove: r.then.length > 1 ? () => apply(ops.removeEffect(r.id, k)) : null,
@@ -107,19 +108,19 @@ export function createRulesPanel({ owner, onClose }) {
       h(
         'div',
         { class: 'rule-head' },
-        h('strong', {}, `規則 ${i + 1}`),
-        toggle(r.enabled, r.enabled ? '啟用' : '停用', () => apply(ops.updateRule(r.id, { enabled: !r.enabled }))),
-        toggle(r.once, r.once ? '只一次' : '每次', () => apply(ops.updateRule(r.id, { once: !r.once })), '只一次＝整次試玩只觸發一次；每次＝每次條件成立都觸發'),
+        h('strong', {}, t('規則 {0}', i + 1)),
+        toggle(r.enabled, r.enabled ? t('啟用') : t('停用'), () => apply(ops.updateRule(r.id, { enabled: !r.enabled }))),
+        toggle(r.once, r.once ? t('只一次') : t('每次'), () => apply(ops.updateRule(r.id, { once: !r.once })), t('只一次＝整次試玩只觸發一次；每次＝每次條件成立都觸發')),
         h('span', { class: 'spacer' }),
         h('button', {
           class: 'b-close',
-          'aria-label': `刪除規則 ${i + 1}`,
+          'aria-label': t('刪除規則 {0}', i + 1),
           html: icon('x', 16),
           onclick: () => apply(ops.removeRule(r.id)),
         }),
       ),
-      h('div', { class: 'rule-side if' }, ...condRows, r.if.length < MAX_CONDS ? more('＋ 加條件', () => apply(ops.addCondition(r.id))) : null),
-      h('div', { class: 'rule-side then' }, ...effectRows, r.then.length < MAX_EFFECTS ? more('＋ 加效果', () => apply(ops.addEffect(r.id))) : null),
+      h('div', { class: 'rule-side if' }, ...condRows, r.if.length < MAX_CONDS ? more(t('＋ 加條件'), () => apply(ops.addCondition(r.id))) : null),
+      h('div', { class: 'rule-side then' }, ...effectRows, r.then.length < MAX_EFFECTS ? more(t('＋ 加效果'), () => apply(ops.addEffect(r.id))) : null),
       warn ? h('p', { class: 'rule-warn' }, warn) : null,
       h('p', { class: 'rule-text' }, ruleToText(r)),
     );
@@ -134,13 +135,13 @@ export function createRulesPanel({ owner, onClose }) {
         h(
           'div',
           {},
-          h('strong', {}, '規則卡（進階）'),
-          h('span', { class: 'b-sub' }, `如果〔條件〕就〔效果〕。兩邊都可以加多個；「和」＝全部成立，「或」＝任何一個成立。最多 ${MAX_RULES} 張。`),
+          h('strong', {}, t('規則卡（進階）')),
+          h('span', { class: 'b-sub' }, t('如果〔條件〕就〔效果〕。兩邊都可以加多個；「和」＝全部成立，「或」＝任何一個成立。最多 {0} 張。', MAX_RULES)),
         ),
-        h('button', { class: 'b-close', 'aria-label': '關閉規則卡', html: icon('x', 16), onclick: onClose }),
+        h('button', { class: 'b-close', 'aria-label': t('關閉規則卡'), html: icon('x', 16), onclick: onClose }),
       ),
-      h('div', { class: 'rule-list' }, rules.length ? rules.map(card) : h('p', { class: 'muted rule-empty' }, '未有規則卡。按下面「新增規則卡」開始。')),
-      h('button', { class: 'btn small rule-add', onclick: () => apply(ops.addRule()) }, '＋ 新增規則卡'),
+      h('div', { class: 'rule-list' }, rules.length ? rules.map(card) : h('p', { class: 'muted rule-empty' }, t('未有規則卡。按下面「新增規則卡」開始。'))),
+      h('button', { class: 'btn small rule-add', onclick: () => apply(ops.addRule()) }, t('＋ 新增規則卡')),
     );
   };
 

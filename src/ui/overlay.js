@@ -2,6 +2,8 @@
 // canvas, so every overlay element is positioned in GAME pixels (same coordinates as the game).
 // Each element is tagged with the scene that owns it; a scene clears its own elements on shutdown.
 
+import { t } from '../i18n.js';
+
 let layer = null;
 let toastTimer = null;
 
@@ -90,7 +92,7 @@ export function toast(text, ms = 1800) {
  * Centered modal with an optional single text input.
  * onOk(value) may return an error string to keep the modal open.
  */
-export function modal({ owner, title, body, inputLabel, placeholder, value = '', maxLength = 12, okText = '確定', cancelText, onOk, onCancel }) {
+export function modal({ owner, title, body, inputLabel, placeholder, value = '', maxLength = 12, okText = t('確定'), cancelText, onOk, onCancel }) {
   const err = h('p', { class: 'modal-error', role: 'alert' });
   const input = inputLabel ? h('input', { type: 'text', maxlength: maxLength, placeholder, value }) : null;
   const close = () => box.remove();

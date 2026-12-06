@@ -13,14 +13,15 @@ import { appTabs, modeSwitch } from '../ui/tabs.js';
 import { platformMode, fetchSessionsFor, listComments, entryModes, NICK_RE } from '../platform/store.js';
 import { state, saveUi, saveDesignSoon, startPlay } from '../state.js';
 import * as ops from '../tower/ops.js';
-import { SIZE, MAX_FLOORS, NAMES, MONSTERS, ONE_PER_TOWER, floorCount, findInTower } from '../tower/design.js';
-import { TOWER_DEFS, BUBBLE_OF, fightText } from '../tower/ui.js';
+import { SIZE, MAX_FLOORS, BOSS, ONE_PER_TOWER, floorCount, findInTower, monsterOf, monsterChars, monsterName, nameOf } from '../tower/design.js';
+import { TOWER_BUBBLES, towerRowUi, monsterBubble, bubbleOf, fightText } from '../tower/ui.js';
 import { buildBubble } from '../ui/bubbles.js';
 import { createTowerComparePanel } from '../ui/towerComparePanel.js';
-import { TOWER_SPRITE } from '../textures.js';
+import { TOWER_SPRITE, monsterSprite } from '../textures.js';
 import { h, addToOverlay, clearOverlay, toast, modal, clientToGame } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { BG_COLOR } from './PlayScene.js';
+import { t } from '../i18n.js';
 
 const BAR_TOP = 48;
 const CELL = 32; // world px per cell
@@ -28,27 +29,24 @@ const VIEW_CELL = 40; // game px per cell on screen
 const BOARD = { x: 268, y: 76, size: SIZE * VIEW_CELL };
 
 export const TOWER_TOOLS = {
-  select: { label: '選取', icon: 'hand-finger' },
-  erase: { label: '擦除', char: '.', icon: 'eraser' },
-  wall: { label: '牆', char: '#', tex: 'tWall' },
-  start: { label: '起點', char: 'P', tex: 'tHero' },
-  up: { label: '上樓梯', char: '>', tex: 'tUp' },
-  down: { label: '下樓梯', char: '<', tex: 'tDown' },
-  exit: { label: '出口', char: 'X', tex: 'tExit' },
-  boss: { label: '魔王', char: 'M', tex: 'tBoss' },
-  doorY: { label: '黃門', char: 'Y', tex: 'tDoor_Y' },
-  doorB: { label: '藍門', char: 'B', tex: 'tDoor_B' },
-  doorR: { label: '紅門', char: 'R', tex: 'tDoor_R' },
-  potion: { label: '血瓶', char: 'H', tex: 'tPotion' },
-  keyY: { label: '黃鑰匙', char: 'y', tex: 'tKey_y' },
-  keyB: { label: '藍鑰匙', char: 'b', tex: 'tKey_b' },
-  keyR: { label: '紅鑰匙', char: 'r', tex: 'tKey_r' },
-  gemA: { label: '紅寶石', char: 'A', tex: 'tGem_A' },
-  jelly: { label: '果凍怪', char: 'J', tex: 'tJelly' },
-  bat: { label: '蝙蝠', char: 'V', tex: 'tBat' },
-  golem: { label: '石像兵', char: 'G', tex: 'tGolem' },
-  gemD: { label: '藍寶石', char: 'D', tex: 'tGem_D' },
+  select: { label: t('選取'), icon: 'hand-finger' },
+  erase: { label: t('擦除'), char: '.', icon: 'eraser' },
+  wall: { label: t('牆'), char: '#', tex: 'tWall' },
+  start: { label: t('起點'), char: 'P', tex: 'tHero' },
+  up: { label: t('上樓梯'), char: '>', tex: 'tUp' },
+  down: { label: t('下樓梯'), char: '<', tex: 'tDown' },
+  exit: { label: t('出口'), char: 'X', tex: 'tExit' },
+  doorY: { label: t('黃門'), char: 'Y', tex: 'tDoor_Y' },
+  doorB: { label: t('藍門'), char: 'B', tex: 'tDoor_B' },
+  doorR: { label: t('紅門'), char: 'R', tex: 'tDoor_R' },
+  potion: { label: t('血瓶'), char: 'H', tex: 'tPotion' },
+  keyY: { label: t('黃鑰匙'), char: 'y', tex: 'tKey_y' },
+  keyB: { label: t('藍鑰匙'), char: 'b', tex: 'tKey_b' },
+  keyR: { label: t('紅鑰匙'), char: 'r', tex: 'tKey_r' },
+  gemA: { label: t('紅寶石'), char: 'A', tex: 'tGem_A' },
+  gemD: { label: t('藍寶石'), char: 'D', tex: 'tGem_D' },
 };
+// Monster kinds are tools too ('mon:J'), listed in their own part of the palette (the student can add more).
 
 let lastFloor = 1; // the floor shown, kept while the student plays and comes back
 
@@ -97,6 +95,26 @@ export class TowerEditScene extends Phaser.Scene {
     return state.tower.levels[this.floor];
   }
 
+  /** Tool definition of a palette key: a fixed tool, or a monster kind 'mon:<ch>'. */
+  toolOf(key) {
+    if (key.startsWith('mon:')) {
+      const ch = key.slice(4);
+      const cfg = state.tower.config;
+      return monsterOf(cfg, ch) ? { label: monsterName(cfg, ch), char: ch, tex: this.spriteOf(ch)[0] } : TOWER_TOOLS.select;
+    }
+    return TOWER_TOOLS[key];
+  }
+
+  /** [texture, animation] of a map character (monsters in their own look and colour). */
+  spriteOf(ch) {
+    const m = monsterOf(state.tower.config, ch);
+    return m ? monsterSprite(this, m.look, m.color) : TOWER_SPRITE[ch];
+  }
+
+  spriteSrc(look, color) {
+    return this.textures.getBase64(monsterSprite(this, look, color)[0]);
+  }
+
   onDesignChanged() {
     if (!state.tower.levels[this.floor]) this.floor = floorCount(state.tower);
     lastFloor = this.floor;
@@ -118,8 +136,9 @@ export class TowerEditScene extends Phaser.Scene {
         const x = c * CELL + 16;
         const y = r * CELL + 16;
         this.images.push(this.add.image(x, y, ch === '#' ? 'tWall' : 'tFloor').setDepth(1));
-        if (TOWER_SPRITE[ch]) {
-          const [tex, anim] = TOWER_SPRITE[ch];
+        const spr = this.spriteOf(ch);
+        if (spr) {
+          const [tex, anim] = spr;
           const s = this.add.sprite(x, y, tex).setDepth(ch === 'P' ? 8 : 6);
           if (anim) s.play({ key: anim, startFrame: Phaser.Math.Between(0, 1) });
           this.objects.push({ ch, col: c, row: r, sprite: s });
@@ -145,16 +164,16 @@ export class TowerEditScene extends Phaser.Scene {
     this.wLabels = [];
     const cfg = state.tower.config;
     for (const o of this.objects) {
-      if (o.ch === '>') this.worldLabel(o.col, o.row, `往 ${this.floor + 1}F`, '', o.row < SIZE - 1);
-      if (o.ch === '<') this.worldLabel(o.col, o.row, `往 ${this.floor - 1}F`, '', o.row < SIZE - 1);
-      if (this.bubbleType && MONSTERS[o.ch] === this.bubbleType) {
-        const f = fightText(cfg.hero, cfg[this.bubbleType]);
+      if (o.ch === '>') this.worldLabel(o.col, o.row, t('往 {0}F', this.floor + 1), '', o.row < SIZE - 1);
+      if (o.ch === '<') this.worldLabel(o.col, o.row, t('往 {0}F', this.floor - 1), '', o.row < SIZE - 1);
+      if (this.bubbleType === `mon:${o.ch}`) {
+        const f = fightText(cfg.hero, cfg.monsters[o.ch]);
         this.worldLabel(o.col, o.row, f.text, f.bad ? 'tw-bad' : 'tw-dmg', true);
       }
     }
     if (!state.ui.seen.towerHero) {
       const p = this.objects.find((o) => o.ch === 'P');
-      if (p) this.worldLabel(p.col, p.row, '點我設定勇者', 'invite tw-above');
+      if (p) this.worldLabel(p.col, p.row, t('點我設定勇者'), 'invite tw-above');
     }
   }
 
@@ -197,7 +216,7 @@ export class TowerEditScene extends Phaser.Scene {
       return;
     }
     this.closeBubble();
-    const ch = TOWER_TOOLS[this.tool].char;
+    const ch = this.toolOf(this.tool).char;
     if (ONE_PER_TOWER.has(ch)) return this.placeOne(ch, cell);
     ops.beginStroke();
     this.painting = { last: null, warned: false };
@@ -214,7 +233,7 @@ export class TowerEditScene extends Phaser.Scene {
 
   paintAt(cell) {
     this.painting.last = `${cell.col},${cell.row}`;
-    const r = ops.paint(TOWER_TOOLS[this.tool].char, this.floor, cell.col, cell.row);
+    const r = ops.paint(this.toolOf(this.tool).char, this.floor, cell.col, cell.row);
     if (!r.ok && !this.painting.warned) {
       this.painting.warned = true;
       toast(r.reason);
@@ -226,7 +245,7 @@ export class TowerEditScene extends Phaser.Scene {
     const where = findInTower(state.tower.levels, ch);
     const r = where ? ops.move(where, { floor: this.floor, ...cell }) : ops.place(ch, this.floor, cell.col, cell.row);
     if (!r.ok) toast(r.reason);
-    else if (where && where.floor !== this.floor) toast(`已把${NAMES[ch]}由第 ${where.floor} 層移到這裏`, 1600);
+    else if (where && where.floor !== this.floor) toast(t('已把{0}由第 {1} 層移到這裏', nameOf(state.tower.config, ch), where.floor), 1600);
     return r;
   }
 
@@ -245,7 +264,7 @@ export class TowerEditScene extends Phaser.Scene {
     let good = true;
     if (this.tool === 'select') {
       if (!this.objectAt(cell)) return;
-    } else good = this.okHere(TOWER_TOOLS[this.tool].char, cell);
+    } else good = this.okHere(this.toolOf(this.tool).char, cell);
     this.drawCellHover(cell, good);
   }
 
@@ -284,7 +303,7 @@ export class TowerEditScene extends Phaser.Scene {
   onToolPointerDown(e, key) {
     if (e.button !== 0) return;
     e.preventDefault();
-    const t = TOWER_TOOLS[key];
+    const t = this.toolOf(key);
     const draggable = t.char && t.char !== '.';
     const start = { x: e.clientX, y: e.clientY };
     let dragging = false;
@@ -353,18 +372,19 @@ export class TowerEditScene extends Phaser.Scene {
     };
     const up = () => {
       this.endDocDrag();
+      const name = nameOf(state.tower.config, obj.ch);
       if (!moved) {
-        if (BUBBLE_OF[obj.ch]) this.openBubbleFor(obj);
-        else toast(`拖曳可以移動${NAMES[obj.ch]}；拖到左邊物件欄可以刪除；拖到右邊的樓層可以搬到那一層`, 2200);
+        if (bubbleOf(state.tower.config, obj.ch)) this.openBubbleFor(obj);
+        else toast(t('拖曳可以移動{0}；拖到左邊物件欄可以刪除；拖到右邊的樓層可以搬到那一層', name), 2200);
         return;
       }
       let r = { ok: true };
       if (target === 'bin') {
         r = ops.remove(from.floor, from.col, from.row);
-        if (r.ok) toast(`已刪除${NAMES[obj.ch]}`, 1000);
+        if (r.ok) toast(t('已刪除{0}', name), 1000);
       } else if (target) {
         r = ops.move(from, target);
-        if (r.ok && target.floor !== from.floor) toast(`已把${NAMES[obj.ch]}搬到第 ${target.floor} 層`, 1400);
+        if (r.ok && target.floor !== from.floor) toast(t('已把{0}搬到第 {1} 層', name, target.floor), 1400);
       }
       if (!r.ok) toast(r.reason);
       if (!r.ok || !target || (target !== 'bin' && target.floor === from.floor && target.col === from.col && target.row === from.row)) this.rebuild();
@@ -376,13 +396,13 @@ export class TowerEditScene extends Phaser.Scene {
     this.tool = key;
     this.closeBubble();
     for (const b of this.paletteEl.querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.tool === key);
-    if (key !== 'select') toast(key === 'erase' ? '擦除：在地圖點擊或拖過要刪除的地方' : `畫筆：在地圖點擊或拖曳，放${TOWER_TOOLS[key].label}`, 1600);
+    if (key !== 'select') toast(key === 'erase' ? t('擦除：在地圖點擊或拖過要刪除的地方') : t('畫筆：在地圖點擊或拖曳，放{0}', this.toolOf(key).label), 1600);
     return null;
   }
 
   undo() {
     const r = ops.undo();
-    toast(r.ok ? '已復原上一步' : r.reason, 900);
+    toast(r.ok ? t('已復原上一步') : r.reason, 900);
   }
 
   // ---------- floors ----------
@@ -399,7 +419,7 @@ export class TowerEditScene extends Phaser.Scene {
     const r = ops.addFloor();
     if (!r.ok) return toast(r.reason);
     this.showFloor(floorCount(state.tower));
-    toast(`加了第 ${this.floor} 層。記得用樓梯連接：第 ${this.floor - 1} 層放上樓梯，這層放下樓梯`, 2600);
+    toast(t('加了第 {0} 層。記得用樓梯連接：第 {1} 層放上樓梯，這層放下樓梯', this.floor, this.floor - 1), 2600);
     return null;
   }
 
@@ -413,17 +433,17 @@ export class TowerEditScene extends Phaser.Scene {
         this.floor = Math.min(f, floorCount(state.tower));
         lastFloor = this.floor;
         this.rebuild();
-        toast(`已刪除第 ${f} 層（可以按「復原」）`, 1600);
+        toast(t('已刪除第 {0} 層（可以按「復原」）', f), 1600);
       }
       return '';
     };
     if (empty) return go();
     modal({
       owner: 'TowerEdit',
-      title: `刪除第 ${f} 層`,
-      body: `這層的牆、怪物和物件都會刪除，上面的樓層會向下移一層。之後可以按「復原」。`,
-      okText: '刪除',
-      cancelText: '取消',
+      title: t('刪除第 {0} 層', f),
+      body: t('這層的牆、怪物和物件都會刪除，上面的樓層會向下移一層。之後可以按「復原」。'),
+      okText: t('刪除'),
+      cancelText: t('取消'),
       onOk: go,
     });
     return null;
@@ -432,11 +452,11 @@ export class TowerEditScene extends Phaser.Scene {
   // ---------- settings bubbles ----------
 
   openBubbleFor(obj) {
-    const [type, tab] = BUBBLE_OF[obj.ch];
+    const [type, tab] = bubbleOf(state.tower.config, obj.ch);
     this.openBubble(type, tab, { col: obj.col, row: obj.row });
   }
 
-  /** at = the cell the bubble points to on this floor, or null (opened from the side panel). */
+  /** at = the cell the bubble points to on this floor, 'palette' (next to the palette) or null (from the side panel). */
   openBubble(type, tab = 0, at = null) {
     this.closeBubble();
     if (type === 'hero' && !state.ui.seen.towerHero) {
@@ -444,10 +464,14 @@ export class TowerEditScene extends Phaser.Scene {
       saveUi();
     }
     this.bubbleType = type;
-    this.selectedPos = at;
+    this.selectedPos = at && at !== 'palette' ? at : null;
+    this.bubbleAt = at;
+    const ch = type.startsWith('mon:') ? type.slice(4) : null;
     const bubble = buildBubble({
       type,
-      defs: TOWER_DEFS,
+      defs: { bubbles: TOWER_BUBBLES, rows: (key) => towerRowUi(key, (look, color) => this.spriteSrc(look, color)) },
+      def: ch ? monsterBubble(ch) : null,
+      footer: ch && ch !== BOSS ? () => this.monsterFooter(ch) : null,
       startTab: tab,
       getCfg: () => state.tower.config,
       onChange: (key, value) => {
@@ -459,6 +483,9 @@ export class TowerEditScene extends Phaser.Scene {
     addToOverlay(bubble, 'TowerEdit');
     this.bubble = bubble;
     this.positionBubble();
+    // re-place when it changes size (switching tabs, longer English rows) so it stays inside the stage
+    this.bubbleSize = new ResizeObserver(() => this.positionBubble());
+    this.bubbleSize.observe(this.bubble);
     this.drawLabels();
     this.drawSelection();
   }
@@ -469,7 +496,10 @@ export class TowerEditScene extends Phaser.Scene {
     const hgt = this.bubble.offsetHeight || 220;
     let left;
     let top;
-    if (this.selectedPos) {
+    if (this.bubbleAt === 'palette') {
+      left = BOARD.x - 4;
+      top = this.monTop();
+    } else if (this.selectedPos) {
       const sx = BOARD.x + (this.selectedPos.col + 0.5) * VIEW_CELL;
       const sy = BOARD.y + (this.selectedPos.row + 0.5) * VIEW_CELL;
       left = sx + 30 + w < 952 ? sx + 30 : Math.max(8, sx - 30 - w);
@@ -489,11 +519,65 @@ export class TowerEditScene extends Phaser.Scene {
     g.lineStyle(2, 0x4fd1c5, 1).strokeRect(col * CELL - 2, row * CELL - 2, CELL + 4, CELL + 4);
   }
 
+  /** Game-pixel y of the monster part of the palette (bubbles opened from it sit beside it). */
+  monTop() {
+    const el = this.monToolsEl;
+    return el ? el.offsetTop + this.paletteEl.offsetTop - this.paletteEl.scrollTop - 20 : BAR_TOP + 12;
+  }
+
+  /** Bottom of a monster bubble: how many are on the map, and delete the kind. */
+  monsterFooter(ch) {
+    const n = ops.countOnMap(ch);
+    return h(
+      'div',
+      { class: 'b-foot' },
+      h('span', { class: 'muted' }, n ? t('地圖上有 {0} 隻', n) : t('未放在地圖上')),
+      h('button', { class: 'btn small danger', onclick: () => this.deleteMonster(ch) }, h('span', { html: icon('trash', 14) }), t('刪除這種怪物')),
+    );
+  }
+
+  deleteMonster(ch) {
+    const cfg = state.tower.config;
+    const name = monsterName(cfg, ch);
+    const n = ops.countOnMap(ch);
+    const go = () => {
+      const r = ops.removeMonster(ch);
+      if (!r.ok) return toast(r.reason);
+      this.closeBubble();
+      if (this.tool === `mon:${ch}`) this.tool = 'select';
+      this.refreshMonsterTools();
+      toast(t('已刪除{0}{1}，可以按「復原」', name, n ? t('（地圖上 {0} 隻）', n) : ''), 1800);
+      return '';
+    };
+    if (!n) return go();
+    modal({
+      owner: 'TowerEdit',
+      title: t('刪除{0}', name),
+      body: t('地圖上的 {0} 隻{1}會一齊刪除。之後可以按「復原」。', n, name),
+      okText: t('刪除'),
+      cancelText: t('取消'),
+      onOk: go,
+    });
+    return null;
+  }
+
+  addMonster() {
+    const r = ops.addMonster('jelly');
+    if (!r.ok) return toast(r.reason);
+    this.refreshMonsterTools();
+    this.openBubble(`mon:${r.ch}`, 1, 'palette');
+    toast(t('加了一種新怪物：揀造型、顏色和名字，再在「數值」改 HP、攻擊力、防禦力'), 2600);
+    return null;
+  }
+
   closeBubble() {
+    if (this.bubbleSize) this.bubbleSize.disconnect();
+    this.bubbleSize = null;
     if (this.bubble) this.bubble.remove();
     const had = !!this.bubbleType;
     this.bubble = null;
     this.bubbleType = null;
+    this.bubbleAt = null;
     this.selectedPos = null;
     this.selG.clear();
     if (had) this.drawLabels();
@@ -510,58 +594,91 @@ export class TowerEditScene extends Phaser.Scene {
       modeSwitch(this.game),
       this.versionEl,
       h('span', { class: 'spacer' }),
-      h('button', { class: 'btn', title: '比較兩個版本：改了甚麼、試玩數據', onclick: () => this.toggleCompare() }, h('span', { html: icon('switch-horizontal', 16) }), '比較版本'),
-      h('button', { class: 'btn', title: '復原（Ctrl+Z）', onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 16) }), '復原'),
-      h('button', { class: 'btn', onclick: () => this.playSelf() }, h('span', { html: icon('player-play', 16) }), '自己試'),
-      h('button', { class: 'btn primary', onclick: () => this.playPeer() }, h('span', { html: icon('users', 16) }), '同學試玩'),
+      h('button', { class: 'btn', title: t('比較兩個版本：改了甚麼、試玩數據'), onclick: () => this.toggleCompare() }, h('span', { html: icon('switch-horizontal', 16) }), t('比較版本')),
+      h('button', { class: 'btn', title: t('復原（Ctrl+Z）'), onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 16) }), t('復原')),
+      h('button', { class: 'btn', onclick: () => this.playSelf() }, h('span', { html: icon('player-play', 16) }), t('自己試')),
+      h('button', { class: 'btn primary', onclick: () => this.playPeer() }, h('span', { html: icon('users', 16) }), t('同學試玩')),
     );
     addToOverlay(top, 'TowerEdit');
 
-    const tools = Object.entries(TOWER_TOOLS).map(([key, t]) => {
-      const img = t.tex ? h('img', { src: this.textures.getBase64(t.tex), alt: '', draggable: 'false' }) : h('span', { html: icon(t.icon, 20) });
-      return h(
-        'button',
-        {
-          class: `tool${key === this.tool ? ' on' : ''}${t.char && t.char !== '.' ? ' draggable' : ''}`,
-          'data-tool': key,
-          title: t.char && t.char !== '.' ? `${t.label}：拖到地圖放置，或按一下作畫筆` : t.label,
-          onpointerdown: (e) => this.onToolPointerDown(e, key),
-          onkeydown: (e) => (e.key === 'Enter' || e.key === ' ') && this.selectTool(key),
-        },
-        h('span', { class: 'tool-img' }, img),
-        h('span', { class: 'tool-label' }, t.label),
-      );
-    });
+    const tools = Object.keys(TOWER_TOOLS).map((key) => this.toolButton(key));
+    this.monToolsEl = h('div', { class: 'tw-tools tw-mon-tools' });
     this.paletteEl = h(
       'div',
       { class: 'tw-palette' },
-      h('div', { class: 'tw-head' }, '物件'),
+      h('div', { class: 'tw-head' }, t('物件')),
       h('div', { class: 'tw-tools' }, tools),
-      h('p', { class: 'tw-hint muted' }, '拖到地圖放置・拖回這裏刪除・點擊勇者、怪物、寶石或血瓶改設定・每次只改一項'),
-      h('div', { class: 'drop-delete-hint', 'aria-hidden': 'true' }, h('span', { html: icon('eraser', 18) }), '放開即刪除'),
+      h('div', { class: 'tw-head' }, t('怪物')),
+      this.monToolsEl,
+      h('p', { class: 'tw-hint muted' }, t('拖到地圖放置・拖回這裏刪除・點擊地圖上的勇者、怪物、寶石或血瓶改設定；怪物也可以按它的齒輪')),
+      h('div', { class: 'drop-delete-hint', 'aria-hidden': 'true' }, h('span', { html: icon('eraser', 18) }), t('放開即刪除')),
     );
     addToOverlay(this.paletteEl, 'TowerEdit');
 
     this.sideEl = h('div', { class: 'tw-side' });
     addToOverlay(this.sideEl, 'TowerEdit');
+    this.refreshMonsterTools();
+  }
+
+  toolButton(key) {
+    const tool = this.toolOf(key);
+    const img = tool.tex ? h('img', { src: this.textures.getBase64(tool.tex), alt: '', draggable: 'false' }) : h('span', { html: icon(tool.icon, 20) });
+    return h(
+      'button',
+      {
+        class: `tool${key === this.tool ? ' on' : ''}${tool.char && tool.char !== '.' ? ' draggable' : ''}`,
+        'data-tool': key,
+        title: tool.char && tool.char !== '.' ? t('{0}：拖到地圖放置，或按一下作畫筆', tool.label) : tool.label,
+        onpointerdown: (e) => this.onToolPointerDown(e, key),
+        onkeydown: (e) => (e.key === 'Enter' || e.key === ' ') && this.selectTool(key),
+      },
+      h('span', { class: 'tool-img' }, img),
+      h('span', { class: 'tool-label' }, tool.label),
+    );
+  }
+
+  /** The palette's monster part: every kind (with a gear for its settings), then 「新怪物」. */
+  refreshMonsterTools() {
+    if (!this.monToolsEl) return;
+    const cfg = state.tower.config;
+    if (this.tool.startsWith('mon:') && !monsterOf(cfg, this.tool.slice(4))) this.tool = 'select';
+    const kinds = monsterChars(cfg).map((ch) =>
+      h(
+        'div',
+        { class: 'tool-wrap' },
+        this.toolButton(`mon:${ch}`),
+        h('button', {
+          class: 'tool-edit',
+          title: t('{0}：設定', monsterName(cfg, ch)),
+          'aria-label': t('{0}：設定', monsterName(cfg, ch)),
+          html: icon('settings', 13),
+          onclick: () => this.openBubble(`mon:${ch}`, 0, 'palette'),
+        }),
+      ),
+    );
+    this.monToolsEl.replaceChildren(
+      ...kinds,
+      h('button', { class: 'tool tw-add-mon', title: t('新怪物：揀造型、顏色、名字和數值'), onclick: () => this.addMonster() }, h('span', { class: 'tool-img', html: icon('plus', 20) }), h('span', { class: 'tool-label' }, t('新怪物'))),
+    );
   }
 
   refreshPanels() {
     if (!this.sideEl) return;
-    const t = state.tower;
-    const cfg = t.config;
-    const n = floorCount(t);
+    this.refreshMonsterTools();
+    const tw = state.tower;
+    const cfg = tw.config;
+    const n = floorCount(tw);
     const floors = [];
     for (let f = n; f >= 1; f--) {
-      const has = (ch) => t.levels[f].some((row) => row.includes(ch));
-      const tags = [has('P') ? '起點' : '', has('X') ? '出口' : '', has('M') ? '魔王' : ''].filter(Boolean).join('・');
+      const has = (ch) => tw.levels[f].some((row) => row.includes(ch));
+      const tags = [has('P') ? t('起點') : '', has('X') ? t('出口') : '', has('M') ? t('魔王') : ''].filter(Boolean).join(t('・'));
       floors.push(
         h(
           'button',
           {
             class: `tw-floor${f === this.floor ? ' on' : ''}`,
             'data-floor': String(f),
-            'aria-label': `${f}F${tags ? `：${tags}` : ''}`,
+            'aria-label': `${f}F${tags ? t('：{0}', tags) : ''}`,
             'aria-pressed': String(f === this.floor),
             onclick: () => this.showFloor(f),
           },
@@ -572,39 +689,39 @@ export class TowerEditScene extends Phaser.Scene {
     }
     const issues = ops.validate();
     this.sideEl.replaceChildren(
-      h('div', { class: 'tw-head' }, `樓層（${n}/${MAX_FLOORS}）`),
+      h('div', { class: 'tw-head' }, t('樓層（{0}/{1}）', n, MAX_FLOORS)),
       h('div', { class: `tw-floors${n > 5 ? ' two' : ''}` }, floors), // two columns with many floors, so the checks stay in view
       h(
         'div',
         { class: 'tw-row' },
-        h('button', { class: 'btn small', disabled: n >= MAX_FLOORS, onclick: () => this.addFloor() }, h('span', { html: icon('plus', 14) }), '加一層'),
-        h('button', { class: 'btn small', disabled: n <= 1, onclick: () => this.removeFloor() }, h('span', { html: icon('trash', 14) }), `刪除 ${this.floor}F`),
+        h('button', { class: 'btn small', disabled: n >= MAX_FLOORS, onclick: () => this.addFloor() }, h('span', { html: icon('plus', 14) }), t('加一層')),
+        h('button', { class: 'btn small', disabled: n <= 1, onclick: () => this.removeFloor() }, h('span', { html: icon('trash', 14) }), t('刪除 {0}F', this.floor)),
       ),
       // checks right under the floors, so they stay in view with many floors
       issues.length
         ? h('ul', { class: 'tw-issues' }, issues.map((x) => h('li', {}, x)))
-        : h('p', { class: 'tw-ok' }, h('span', { html: icon('circle-check', 16) }), '可以試玩'),
+        : h('p', { class: 'tw-ok' }, h('span', { html: icon('circle-check', 16) }), t('可以試玩')),
       // does not block play: the student may still test it and find out (owner, 2026-12-06)
       h('div', {}, ops.warnings().map((x) => h('p', { class: 'tw-warn', role: 'status' }, h('span', { html: icon('alert-triangle', 16) }), x))),
-      h('div', { class: 'tw-head' }, '勇者和通關'),
+      h('div', { class: 'tw-head' }, t('勇者和通關')),
       h(
         'button',
-        { class: 'tw-card', 'aria-label': `勇者：HP ${cfg.hero.hp}・攻 ${cfg.hero.atk}・防 ${cfg.hero.def}`, onclick: () => this.openBubble('hero', 0) },
+        { class: 'tw-card', 'aria-label': t('勇者：HP {0}・攻 {1}・防 {2}', cfg.hero.hp, cfg.hero.atk, cfg.hero.def), onclick: () => this.openBubble('hero', 0) },
         h('img', { src: this.textures.getBase64('tHero'), alt: '' }),
-        h('span', {}, h('b', {}, '勇者'), h('span', { class: 'muted' }, `HP ${cfg.hero.hp}・攻 ${cfg.hero.atk}・防 ${cfg.hero.def}`)),
+        h('span', {}, h('b', {}, t('勇者')), h('span', { class: 'muted' }, t('HP {0}・攻 {1}・防 {2}', cfg.hero.hp, cfg.hero.atk, cfg.hero.def))),
       ),
       h(
         'button',
         {
           class: 'tw-card',
-          'aria-label': `${cfg.game.goal === 'boss' ? '通關：打倒魔王' : '通關：到出口'}・預測傷害：${cfg.game.predict ? '顯示' : '不顯示'}`,
+          'aria-label': t('{0}・預測傷害：{1}', cfg.game.goal === 'boss' ? t('通關：打倒魔王') : t('通關：到出口'), cfg.game.predict ? t('顯示') : t('不顯示')),
           onclick: () => this.openBubble('hero', 2),
         },
         h('span', { class: 'tw-card-ico', html: icon(cfg.game.goal === 'boss' ? 'crown' : 'door-exit', 22) }),
-        h('span', {}, h('b', {}, cfg.game.goal === 'boss' ? '通關：打倒魔王' : '通關：到出口'), h('span', { class: 'muted' }, `預測傷害：${cfg.game.predict ? '顯示' : '不顯示'}`)),
+        h('span', {}, h('b', {}, cfg.game.goal === 'boss' ? t('通關：打倒魔王') : t('通關：到出口')), h('span', { class: 'muted' }, t('預測傷害：{0}', cfg.game.predict ? t('顯示') : t('不顯示')))),
       ),
     );
-    if (this.versionEl) this.versionEl.textContent = `魔塔 v${t.version}`;
+    if (this.versionEl) this.versionEl.textContent = t('魔塔 v{0}', tw.version);
   }
 
   // ---------- compare ----------
@@ -623,13 +740,13 @@ export class TowerEditScene extends Phaser.Scene {
     let comments = [];
     if (me) {
       this.compareLoading = true;
-      if (platformMode() === 'cloud') toast('正在取回試玩數據和留言…', 1500);
+      if (platformMode() === 'cloud') toast(t('正在取回試玩數據和留言…'), 1500);
       try {
         const [s, c, modes] = await Promise.all([fetchSessionsFor(me), listComments(me, me), entryModes(me)]);
         extra = s;
         comments = c.filter((x) => modes.get(x.entry) === 'tower');
       } catch {
-        toast('未能連接作品平台：只顯示這部電腦的試玩數據', 2600);
+        toast(t('未能連接作品平台：只顯示這部電腦的試玩數據'), 2600);
       }
       this.compareLoading = false;
       if (!this.sys.isActive() || this.comparePanel) return;
@@ -653,16 +770,16 @@ export class TowerEditScene extends Phaser.Scene {
     this.closeBubble();
     modal({
       owner: 'TowerEdit',
-      title: '同學試玩（魔塔）',
-      body: '請試玩的同學輸入暱稱。只玩一次、不可以重來；試玩時不要提示，留意他先去哪裏、在哪隻怪物前停下來想、哪道門用了哪條鑰匙。試完問他：「你頭先點解咁揀？」「當時覺得點？」',
-      inputLabel: '試玩同學的暱稱',
-      placeholder: '例如 跳跳虎',
-      okText: '開始試玩',
-      cancelText: '取消',
+      title: t('同學試玩（魔塔）'),
+      body: t('請試玩的同學輸入暱稱。只玩一次、不可以重來；試玩時不要提示，留意他先去哪裏、在哪隻怪物前停下來想、哪道門用了哪條鑰匙。試完問他：「你頭先點解咁揀？」「當時覺得點？」'),
+      inputLabel: t('試玩同學的暱稱'),
+      placeholder: t('例如 跳跳虎'),
+      okText: t('開始試玩'),
+      cancelText: t('取消'),
       onOk: (v) => {
-        if (!v) return '請先輸入試玩同學的暱稱';
-        if (!NICK_RE.test(v)) return '暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格';
-        if (v.toLowerCase() === String(state.design.designerId || '').toLowerCase()) return '試玩者要是另一位同學（暱稱不可以和設計者相同）';
+        if (!v) return t('請先輸入試玩同學的暱稱');
+        if (!NICK_RE.test(v)) return t('暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格');
+        if (v.toLowerCase() === String(state.design.designerId || '').toLowerCase()) return t('試玩者要是另一位同學（暱稱不可以和設計者相同）');
         state.testerId = v;
         startPlay(this.game, 'peer', 'tower');
         return '';
@@ -674,14 +791,14 @@ export class TowerEditScene extends Phaser.Scene {
   showWelcome() {
     modal({
       owner: 'TowerEdit',
-      title: '歡迎來到魔塔 Maker',
-      body: '你會設計一座魔塔：勇者有 HP、攻擊力和防禦力，碰到怪物會自動戰鬥；三種顏色的門要用同色的鑰匙打開。把左邊的物件拖到地圖，點擊勇者或怪物改數值，然後請同學試玩。先為自己取一個暱稱（其他人會看到，不要用真實姓名）。',
-      inputLabel: '你的暱稱',
-      placeholder: '例如 跳跳虎、Pixel_7',
-      okText: '開始設計',
+      title: t('歡迎來到魔塔 Maker'),
+      body: t('你會設計一座魔塔：勇者有 HP、攻擊力和防禦力，碰到怪物會自動戰鬥；三種顏色的門要用同色的鑰匙打開。把左邊的物件拖到地圖，點擊勇者或怪物改數值，然後請同學試玩。先為自己取一個暱稱（其他人會看到，不要用真實姓名）。'),
+      inputLabel: t('你的暱稱'),
+      placeholder: t('例如 跳跳虎、Pixel_7'),
+      okText: t('開始設計'),
       onOk: (v) => {
-        if (!v) return '請先輸入暱稱';
-        if (!NICK_RE.test(v)) return '暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格';
+        if (!v) return t('請先輸入暱稱');
+        if (!NICK_RE.test(v)) return t('暱稱要 1–12 個字：中文、日文、英文字母、數字、_ 或 -，不可以有空格');
         state.design.designerId = v;
         saveDesignSoon();
         return '';

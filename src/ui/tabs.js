@@ -1,9 +1,11 @@
 // The two app tabs (分頁) at the top-left: 設計室 (the editor of the current mode) and 作品平台 (PlatformScene, D-032).
 // 設計室 also has the mode switch 2D 平台｜魔塔 (D-035): each mode keeps its own design.
+// langSwitch(): the interface language 中文｜EN (src/i18n.js), under the game next to the controls line (main.js).
 
 import { h } from './overlay.js';
 import { icon } from './icons.js';
 import { switchTab, switchGameMode, currentGameMode } from '../state.js';
+import { t, LANGS, currentLang, setLang } from '../i18n.js';
 
 export function appTabs(game, active) {
   const tab = (key, ic, label) =>
@@ -18,7 +20,19 @@ export function appTabs(game, active) {
       h('span', { html: icon(ic, 15) }),
       label,
     );
-  return h('div', { class: 'app-tabs', role: 'tablist', 'aria-label': 'GGEdu' }, h('span', { class: 'brand-dot' }), tab('Edit', 'pencil', '設計室'), tab('Platform', 'layout-grid', '作品平台'));
+  return h('div', { class: 'app-tabs', role: 'tablist', 'aria-label': 'GGEdu' }, h('span', { class: 'brand-dot' }), tab('Edit', 'pencil', t('設計室')), tab('Platform', 'layout-grid', t('作品平台')));
+}
+
+/** 中文｜EN. Switching saves the designs and reloads the page, so main.js turns it off while a game is being played. */
+export function langSwitch() {
+  const cur = currentLang();
+  return h(
+    'div',
+    { class: 'lang-switch', role: 'group', 'aria-label': 'Language / 語言', title: 'Language / 語言' },
+    Object.entries(LANGS).map(([code, label]) =>
+      h('button', { class: `lang-btn${cur === code ? ' on' : ''}`, 'aria-pressed': String(cur === code), lang: code === 'en' ? 'en' : 'zh-Hant', onclick: () => setLang(code) }, label),
+    ),
+  );
 }
 
 /** 設計室: 2D 平台｜魔塔. */
@@ -33,8 +47,8 @@ export function modeSwitch(game) {
     );
   return h(
     'div',
-    { class: 'mode-switch', role: 'group', 'aria-label': '遊戲類型' },
-    btn('platform', 'run', '2D 平台', '橫向平台遊戲：集齊寶物，到出口門'),
-    btn('tower', 'building-castle', '魔塔', '俯視迷宮：勇者的 HP、攻擊力、防禦力，三色門和鑰匙'),
+    { class: 'mode-switch', role: 'group', 'aria-label': t('遊戲類型') },
+    btn('platform', 'run', t('2D 平台'), t('橫向平台遊戲：集齊寶物，到出口門')),
+    btn('tower', 'building-castle', t('魔塔'), t('俯視迷宮：勇者的 HP、攻擊力、防禦力，三色門和鑰匙')),
   );
 }

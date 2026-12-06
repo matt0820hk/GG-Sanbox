@@ -14,6 +14,8 @@ import { state, startPlay, backToEdit, restartRun, currentGameMode } from './sta
 import * as levels from './levels.js';
 import * as design from './design/ops.js';
 import * as tower from './tower/ops.js';
+import { t } from './i18n.js';
+import { langSwitch } from './ui/tabs.js';
 
 function boot() {
   const game = new Phaser.Game({
@@ -32,18 +34,26 @@ function boot() {
   });
 
   initOverlay(game);
+  document.title = t('GGEdu 測試室');
+  document.getElementById('panel')?.setAttribute('aria-label', t('設計面板'));
   // The controls line under the game follows the game being shown: 2D 平台 or 魔塔 (D-035).
   const HINT = {
-    platform: '設計：點擊物件打開設定，滾輪或 ← → 捲動，Ctrl+Z 復原　｜　試玩：← → / A D 移動，↑ / W / 空白鍵 跳，J 或 X 攻擊，R 重新開始，E 回到設計',
-    tower: '設計：把物件拖到地圖，點擊物件打開設定，Ctrl+Z 復原　｜　試玩：方向鍵或 W A S D 移動，碰到怪物自動戰鬥，R 重新開始，E 回到設計',
+    platform: t('設計：點擊物件打開設定，滾輪或 ← → 捲動，Ctrl+Z 復原　｜　試玩：← → / A D 移動，↑ / W / 空白鍵 跳，J 或 X 攻擊，R 重新開始，E 回到設計'),
+    tower: t('設計：把物件拖到地圖，點擊物件打開設定，Ctrl+Z 復原　｜　試玩：方向鍵或 W A S D 移動，碰到怪物自動戰鬥，R 重新開始，E 回到設計'),
   };
   const hintEl = document.querySelector('.controls-hint');
   const setHint = (mode) => hintEl && (hintEl.textContent = HINT[mode]);
+  // 中文｜EN under the game, on every screen; off while a game is being played (switching reloads the page).
+  const lang = langSwitch();
+  hintEl?.before(lang);
+  const PLAYING = new Set(['Play', 'TowerPlay']);
   game.events.once('ready', () => {
     setHint(currentGameMode());
     for (const sc of game.scene.scenes) {
       sc.sys.events.on('start', () => {
         const k = sc.scene.key;
+        lang.classList.toggle('off', PLAYING.has(k));
+        for (const b of lang.querySelectorAll('button')) b.disabled = PLAYING.has(k);
         if (k === 'TowerEdit' || k === 'TowerPlay') setHint('tower');
         else if (k === 'Edit' || k === 'Play') setHint('platform');
         else if (k === 'End') setHint(state.run && state.run.gameMode === 'tower' ? 'tower' : 'platform');

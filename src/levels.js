@@ -7,6 +7,8 @@
 //   F  flying enemy     W  walking enemy         ^  spikes (hazard)
 //   C  checkpoint       H  health pickup         D  exit door (needs the key; reaching it = stage clear)
 
+import { t } from './i18n.js';
+
 export const TILE = 32;
 
 // The workshop stage (single level, D-020): collect 8 treasures -> key -> exit door. 80 x 17 tiles.
@@ -34,7 +36,7 @@ const LEVEL1 = [
 // (Kept as an object keyed by level number so a second level could be added later.)
 export const DEFAULT_LEVELS = { 1: LEVEL1 };
 
-export const LEVEL_NAMES = { 1: '測試關卡 STAGE-01' };
+export const LEVEL_NAMES = { 1: t('測試關卡 STAGE-01') };
 
 // Skeleton objects: can be moved in the editor but never deleted or painted over.
 export const SKELETON = new Set(['P', 'D']);
