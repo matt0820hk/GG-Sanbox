@@ -33,13 +33,18 @@ function valueList(values) {
   return values.join(' | ');
 }
 
+/** A slider setting ('steps'): the student sees levels 1..n, not the numbers. */
+const levelOf = (ui, v) => (ui && ui.kind === 'steps' && ui.values.includes(v) ? `level ${ui.values.indexOf(v) + 1} of ${ui.values.length}` : null);
+
 function settingLine(key, cur) {
   const ui = ROW_UI[key];
   const who = WHO[key.split('.')[0]] || '';
   let allowed;
   if (ui.options) allowed = ui.options.map((o) => `${o[0]}=${o[2] || o[1]}`).join(' | ');
-  else allowed = `${valueList(ui.values)}${ui.low ? ` (${ui.low} → ${ui.high})` : ''}`;
-  return `- ${key} (${who} · ${ui.label}) = ${cur}; allowed: ${allowed}`;
+  else if (ui.kind === 'steps') allowed = `${ui.values.map((v, i) => `${v} (level ${i + 1})`).join(' | ')}; level 1 = ${ui.low}, level ${ui.values.length} = ${ui.high}`;
+  else allowed = valueList(ui.values);
+  const level = levelOf(ui, cur);
+  return `- ${key} (${who} · ${ui.label}) = ${cur}${level ? ` (${level})` : ''}; allowed: ${allowed}`;
 }
 
 /** Runs of one tile type in each row: "row 15: ground 0–19, 23–44". */
@@ -241,7 +246,12 @@ const PLATFORM_TOOLS = {
     return design.move({ col: int(from_col), row: int(from_row) }, { col: int(to_col), row: int(to_row) }, 'ai');
   },
   set_setting({ key, value }) {
-    return design.setVariable(key, coerce(value, design.allowedValues(key)), 'ai');
+    const from = getPath(state.design.config, key);
+    const r = design.setVariable(key, coerce(value, design.allowedValues(key)), 'ai');
+    if (!r.ok) return r;
+    const to = getPath(state.design.config, key);
+    const ui = ROW_UI[key];
+    return levelOf(ui, to) ? { ok: true, from: `${from} (${levelOf(ui, from)})`, to: `${to} (${levelOf(ui, to)})` } : { ok: true, from, to };
   },
   add_rule({ match, once, if: conds, then }) {
     return design.createRule({ match, once, if: conds, then }, 'ai');
@@ -270,7 +280,9 @@ const TOWER_TOOLS = {
     let v = value;
     if (key === 'game.predict') v = value === true || value === 'true';
     else if (/(\.hp|\.atk|\.def)$/.test(key) && typeof value === 'string' && value.trim() !== '') v = Number(value);
-    return tower.setVariable(key, v, 'ai');
+    const from = getPath(state.tower.config, key);
+    const r = tower.setVariable(key, v, 'ai');
+    return r.ok ? { ok: true, from, to: getPath(state.tower.config, key) } : r;
   },
   add_monster({ look = 'jelly', name, color, hp, atk, def }) {
     const r = tower.addMonster(look, 'ai');

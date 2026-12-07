@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite';
+import { fileURLToPath } from 'node:url';
 import { handleGgzai } from './supabase/functions/_shared/ggzai.js';
 
 /**
@@ -46,5 +47,5 @@ function ggzaiDevServer(env) {
 // and from any other folder or static host.
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [ggzaiDevServer(loadEnv(mode, process.cwd(), 'AI_'))],
+  plugins: [ggzaiDevServer(loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'AI_'))], // .env.local next to this file
 }));

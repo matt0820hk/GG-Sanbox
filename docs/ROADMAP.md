@@ -49,8 +49,9 @@
 ## GG 仔
 - [x] v0.14 GG 仔放進網站（D-038）：右邊對話欄；「問我」（只提問）和「幫我改」（AI 用工具改遊戲，列出改動，一步復原）；2D 平台和魔塔都支援；老師可關閉「幫我改」；全部對話記錄作研究數據，教師面板匯出（2026-12-08，本機用假 AI 測試）
 - [x] 對話記錄的匯出方式（研究數據，EQ2）：本機「匯出這部電腦的 GG 仔對話」；雲端在「匯出全部平台數據」（`aiLog`）
-- [ ] 擁有人選定 AI 供應商（測試時考慮 DeepSeek；用真學生前按 ethics 決定供應商和數據位置），把 key 放進 `.env.local`（本機）
-- [ ] 用真 AI 跑 `agents/gg-zai.md` v2 的上線前測試（11 項），按結果調整 `supabase/functions/_shared/ggzai.js` 的指令
+- [x] 本機接上 DeepSeek（`deepseek-flash`，擁有人自己放 key，2026-12-08）
+- [ ] 用真學生前按 ethics 決定 AI 供應商和數據位置（DeepSeek 只作測試）
+- [ ] 用真 AI 跑 `agents/gg-zai.md` v2 的上線前測試（11 項）：DeepSeek 已測 6 項並改了指令（2026-12-08）；餘下 3、4、9、10、11
 - [ ] 雲端：再執行 `supabase/schema.sql`、設定 Supabase secrets、部署 `ggzai` 函數（`docs/PLATFORM_SETUP.md` §9，擁有人做）；在真正的 Supabase 上測試
 - [ ] ethics 申請寫入 GG 仔：對話傳送到 AI 供應商、全部記錄（`docs/PLATFORM_SETUP.md` 末段）
 - [ ] 擁有人審閱 `agents/gg-zai.md` v2 和系統指令的語氣

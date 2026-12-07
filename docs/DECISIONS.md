@@ -186,7 +186,7 @@
 - 可以傾談的畫面：設計室（兩個模式）、結果畫面（只限「問我」）；試玩中不可以。
 - 與 AI 素養主軸（D-018、D-024）：「問我」讓學生先想清楚目標；「幫我改」是一個真正有能力的 AI，學生要說清楚要求、看清楚改了甚麼、用試玩檢查、決定留不留（Manage AI）。研究記錄可以看到學生怎樣用兩個模式。
 - 其他方案：只有一個模式；AI 只提議、學生按「套用」才改（擁有人選了直接改）；只用雲端或只用本機。
-- AI 供應商未定：後端用 OpenAI 相容格式，換供應商只改三個設定（`AI_BASE_URL`、`AI_MODEL`、`AI_API_KEY`）。擁有人考慮測試時用 DeepSeek；用真學生之前要按操守申請決定供應商和數據位置。
+- AI 供應商未定：後端用 OpenAI 相容格式，換供應商只改三個設定（`AI_BASE_URL`、`AI_MODEL`、`AI_API_KEY`）。**擁有人用 DeepSeek 測試**（2026-12-08，本機接上：`deepseek-flash`，關思考模式）；用真學生之前要按操守申請決定供應商和數據位置。
 
 **D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
 

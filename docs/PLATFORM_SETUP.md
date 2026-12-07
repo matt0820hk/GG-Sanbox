@@ -99,7 +99,8 @@
 
 ## 9. GG 仔（AI 助手，D-038）
 
-GG 仔要用一個 AI 服務：要支援 OpenAI 格式的 chat completions 和 function calling（例如 DeepSeek）。換供應商只改三個設定：`AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`（說明見 `.env.example`）。
+GG 仔要用一個 AI 服務：要支援 OpenAI 格式的 chat completions 和 function calling（例如 DeepSeek）。
+**DeepSeek（擁有人 2026-12-08 用來測試）**：`AI_BASE_URL=https://api.deepseek.com`、`AI_MODEL=deepseek-flash`、`AI_PARAMS={"thinking":{"type":"disabled"}}`（一定要關思考模式，否則 GG 仔用工具時 DeepSeek 會報錯；舊的 `deepseek-chat` 已在 2026-07-24 停用）。換供應商只改三個設定：`AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`（說明見 `.env.example`）。
 **AI 的 key 由你自己貼到 `.env.local` 或 Supabase；不要貼到 AI 對話、代碼或 GitHub。** 這三個名稱沒有 `VITE_` 開頭，所以不會進入網頁。
 
 **A. 本機開發（`npm run dev`）**
@@ -109,8 +110,8 @@ GG 仔要用一個 AI 服務：要支援 OpenAI 格式的 chat completions 和 f
 
 **B. 雲端（GitHub Pages 網站）**
 1. SQL Editor 再執行一次 `supabase/schema.sql`（加了 `ai_log`、`ai_usage`、`app_settings` 和函數 `ai_take`）。
-2. Supabase **Edge Functions → Secrets**：加 `AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`。可選：`AI_DAILY_LIMIT`（每人每日次數，預設 300）、`AI_PARAMS`（例如 `{"temperature":0.4}`）。
-3. 部署函數：在 GGEdu 資料夾開終端機，執行（第一次會開瀏覽器登入 Supabase）：
+2. Supabase **Edge Functions → Secrets**：加 `AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`（DeepSeek 也要加 `AI_PARAMS`，見上）。可選：`AI_DAILY_LIMIT`（每人每日次數，預設 300）、`AI_PARAMS`（例如 `{"temperature":0.4}`）。
+3. 部署函數：**在 GGEdu 資料夾裏面**開終端機（在上一層 7000 資料夾執行會找不到函數），先 `npx supabase login`（開瀏覽器登入 Supabase；未登入會出現「Access token not provided」），再部署：
    ```
    npx supabase login
    npx supabase functions deploy ggzai --project-ref jcwwtuatkohoxcyhutig --no-verify-jwt
