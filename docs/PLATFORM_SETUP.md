@@ -25,6 +25,7 @@
   - Supabase：Google 登入已開啟；URL Configuration 已設定；匿名登入已開啟（只為測試）。
   - 本機 `.env.local` 已填好（不會 commit）。老師帳戶暱稱「老師」已設為 teacher。
 - 第 5 步 2–3（2026-12-05）：GitHub repository variables `VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY` 已設定（publishable key 由擁有人自己貼上），重新部署後網上版是雲端模式（Google 登入）。**任何有 Google 帳戶的人都可以登入**：ethics 批准前不要把網址給學生。
+- 第 9 步 GG 仔（2026-12-08）：擁有人再執行 `schema.sql`、登入 Supabase CLI、用 `npx supabase secrets set --env-file .env.local --project-ref jcwwtuatkohoxcyhutig` 上載 secrets（DeepSeek）；Claude 部署 `ggzai` 函數。網上版用老師帳戶測試「問我」成功，對話記錄上載到 `ai_log`。
 
 ## 3. 建立 Supabase project
 
@@ -110,12 +111,13 @@ GG 仔要用一個 AI 服務：要支援 OpenAI 格式的 chat completions 和 f
 
 **B. 雲端（GitHub Pages 網站）**
 1. SQL Editor 再執行一次 `supabase/schema.sql`（加了 `ai_log`、`ai_usage`、`app_settings` 和函數 `ai_take`）。
-2. Supabase **Edge Functions → Secrets**：加 `AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`（DeepSeek 也要加 `AI_PARAMS`，見上）。可選：`AI_DAILY_LIMIT`（每人每日次數，預設 300）、`AI_PARAMS`（例如 `{"temperature":0.4}`）。
+2. Supabase **Edge Functions → Secrets**：加 `AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`（DeepSeek 也要加 `AI_PARAMS`，見上）。或者在 GGEdu 資料夾執行 `npx supabase secrets set --env-file .env.local --project-ref <project ref>`（把 `.env.local` 全部上載，包括兩個公開的 `VITE_` 設定；key 不會顯示）。可選：`AI_DAILY_LIMIT`（每人每日次數，預設 300）、`AI_PARAMS`（例如 `{"temperature":0.4}`）。
 3. 部署函數：**在 GGEdu 資料夾裏面**開終端機（在上一層 7000 資料夾執行會找不到函數），先 `npx supabase login`（開瀏覽器登入 Supabase；未登入會出現「Access token not provided」），再部署：
    ```
    npx supabase login
    npx supabase functions deploy ggzai --project-ref jcwwtuatkohoxcyhutig --no-verify-jwt
    ```
+   由 AI agent 執行時 CLI 要加 `--yes`（先問擁有人）；新版 CLI 提示 `--project-ref` 將改為 `--remote`。
    `--no-verify-jwt`：函數自己經資料庫的 `ai_take` 檢查登入（新的 publishable key 未必通過舊式 JWT 檢查）；未登入的請求一律拒絕。
 4. 用老師帳戶登入網站，在設計室問 GG 仔一句，確認有回覆。教師面板的「GG 仔」部份可以關閉「幫我改」（對所有學生生效）。
 5. 出錯時：對話欄顯示「GG 仔的雲端設定未完成」＝第 1 步未做；「GG 仔未接駁 AI」＝第 2 步的 secrets 未設定；Supabase **Edge Functions → ggzai → Logs** 有詳細記錄。

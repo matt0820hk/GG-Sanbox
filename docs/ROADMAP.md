@@ -52,7 +52,8 @@
 - [x] 本機接上 DeepSeek（`deepseek-flash`，擁有人自己放 key，2026-12-08）
 - [ ] 用真學生前按 ethics 決定 AI 供應商和數據位置（DeepSeek 只作測試）
 - [ ] 用真 AI 跑 `agents/gg-zai.md` v2 的上線前測試（11 項）：DeepSeek 已測 6 項並改了指令（2026-12-08）；餘下 3、4、9、10、11
-- [ ] 雲端：再執行 `supabase/schema.sql`、設定 Supabase secrets、部署 `ggzai` 函數（`docs/PLATFORM_SETUP.md` §9，擁有人做）；在真正的 Supabase 上測試
+- [x] 雲端：再執行 `supabase/schema.sql`、設定 Supabase secrets、部署 `ggzai` 函數（`docs/PLATFORM_SETUP.md` §9）；網上版老師帳戶測試「問我」和 `ai_log` 上載（2026-12-08）
+- [ ] 雲端未測：「幫我改」、老師開關、每日上限、學生帳戶看不到別人的記錄、老師匯出 `aiLog`
 - [ ] ethics 申請寫入 GG 仔：對話傳送到 AI 供應商、全部記錄（`docs/PLATFORM_SETUP.md` 末段）
 - [ ] 擁有人審閱 `agents/gg-zai.md` v2 和系統指令的語氣
 

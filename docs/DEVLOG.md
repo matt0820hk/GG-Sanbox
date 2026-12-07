@@ -13,7 +13,20 @@
 
 ---
 
-## 2026-12-08 — Claude：GG 仔接上 DeepSeek（本機），按真 AI 的測試改指令
+## 2026-12-08 — Claude：GG 仔雲端版設定完成（Supabase Edge Function＋DeepSeek）
+
+**做了甚麼**
+- 擁有人：在 SQL Editor 再執行 `supabase/schema.sql`（Claude 把內容複製到剪貼簿）；`npx supabase login`（Claude 在終端機分頁開始，擁有人登入）；自己用 `npx supabase secrets set --env-file .env.local` 上載 secrets（Claude 沒有經手 key；`secrets list` 只見到名稱和摘要）。
+- Claude：`npx supabase functions deploy ggzai --project-ref jcwwtuatkohoxcyhutig --no-verify-jwt --yes`（CLI 在 agent 執行時要 `--yes`；擁有人叫了「而家設定雲端」）。沒有 Docker 也可以部署。
+- 文件：PLATFORM_SETUP（已完成、secrets 指令、`--yes`／`--remote`）、ROADMAP。
+
+**怎樣測試**
+- 未登入的請求：OPTIONS 200（CORS `*`）；沒有 token → 401 `not_signed_in`；假 token → 401 `not_signed_in`。
+- 網上版（擁有人的 Chrome，已登入）：「問我」兩次，DeepSeek 經雲端回覆（約 5 秒），蘇格拉底式提問、廣東話；上載隊列清空、沒有「refused」警告，即對話已寫入 `ai_log`。
+
+**已知問題／未測**：雲端的「幫我改」、老師開關（`app_settings`）、每日上限、學生帳戶的存取規則、老師匯出 `aiLog`。網上版擁有人帳戶裏有兩次測試對話（測試資料）。
+
+，按真 AI 的測試改指令
 
 **做了甚麼**
 - 擁有人有 DeepSeek API key，要求接上。`.env.local`（不 commit）加了 `AI_BASE_URL=https://api.deepseek.com`、`AI_MODEL=deepseek-flash`、`AI_PARAMS={"thinking":{"type":"disabled"}}`；key 由擁有人自己貼上（沒有經過對話）。
