@@ -47,11 +47,13 @@
 - [ ] 視乎需要：老師在作品平台直接改暱稱（現在在教師面板）；按場次篩選作品
 
 ## GG 仔
-- [ ] 擁有人審閱 `agents/gg-zai.md` 的語氣、規則和示例
-- [ ] 選定生成式 AI 平台（之後才決定；要符合學生年齡、私隱、學校政策）
-- [ ] 按 `agents/gg-zai.md` §7 測試清單逐項測試
-- [ ] 決定對話記錄的匯出方式（研究數據，EQ2）
-- [ ] 視乎需要，整合進平台
+- [x] v0.14 GG 仔放進網站（D-038）：右邊對話欄；「問我」（只提問）和「幫我改」（AI 用工具改遊戲，列出改動，一步復原）；2D 平台和魔塔都支援；老師可關閉「幫我改」；全部對話記錄作研究數據，教師面板匯出（2026-12-08，本機用假 AI 測試）
+- [x] 對話記錄的匯出方式（研究數據，EQ2）：本機「匯出這部電腦的 GG 仔對話」；雲端在「匯出全部平台數據」（`aiLog`）
+- [ ] 擁有人選定 AI 供應商（測試時考慮 DeepSeek；用真學生前按 ethics 決定供應商和數據位置），把 key 放進 `.env.local`（本機）
+- [ ] 用真 AI 跑 `agents/gg-zai.md` v2 的上線前測試（11 項），按結果調整 `supabase/functions/_shared/ggzai.js` 的指令
+- [ ] 雲端：再執行 `supabase/schema.sql`、設定 Supabase secrets、部署 `ggzai` 函數（`docs/PLATFORM_SETUP.md` §9，擁有人做）；在真正的 Supabase 上測試
+- [ ] ethics 申請寫入 GG 仔：對話傳送到 AI 供應商、全部記錄（`docs/PLATFORM_SETUP.md` 末段）
+- [ ] 擁有人審閱 `agents/gg-zai.md` v2 和系統指令的語氣
 
 ## 試行前
 - [ ] 專家審閱、小規模試用（2 至 3 人）及修改（2027-03）
@@ -72,7 +74,7 @@
 - [x] v0.13 怪物由學生設計（D-036）：＋ 新怪物、造型＋顏色＋名字＋數值、刪除；試玩數據 schema 5（2026-12-06，本機示範模式測試）
 - [ ] 擁有人自己試玩魔塔模式（介面、像素美術）
 - [ ] 雲端測試魔塔（草稿換電腦、發佈、同學試玩、比較版本）——要擁有人同意用哪個帳戶
-- [ ] 視乎需要：讚好按作品分開（改 `supabase/schema.sql`）；金幣、商店、經驗值、暗牆；GG 仔支援魔塔；課程是否用魔塔
+- [ ] 視乎需要：讚好按作品分開（改 `supabase/schema.sql`）；金幣、商店、經驗值、暗牆；課程是否用魔塔
 
 ## 中英介面（D-037）
 - [x] v0.13：整個工具中文／英文，遊戲下面切換；`npm run check:i18n`（2026-12-06，本機示範模式兩種語言測試）
@@ -81,5 +83,5 @@
 - [ ] 視乎需要：英文版放寬暱稱／作品名／留言的字數（改 `supabase/schema.sql`）
 
 ## 之後（不影響 4 月試行）
-- [ ] **MCP 伺服器**：把 `design/ops.js` 的操作開放為 MCP 工具（get_design、describe_design、set_variable、place_object、move_object、remove_object、validate_design、get_playtest_summary），經本機橋接連到瀏覽器中的沙盒。AI 所作的修改標記 `source: 'ai'`，在畫面上以差異顯示，由學生接受或拒絕。
+- [ ] **MCP 伺服器**（v0.14 的「幫我改」已在網站內做到 AI 用自然語言改設計，D-038；這一項只在要接外面的 AI 工具時才需要）：把 `design/ops.js` 的操作開放為 MCP 工具（get_design、describe_design、set_variable、place_object、move_object、remove_object、validate_design、get_playtest_summary），經本機橋接連到瀏覽器中的沙盒。AI 所作的修改標記 `source: 'ai'`，在畫面上以差異顯示，由學生接受或拒絕。
 - [ ] 開源授權：代碼 MIT、課程材料 CC BY 4.0（待擁有人決定）。

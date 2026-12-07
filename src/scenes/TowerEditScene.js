@@ -80,8 +80,11 @@ export class TowerEditScene extends Phaser.Scene {
     this.rebuild();
     this.setupInput();
     const unsub = ops.onChange(() => this.onDesignChanged());
+    const onAi = (cells) => this.highlightCells(cells);
+    this.game.events.on('ai-highlight', onAi);
     this.events.once('shutdown', () => {
       unsub();
+      this.game.events.off('ai-highlight', onAi);
       this.endDocDrag();
       if (this.comparePanel) this.comparePanel.close();
       this.comparePanel = null;
@@ -403,6 +406,28 @@ export class TowerEditScene extends Phaser.Scene {
   undo() {
     const r = ops.undo();
     toast(r.ok ? t('已復原上一步') : r.reason, 900);
+  }
+
+  /** GG 仔 changed these cells (D-038): show their floor and outline them for a moment. */
+  highlightCells(cells) {
+    const list = (cells || []).filter((c) => c && Number.isInteger(c.floor) && Number.isInteger(c.col) && Number.isInteger(c.row));
+    if (!list.length) return;
+    if (!list.some((c) => c.floor === this.floor) && state.tower.levels[list[0].floor]) this.showFloor(list[0].floor);
+    if (this.aiMark) this.aiMark.destroy();
+    const g = (this.aiMark = this.add.graphics().setDepth(40));
+    g.lineStyle(3, 0xf2c14e, 1);
+    for (const c of list) if (c.floor === this.floor) g.strokeRect(c.col * CELL + 1, c.row * CELL + 1, CELL - 2, CELL - 2);
+    this.tweens.add({
+      targets: g,
+      alpha: { from: 1, to: 0.2 },
+      yoyo: true,
+      repeat: 2,
+      duration: 380,
+      onComplete: () => {
+        g.destroy();
+        if (this.aiMark === g) this.aiMark = null;
+      },
+    });
   }
 
   // ---------- floors ----------

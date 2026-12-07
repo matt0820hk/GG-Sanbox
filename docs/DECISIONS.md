@@ -83,7 +83,7 @@
 **D-023（2026-11-29）沙盒只做支援：移走任務分段解鎖、五步循環閘門和規則版 GG 仔（封存於 `archive/v0.3-learning-layer/`）**
 理由：課程先行（D-018）。學生自選要測的設計決定，由課程控制節奏；沙盒負責快速改機制、真實試玩和記錄證據。所有物件和工具一開始已開放；主角設定分「生存」「攻擊」兩個分頁，避免一次太多選項。
 
-**D-024（2026-11-29）GG 仔拆成獨立 agent 規格 `agents/gg-zai.md`，暫不整合進平台**
+**D-024（2026-11-29）GG 仔拆成獨立 agent 規格 `agents/gg-zai.md`，暫不整合進平台**（2026-12-08：已由 D-038 取代——GG 仔整合進平台，分「問我」「幫我改」兩個模式）
 理由：擁有人要求先拆開；之後有需要才合成一個工具。GG 仔改為「有能力的合作者」：最多兩個建議、每個只改一項、講預測和根據、建議一個小測試、決定權在學生；第一星期示範模式（自己寫出假設），第二星期撤架模式（反問學生）。平台未定。
 
 **D-025（2026-11-29）視覺風格：遊戲畫面用日系像素風「測試室」，外層介面用 dark mode 藥丸形**
@@ -98,7 +98,7 @@
 做法：工具列物件拖到畫面即放置；畫面上的物件可拖曳移動，拖回工具列即刪除（工具列變紅並顯示「放開即刪除」）；按一下工具列物件則變成畫筆，可在畫面點擊或拖曳連續畫。
 
 **D-029（2026-11-29）開源進階玩法；日後 MCP 讓 AI 用自然語言操作**
-進階玩法的形式由 D-030 決定。MCP 仍屬「之後」（ROADMAP）；前置準備：T-015 設計操作層。
+進階玩法的形式由 D-030 決定。MCP 仍屬「之後」（ROADMAP）；前置準備：T-015 設計操作層。（2026-12-08：D-038 的「幫我改」做到這一點——AI 用工具經操作層改學生的設計。）
 
 **D-030（2026-11-29）進階玩法用「規則卡」：當〔事件〕→ 如果〔條件〕→ 就〔動作〕**（擁有人選擇，取代積木／節點式作為第一步）
 理由：與 Clickteam Event Editor（條件 → 動作）同一思路，學生可帶到 ApL 實作；三個下拉格比自由積木容易上手；規則以 JSON 儲存，日後可在同一資料上加 Blockly 檢視。
@@ -172,6 +172,21 @@
 - 英文較長，所以怪物名字上限 8 → 12 字、規則卡提示文字 20 → 40 字（兩種語言同一個上限，設計互通）。暱稱、作品名、留言的上限由資料庫限制，沒有改；如果英文版要放寬，要改 `supabase/schema.sql`（擁有人決定）。
 - 英文詞彙由 Claude 翻譯，**規則卡的英文詞彙要擁有人審閱**（D-031 的詞彙改動要擁有人同意）。
 - 試玩數據記錄 `lang`（schema 5），研究時可以分開中文和英文的試玩。
+
+**D-038（2026-12-08）GG 仔放進網站：右邊長期顯示的 AI 對話欄，學生自己揀「問我」或「幫我改」**（擁有人要求；四個設計選擇擁有人都揀了建議方案；v0.14；技術做法見 T-026）
+- 擁有人：「網頁版工具沒有充分利用成個界面，只用了中間的一小部分，看起來不專業。」建議加長期放的 AI 助手對話框：一個用蘇格拉底式問答，不直接給答案，引導學生摸索想要的遊戲效果和機制；另一個「像 MCP」，學生用自然語言叫 AI 用這個工具，整出自己想要的試玩版本。
+- **版面**：遊戲按視窗高度放大（16:9 鎖比例），右邊是 GG 仔對話欄（300–400 px），可以收起成一條窄邊。視窗窄過 1000 px 時預設收起。
+- **兩個模式，學生自己揀**（擁有人選擇）：
+  - 「問我」：GG 仔只問問題（感受、證據、預測、只改一樣），不給設計答案；學生卡住時給兩個相反方向讓學生揀。工具怎樣用的問題可以直接答。
+  - 「幫我改」：學生用自己的話說想改甚麼，GG 仔用工具直接改（放物件、改設定、加規則卡、加怪物、加層……），只改學生要求的；要求含糊就先問。
+  - 老師可以在教師面板關閉「幫我改」（雲端：對所有學生生效，只有老師帳戶可以改）。
+- **直接改，列明改了甚麼**（擁有人選擇）：回覆下面列出每一項改動（用「比較版本」的說法），按一項會在地圖上閃出位置；一個「復原這次改動」按鈕把整次改動一步復原（編輯器的「復原」和 Ctrl+Z 也是一步）。改完 GG 仔要學生自己試玩。
+- **AI 在哪裏**（擁有人選擇「本機＋Supabase」）：開發時經 Vite 開發伺服器（key 在 `.env.local`）；雲端版經 Supabase Edge Function（key 是 Supabase secret，要登入，每人每日有上限）。**AI 的 key 永遠不放進網頁或 Git**，由擁有人自己設定。沒有 key 時開發伺服器用「假 AI」測試介面。
+- **記錄全部對話作研究數據**（擁有人選擇）：每次對話（模式、學生的話、回覆、工具呼叫和結果、改動）和每次復原 AI 的改動，存在這部電腦；雲端版上傳到 `ai_log`，老師可以匯出。**要寫進操守申請**：對話會傳送到 AI 供應商；不傳送暱稱或個人資料。
+- 可以傾談的畫面：設計室（兩個模式）、結果畫面（只限「問我」）；試玩中不可以。
+- 與 AI 素養主軸（D-018、D-024）：「問我」讓學生先想清楚目標；「幫我改」是一個真正有能力的 AI，學生要說清楚要求、看清楚改了甚麼、用試玩檢查、決定留不留（Manage AI）。研究記錄可以看到學生怎樣用兩個模式。
+- 其他方案：只有一個模式；AI 只提議、學生按「套用」才改（擁有人選了直接改）；只用雲端或只用本機。
+- AI 供應商未定：後端用 OpenAI 相容格式，換供應商只改三個設定（`AI_BASE_URL`、`AI_MODEL`、`AI_API_KEY`）。擁有人考慮測試時用 DeepSeek；用真學生之前要按操守申請決定供應商和數據位置。
 
 **D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
 
@@ -295,6 +310,22 @@
 - `npm run check:i18n`（`scripts/check-i18n.mjs`）：檢查每個 `t('…')` 都有英文、沒有局部 `t` 蓋過、列出沒有放進 `t()` 的中文和沒有用到的英文。加新介面文字時要跑。
 - 英文較長：`html[lang="en"]` 時設計室頂部列收窄；設定泡泡改變大小時（換分頁）重新定位，不會超出畫面（`ResizeObserver`）。
 - `document.documentElement.lang` 跟語言（`zh-Hant`／`en`）；網頁標題也翻譯。
+
+**T-026（2026-12-08）GG 仔的技術做法**（D-038）
+- **檔案**：`src/ai/panel.js`（對話欄）、`src/ai/client.js`（一次對話、研究記錄、老師開關）、`src/ai/tools.js`（給 AI 的設計摘要和工具）、`supabase/functions/_shared/ggzai.js`（系統指令、工具定義、檢查請求、呼叫 AI、假 AI；Node 和 Deno 都可以用）、`supabase/functions/ggzai/index.ts`（雲端）、`vite.config.js`（開發伺服器的 `POST /api/ggzai`）。
+- **請求**：`{ mode: 'ask'|'build', game: 'platform'|'tower', lang, context, messages }` → `{ message: { role, content, tool_calls? }, model, fake? }` 或 `{ error }`。錯誤碼：`bad_request`、`no_key`、`provider`、`busy`（伺服器）；`not_signed_in`、`quota`、`build_off`、`setup`（雲端）；`off`、`network`、`stopped`（瀏覽器）。
+- **AI**：OpenAI 相容的 `/chat/completions`＋function calling。設定 `AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`、`AI_PARAMS`（JSON，蓋過請求的欄位，例如溫度）、`AI_FAKE=1`、`AI_DAILY_LIMIT`（雲端，預設 300）。見 `.env.example`。
+- **工具在瀏覽器執行**：伺服器只轉送；AI 要求的工具呼叫由 `client.js` 經操作層（T-015、T-023）執行，`source: 'ai'`，結果（`{ ok, reason? }`）送回 AI；一次對話最多 6 輪。「問我」不送工具，伺服器也會丟掉工具訊息。
+  - 2D 平台：`place`、`erase`、`move`、`set_setting`（只接受介面上有的檔位）、`add_rule`、`remove_rule`、`set_rule_on`。規則卡用新的 `design/ops.js createRule(spec)`，詞彙不變（D-031）。
+  - 魔塔：`place`、`erase`、`move`、`set_setting`、`add_monster`、`remove_monster`、`add_floor`、`remove_floor`。
+- **設計摘要**（`context`）：英文標題、介面語言的名稱；地圖（2D：物件座標和每行地形；魔塔：每層 ASCII）、設定和可用值、規則卡、怪物和戰鬥估算、最近一次試玩。不含暱稱。
+- **一次對話＝一步復原**：兩個操作層加了 `beginGroup(id)`／`endGroup()`／`lastGroup()`；復原記錄是 `{ snap, group }`，同一組只記第一個快照。`undo` 的事件帶 `group`，所以不論用哪個按鈕復原，對話欄都會標示「已復原」並記錄。「復原這次改動」只在之後沒有再改時可以按（否則請學生用 Ctrl+Z）。
+- **改動清單**：對話前後的快照用 `diffDesigns`／`diffTowers`（比較版本）比較；每項附格子座標，編輯器收到 `ai-highlight` 事件就閃黃框（2D 會捲到該處；魔塔會轉到該層）。
+- **歷史**：送最近 10 次對話，純文字（改動摺成一句註解），所以中途轉模式不會出錯。兩個遊戲的對話分開（`ggedu.ai.chat`）。
+- **研究記錄**（`ggedu.ai`，最多 3000 條；雲端上傳 `ai_log`）：`{ id, kind: 'turn', at, designerId, gameMode, designVersion, lang, mode, text, reply, tools: [{ name, args, result }], changes, error, model, fake, ms }` 和 `{ id, kind: 'undo', at, designerId, gameMode, turn }`。登出會清走這部電腦上的對話和記錄。
+- **雲端**（`supabase/schema.sql`）：表 `ai_log`（自己新增；自己或老師讀）、`ai_usage`（每人每日次數；自己或老師讀）、`app_settings`（`ai_build`；已取暱稱的人讀，老師改）；函數 `ai_take(p_limit)`：未登入 → `not_signed_in`，超過上限 → `ai_quota`，否則次數加一並返回 `{ build }`。Edge Function 用學生自己的 token 呼叫 `ai_take`（由資料庫檢查 token），所以部署時用 `--no-verify-jwt` 也安全。`exportPlatform` 加 `aiLog`、`aiUsage`、`settings`。
+- **本機開發時試雲端**：`localStorage['ggedu.dev.ai'] = 'cloud'`。
+- **測試**：假 AI（`ggzai.js fakeModel`）用指令語法，例如「set flying.speed 130; place treasure 30 10; rule」（2D）、「monster bat 火蝙蝠; set hero.atk 15; floor」（魔塔）。Edge Function 用 Node 模擬 Deno 和資料庫測試過各種錯誤；**未在真正的 Supabase 上測試**。
 
 **T-011（2026-11-28）編輯器鏡頭縮小顯示整個關卡高度**
 做法：鏡頭 viewport 在上下兩條 HTML 工具列之間（y 48–488），zoom = 440/544；第 1 關可水平捲動（滾輪、← →、右鍵拖曳）。

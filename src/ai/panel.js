@@ -1,0 +1,217 @@
+// GG 仔 side panel (D-038), right of the game, on every screen. Two modes the student chooses:
+//   問我 (ask)     — Socratic: GG 仔 only asks questions, never gives the design answer;
+//   幫我改 (build) — the student says what to change in their own words; GG 仔 changes the design with tools, the
+//                    changes are listed under the reply (click one to see it on the map) with one button to undo them.
+// Talking is possible in the editors (both modes) and on the result screen (問我 only); not while playing.
+
+import { state, saveUi, currentGameMode } from '../state.js';
+import { h } from '../ui/overlay.js';
+import { icon } from '../ui/icons.js';
+import { t } from '../i18n.js';
+import { sendMessage, turnsOf, clearChat, onChatChange, undoTurn, buildAllowed, refreshAiSettings, aiAvailable } from './client.js';
+
+const MAX_TEXT = 500;
+
+const ERRORS = {
+  off: () => t('GG 仔未接駁：這個網站未設定 AI。'),
+  no_key: () => t('GG 仔未接駁 AI：老師要先設定 AI 的 key。'),
+  not_signed_in: () => t('請先登入，才可以和 GG 仔傾談。'),
+  quota: () => t('今天和 GG 仔傾談的次數已經用完，明天再來。'),
+  build_off: () => t('老師暫時關閉了「幫我改」，可以用「問我」。'),
+  busy: () => t('GG 仔太忙，請稍後再試。'),
+  provider: () => t('AI 服務出錯，請稍後再試。'),
+  setup: () => t('GG 仔的雲端設定未完成，請告訴老師。'),
+  bad_request: () => t('GG 仔看不懂這個請求，請換個說法再試。'),
+  network: () => t('連接不到 GG 仔，請檢查網絡後再試。'),
+  stopped: () => t('已停止。'),
+};
+
+const MODES = {
+  ask: { label: () => t('問我'), icon: 'bulb', hint: () => t('GG 仔只會問你問題，幫你想清楚你想要的玩法，不會直接給答案。') },
+  build: { label: () => t('幫我改'), icon: 'wand', hint: () => t('用你自己的話說想改甚麼，GG 仔會直接改你的遊戲，並列出改了甚麼，可以一按復原。') },
+};
+
+const INTRO = {
+  ask: () => t('我是 GG 仔。在「問我」模式，我不會直接給你答案，而是問你問題，幫你想清楚你想玩家有甚麼感受、要用甚麼機制。你想從哪裏開始？'),
+  build: () => t('在「幫我改」模式，告訴我你想改甚麼，我會直接改你的遊戲，改完列出改了甚麼。改完記得自己試玩，看看是不是你想要的效果。'),
+};
+
+/** Screens: where GG 仔 can talk. */
+function screenState(key) {
+  if (key === 'Edit' || key === 'TowerEdit') return { talk: true, build: true };
+  if (key === 'End') return { talk: !(state.run && state.run.platformEntry), build: false };
+  if (key === 'Play' || key === 'TowerPlay') return { talk: false, note: t('試玩中：玩完再和 GG 仔傾談。') };
+  return { talk: false, note: t('回到設計室，就可以和 GG 仔傾談。') };
+}
+
+export function buildAiPanel(root, game) {
+  const narrow = window.innerWidth < 1000;
+  if (state.ui.aiOpen === undefined) state.ui.aiOpen = !narrow;
+  let mode = state.ui.aiMode === 'build' ? 'build' : 'ask';
+  let screen = { talk: false, note: '' };
+  let busy = null; // { controller, status }
+
+  const setOpen = (open) => {
+    state.ui.aiOpen = open;
+    saveUi();
+    root.classList.toggle('collapsed', !open);
+    render();
+  };
+
+  const modeBtns = Object.entries(MODES).map(([k, m]) =>
+    h('button', { class: 'ai-mode', role: 'tab', 'data-mode': k, onclick: () => setMode(k) }, h('span', { class: 'ai-ico', html: icon(m.icon, 16) }), m.label()),
+  );
+  const hint = h('p', { class: 'ai-hint' });
+  const log = h('div', { class: 'ai-log', role: 'log', 'aria-live': 'polite' });
+  const input = h('textarea', { class: 'ai-text', rows: 2, maxlength: MAX_TEXT, 'aria-label': t('給 GG 仔的訊息') });
+  const sendBtn = h('button', { class: 'ai-send', type: 'submit', 'aria-label': t('傳送'), html: icon('send', 18) });
+  const note = h('p', { class: 'ai-note' });
+  const form = h('form', { class: 'ai-form', onsubmit: (e) => (e.preventDefault(), busy ? stop() : send()) }, input, sendBtn);
+
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // typing must not reach the game's keys
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      if (!busy) send();
+    }
+  });
+
+  const head = h(
+    'header',
+    { class: 'ai-head' },
+    h('span', { class: 'ai-title' }, h('span', { class: 'ai-ico', html: icon('robot', 20) }), 'GG 仔'),
+    h('button', { class: 'ai-icon-btn', title: t('新對話'), 'aria-label': t('新對話'), html: icon('message-plus', 18), onclick: () => !busy && clearChat(currentGameMode()) }),
+    h('button', { class: 'ai-icon-btn', title: t('收起'), 'aria-label': t('收起 GG 仔'), html: icon('layout-sidebar-right-collapse', 18), onclick: () => setOpen(false) }),
+  );
+  const tab = h('button', { class: 'ai-tab', 'aria-label': t('打開 GG 仔'), onclick: () => setOpen(true) }, h('span', { class: 'ai-ico', html: icon('robot', 22) }), h('span', { class: 'ai-tab-text' }, 'GG 仔'));
+  const body = h(
+    'div',
+    { class: 'ai-body' },
+    head,
+    h('div', { class: 'ai-modes', role: 'tablist', 'aria-label': t('GG 仔模式') }, modeBtns),
+    hint,
+    log,
+    note,
+    form,
+    h('p', { class: 'ai-foot' }, t('GG 仔是 AI，會出錯：改完要自己試玩，由你決定留不留。對話會記錄作研究，不要寫個人資料。')),
+  );
+  root.replaceChildren(tab, body);
+  root.classList.toggle('collapsed', !state.ui.aiOpen);
+
+  function setMode(k) {
+    if (busy) return;
+    if (k === 'build' && (!buildAllowed() || !screen.build)) return;
+    mode = k;
+    state.ui.aiMode = k;
+    saveUi();
+    render();
+    input.focus();
+  }
+
+  function stop() {
+    if (busy) busy.controller.abort();
+  }
+
+  async function send() {
+    const text = input.value.trim().slice(0, MAX_TEXT);
+    if (!text || busy || !screen.talk) return;
+    const controller = new AbortController();
+    busy = { controller, text, status: mode === 'build' ? t('GG 仔在改…') : t('GG 仔在想…') };
+    input.value = '';
+    render();
+    const turn = await sendMessage(text, mode, {
+      signal: controller.signal,
+      onProgress: ({ tools }) => {
+        busy.status = t('GG 仔在改…（{0} 步）', tools);
+        render();
+      },
+    });
+    busy = null;
+    if (turn.error && !turn.reply && !turn.changes.length && turn.error !== 'stopped') input.value = text; // let them send it again
+    render();
+    if (turn.changes.length && !turn.undone) highlight(turn.changes.flatMap((c) => c.cells));
+    input.focus();
+  }
+
+  const highlight = (cells) => game.events.emit('ai-highlight', cells);
+
+  function turnView(turn) {
+    const out = [h('div', { class: 'ai-msg me' }, turn.text)];
+    const parts = [h('span', { class: `ai-badge ${turn.mode}` }, MODES[turn.mode] ? MODES[turn.mode].label() : '')];
+    if (turn.reply) parts.push(h('div', { class: 'ai-reply' }, turn.reply));
+    if (turn.changes.length) {
+      const undo = () => {
+        const r = undoTurn(turn);
+        if (!r.ok && r.reason) {
+          status.textContent = r.reason;
+        }
+      };
+      const status = h('span', { class: 'ai-change-status' }, turn.undone ? t('已復原') : '');
+      parts.push(
+        h(
+          'div',
+          { class: `ai-changes${turn.undone ? ' undone' : ''}` },
+          h('div', { class: 'ai-changes-head' }, t('改了 {0} 項', turn.changes.length)),
+          h(
+            'ul',
+            {},
+            turn.changes.map((c) => h('li', {}, h('button', { class: 'ai-change', disabled: turn.undone || turn.game !== currentGameMode() || !c.cells.length, title: c.cells.length ? t('在地圖上顯示') : null, onclick: () => highlight(c.cells) }, c.text))),
+          ),
+          turn.undone ? null : h('button', { class: 'btn ai-undo', disabled: turn.game !== currentGameMode() || !screen.build, onclick: undo }, h('span', { class: 'ai-ico', html: icon('arrow-back-up', 15) }), t('復原這次改動')),
+          status,
+        ),
+      );
+    } else if (turn.mode === 'build' && !turn.error && turn.reply) {
+      parts.push(h('div', { class: 'ai-changes none' }, t('這次沒有改動。')));
+    }
+    if (turn.error) parts.push(h('p', { class: 'ai-error' }, (ERRORS[turn.error] || ERRORS.network)()));
+    if (turn.fake) parts.push(h('p', { class: 'ai-fake' }, t('測試用的假 AI')));
+    out.push(h('div', { class: 'ai-msg gg' }, parts));
+    return out;
+  }
+
+  function render() {
+    const allowBuild = buildAllowed() && screen.build !== false;
+    if (mode === 'build' && !allowBuild) mode = 'ask';
+    for (const b of modeBtns) {
+      const k = b.dataset.mode;
+      b.classList.toggle('on', k === mode);
+      b.setAttribute('aria-selected', String(k === mode));
+      b.disabled = !!busy || (k === 'build' && !allowBuild);
+      b.title = k === 'build' && !buildAllowed() ? t('老師暫時關閉了「幫我改」') : '';
+    }
+    hint.textContent = MODES[mode].hint();
+    const turns = turnsOf(currentGameMode());
+    const items = [h('div', { class: 'ai-msg gg intro' }, INTRO[mode]())];
+    for (const turn of turns) items.push(...turnView(turn));
+    if (busy) {
+      items.push(h('div', { class: 'ai-msg me' }, busy.text));
+      items.push(h('div', { class: 'ai-msg gg waiting' }, h('span', { class: 'ai-dots' }, h('i'), h('i'), h('i')), busy.status));
+    }
+    log.replaceChildren(...items);
+    log.scrollTop = log.scrollHeight;
+
+    const available = aiAvailable();
+    const can = available && screen.talk;
+    input.disabled = !can || !!busy;
+    input.placeholder = mode === 'build' ? t('例如：飛行怪快一點，再加兩個寶物') : t('例如：我想這一段難一點，但不想玩家覺得不公平');
+    sendBtn.innerHTML = icon(busy ? 'player-stop' : 'send', 18);
+    sendBtn.setAttribute('aria-label', busy ? t('停止') : t('傳送'));
+    sendBtn.disabled = !busy && !can;
+    note.textContent = !available ? ERRORS.off() : screen.talk ? (screen.build === false && buildAllowed() ? t('結果畫面只可以用「問我」。') : '') : screen.note || '';
+    note.hidden = !note.textContent;
+  }
+
+  onChatChange(render);
+  game.events.on('signed-in', () => refreshAiSettings());
+  refreshAiSettings();
+  render();
+
+  return {
+    /** The scene that just started (main.js): where GG 仔 can talk. */
+    setScreen(key) {
+      screen = screenState(key);
+      render();
+    },
+  };
+}

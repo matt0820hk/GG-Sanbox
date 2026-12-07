@@ -16,6 +16,7 @@ import * as design from './design/ops.js';
 import * as tower from './tower/ops.js';
 import { t } from './i18n.js';
 import { langSwitch } from './ui/tabs.js';
+import { buildAiPanel } from './ai/panel.js';
 
 function boot() {
   const game = new Phaser.Game({
@@ -47,11 +48,14 @@ function boot() {
   const lang = langSwitch();
   hintEl?.before(lang);
   const PLAYING = new Set(['Play', 'TowerPlay']);
+  // GG 仔 (D-038): the AI partner, in its own column right of the game.
+  const ai = buildAiPanel(document.getElementById('ai'), game);
   game.events.once('ready', () => {
     setHint(currentGameMode());
     for (const sc of game.scene.scenes) {
       sc.sys.events.on('start', () => {
         const k = sc.scene.key;
+        ai.setScreen(k);
         lang.classList.toggle('off', PLAYING.has(k));
         for (const b of lang.querySelectorAll('button')) b.disabled = PLAYING.has(k);
         if (k === 'TowerEdit' || k === 'TowerPlay') setHint('tower');
@@ -66,7 +70,7 @@ function boot() {
     queueSession(session);
     flushOutbox();
   });
-  // Re-fit the canvas whenever its container changes size (window resize, teacher panel toggle, zoom).
+  // Re-fit the canvas whenever its container changes size (window resize, teacher panel or GG 仔 toggle, zoom).
   // (deferred one frame to avoid the benign "ResizeObserver loop" warning)
   new ResizeObserver(() => requestAnimationFrame(() => game.scale.refresh())).observe(document.getElementById('game'));
 
@@ -87,7 +91,7 @@ function boot() {
   // Keyboard focus guard:
   // - while typing in a text field, the game ignores keys (so "A"/"D"/"R"/"E" type normally);
   // - outside text fields, Space/arrows never scroll the page or re-click a focused button.
-  const isTextField = (el) => el && el.tagName === 'INPUT' && el.type === 'text';
+  const isTextField = (el) => el && ((el.tagName === 'INPUT' && el.type === 'text') || el.tagName === 'TEXTAREA');
   document.addEventListener('focusin', (e) => {
     if (isTextField(e.target)) game.input.keyboard.enabled = false;
   });

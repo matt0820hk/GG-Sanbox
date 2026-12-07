@@ -13,6 +13,48 @@
 
 ---
 
+## 2026-12-08 — Claude：v0.14 GG 仔放進網站：右邊對話欄，「問我」和「幫我改」（D-038）
+
+**做了甚麼**
+- 擁有人的要求：工具只用了畫面中間一小部分，不專業；加一個長期放的 AI 助手對話框，一個模式用蘇格拉底式問答引導學生，一個模式「像 MCP」讓學生用自然語言叫 AI 用這個工具。擁有人四個選擇都揀了建議方案：學生自己揀模式（老師可關「幫我改」）；直接改並列明改了甚麼；本機＋Supabase；記錄全部內容。
+- **版面**：`src/style.css`、`index.html`：遊戲按視窗高度放大（960×544 比例），右邊 `<aside id="ai">` 對話欄（300–400 px，可收起；窄過 1000 px 預設收起）。
+- **對話欄** `src/ai/panel.js`（新）：模式分頁、對話、改動清單（按一項在地圖閃黃框）、「復原這次改動」、錯誤訊息、停止鍵、私隱提示；按畫面開關（`main.js` 的 `setScreen`）。`src/ui/icons.js` 加 5 個圖示。
+- **對話** `src/ai/client.js`（新）：歷史、工具迴圈（最多 6 輪）、一步復原、研究記錄、老師開關。
+- **工具** `src/ai/tools.js`（新）：設計摘要 `context()`、`runTool()`（2D 7 個、魔塔 8 個工具）、`changesBetween()`（用比較版本的說法）。
+- **操作層**：`src/design/ops.js`、`src/tower/ops.js` 加 `beginGroup`／`endGroup`／`lastGroup`（一組改動一步復原）；`design/ops.js` 加 `createRule(spec)`。
+- **編輯器**：`EditScene.js`、`TowerEditScene.js` 收 `ai-highlight` 事件，閃黃框（2D 捲到該處；魔塔轉到該層）。
+- **伺服器**：`supabase/functions/_shared/ggzai.js`（新：系統指令、工具定義、檢查請求、呼叫 OpenAI 相容 API、假 AI）；`vite.config.js` 開發伺服器 `POST /api/ggzai`（讀 `.env.local` 的 `AI_*`）；`supabase/functions/ggzai/index.ts`（新：雲端函數，要登入、每日上限、老師開關）。
+- **雲端資料**：`supabase/schema.sql` 加表 `ai_log`、`ai_usage`、`app_settings`、函數 `ai_take` 和存取規則（**要擁有人再執行**）；`src/platform/store.js` 加 `aiEndpoint`、`aiAvailable`、`queueAi`、`getAppSetting`／`setAppSetting`，`exportPlatform` 加 GG 仔數據，登出清走這部電腦的對話。
+- **教師面板** `src/ui/teacherPanel.js`：「允許學生用『幫我改』」開關、「匯出這部電腦的 GG 仔對話（JSON）」；版本號 v0.14。
+- **英文**：`src/i18n/en.js` 加 52 條。
+- **設定範本** `.env.example`：`AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`、`AI_PARAMS`、`AI_FAKE`、`AI_DAILY_LIMIT`（沒有值）。
+- 文件：DECISIONS D-038、T-026（D-024 標明被取代，D-029 補充）；DESIGN_SPEC §3、§7、§10；PLATFORM_SETUP §9、數據、ethics 範本；`agents/gg-zai.md` v2（兩個模式、指令位置、工具、上線前 11 項測試）；AGENTS（目錄、code map、規則 1、2、8、測試 7）；ROADMAP；README。
+
+**為甚麼**
+- 擁有人的要求（見上）。「問我」讓學生先想清楚目標和預測；「幫我改」是一個真正有能力的 AI，學生要講清楚、看清楚改動、試玩、決定留不留（AI 素養 Manage AI）。記錄全部對話可以研究學生怎樣用兩個模式。
+- AI 的 key 不可以放進網頁（GitHub Pages 是公開的），所以經開發伺服器或 Supabase 函數轉送。工具在瀏覽器執行，因為設計就在瀏覽器，而且要經同一個操作層檢查。
+
+**怎樣測試**（本機示範模式，假 AI，1280×800）
+- 「問我」：回覆和模式徽章。（輸入中文選字時 Enter 不傳送、停止鍵：只按代碼檢查，未在瀏覽器實際測試。）
+- 「幫我改」2D：「set flying.speed 130; place platform 24 11 4; place treasure 30 10; rule」→ 4 項中 3 項成功（寶物已經有 8 個，工具拒絕）；改動清單正確；按清單項目閃黃框並捲到該處；「復原這次改動」一步還原速度、平台和規則卡，並記錄 undo。
+- 「幫我改」魔塔：加怪物「火蝙蝠」、勇者攻擊 15、加第 3 層、黃鑰匙放 1F；用編輯器的「復原」一次還原全部，對話欄標示「已復原」。
+- 兩個遊戲的對話分開；試玩中輸入格、傳送和復原按鈕停用，回到設計室恢復。
+- 教師面板關閉「幫我改」→ 分頁停用並轉回「問我」，提示老師關閉了；再開啟恢復。
+- 英文介面：模式、提示、預設文字、改動清單（新的改動用英文；舊的改動保留當時的語言）。
+- 雲端函數：在 Node 模擬 Deno 和資料庫，測試 OPTIONS、未登入、token 無效、JSON 錯誤、正常、老師關閉、超過每日上限、未執行 schema 八種情況，結果都正確。
+- `npm run check:i18n`：沒有缺英文。`npm run build` 成功；網站檔案內沒有 `AI_API_KEY` 或伺服器代碼。
+
+**已知問題**
+- **未用真 AI 測試**（未有 key）：「問我」是否真的不給答案、「幫我改」的工具呼叫是否準確，要用擁有人選定的 AI 跑 `agents/gg-zai.md` v2 的 11 項測試。DeepSeek 等 AI 可能用簡體字回覆，要測試。
+- **雲端未在真正的 Supabase 測試**：`schema.sql` 的新部份、Edge Function 部署、`--no-verify-jwt` 與新的 publishable key，都要擁有人設定後再測。
+- 改動清單的文字在產生時的語言固定，轉語言後舊的對話不會翻譯。
+- 對話欄在試玩時仍然看到「幫我改」分頁可以按，但輸入格停用，所以不會改到。
+
+**下一步**
+- 擁有人：選定 AI 供應商，把 key 放進 `.env.local`（不要貼到對話）；然後一齊跑上線前測試，按結果調整指令。
+- 雲端：擁有人再執行 `schema.sql`、設定 secrets、部署函數（PLATFORM_SETUP §9）。
+- ethics 申請加入 GG 仔的描述（PLATFORM_SETUP 末段）。
+
 ## 2026-12-06 — Claude：v0.13 魔塔怪物由學生設計（D-036）；整個工具中文／英文（D-037）
 
 **做了甚麼**

@@ -8,8 +8,18 @@ import { exportSessions, clearSessions, loadSessions } from '../telemetry.js';
 import { CAUSE_LABELS } from '../scenes/EndScene.js';
 import { fmtTime } from '../scenes/PlayScene.js';
 import { h } from './overlay.js';
-import { platformMode, exportPlatform, renameNickname, account, isTeacher, NICK_MAX } from '../platform/store.js';
+import { platformMode, exportPlatform, renameNickname, account, isTeacher, NICK_MAX, getAppSetting, setAppSetting } from '../platform/store.js';
+import { loadAiLog, refreshAiSettings } from '../ai/client.js';
 import { t } from '../i18n.js';
+
+function download(data, name) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name}-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 
 /**
  * 作品平台 (D-032, D-033, D-034). Local: nothing to set. Cloud: the signed-in account's nickname and role; a teacher
@@ -18,14 +28,6 @@ import { t } from '../i18n.js';
  */
 function platformSection() {
   const el = h('section', { class: 'summary' });
-  const download = (data) => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `ggedu-platform-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
   const update = () => {
     const msg = h('p', { class: 'panel-sub' });
     if (platformMode() === 'local') {
@@ -60,11 +62,52 @@ function platformSection() {
             'div',
             { class: 'actions' },
             h('button', { onclick: rename }, t('改暱稱')),
-            h('button', { onclick: async () => { msg.textContent = t('匯出中…'); try { download(await exportPlatform()); msg.textContent = t('已匯出'); } catch { msg.textContent = t('未能連接作品平台'); } } }, t('匯出全部平台數據（JSON）')),
+            h('button', { onclick: async () => { msg.textContent = t('匯出中…'); try { download(await exportPlatform(), 'ggedu-platform'); msg.textContent = t('已匯出'); } catch { msg.textContent = t('未能連接作品平台'); } } }, t('匯出全部平台數據（JSON）')),
           )
         : null,
       msg,
     );
+  };
+  update();
+  return { el, update };
+}
+
+/**
+ * GG 仔 (D-038): the switch for 「幫我改」 and the conversation export (research data). Cloud: the switch is for every
+ * student and only a teacher account can change it; all conversations are in 「匯出全部平台數據」.
+ */
+function aiSection() {
+  const msg = h('p', { class: 'panel-sub' });
+  const box = h('input', { type: 'checkbox' });
+  const note = h('p', { class: 'panel-sub' });
+  const el = h(
+    'section',
+    { class: 'summary' },
+    h('h3', {}, t('GG 仔（AI 助手）')),
+    note,
+    h('label', { class: 'switch' }, box, t('允許學生用「幫我改」（GG 仔直接改遊戲）')),
+    h('div', { class: 'actions' }, h('button', { onclick: () => download(loadAiLog(), 'ggedu-ai') }, t('匯出這部電腦的 GG 仔對話（JSON）'))),
+    msg,
+  );
+  box.addEventListener('change', async () => {
+    const on = box.checked;
+    msg.textContent = t('儲存中…');
+    try {
+      await setAppSetting('ai_build', on);
+      await refreshAiSettings();
+      msg.textContent = on ? t('學生可以用「幫我改」。') : t('已關閉「幫我改」：學生只可以用「問我」。');
+    } catch {
+      box.checked = !on;
+      msg.textContent = t('未能儲存');
+    }
+  });
+  const update = async () => {
+    const cloud = platformMode() === 'cloud';
+    note.textContent = cloud
+      ? t('開關對所有學生生效，只有老師帳戶可以改。每次對話都會記錄作研究數據；全部學生的對話在「匯出全部平台數據」裏面。')
+      : t('本機示範：開關只影響這部電腦。每次對話都會記錄在這部電腦，可以匯出。');
+    box.disabled = cloud && !isTeacher();
+    box.checked = (await getAppSetting('ai_build', true)) !== false;
   };
   update();
   return { el, update };
@@ -76,6 +119,7 @@ export function buildTeacherPanel(root, game) {
   const designer = h('input', { type: 'text', maxlength: 12, value: state.design.designerId || '' });
 
   const platform = platformSection();
+  const ai = aiSection();
   const refresh = () => {
     const sessions = loadSessions();
     const peer = sessions.filter((s) => s.mode === 'peer').length;
@@ -83,12 +127,13 @@ export function buildTeacherPanel(root, game) {
     designer.value = state.design.designerId || '';
     designer.disabled = platformMode() === 'cloud'; // cloud: the nickname belongs to the signed-in account
     platform.update();
+    ai.update();
   };
   game.events.on('signed-in', refresh);
 
   root.replaceChildren(
     h('h1', { class: 'panel-title' }, t('教師／研究模式')),
-    h('p', { class: 'panel-sub' }, t('GGEdu v{0}・學生看不到這個面板（Ctrl+Shift+T 開關）', '0.13')),
+    h('p', { class: 'panel-sub' }, t('GGEdu v{0}・學生看不到這個面板（Ctrl+Shift+T 開關）', '0.14')),
     h(
       'div',
       { class: 'ids' },
@@ -117,6 +162,7 @@ export function buildTeacherPanel(root, game) {
     ),
     info,
     platform.el,
+    ai.el,
     summary,
   );
 

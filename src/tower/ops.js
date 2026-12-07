@@ -59,18 +59,40 @@ function emit(op) {
 
 const snapshot = () => JSON.stringify({ config: T().config, levels: T().levels });
 
+// Undo entries: { snap, group }. A group (beginGroup … endGroup, e.g. one GG 仔「幫我改」turn) is ONE undo step.
+let group = null;
+
 function pushUndo() {
-  undoStack.push(snapshot());
+  if (group) {
+    if (group.pushed) return;
+    group.pushed = true;
+  }
+  undoStack.push({ snap: snapshot(), group: group ? group.id : null });
   if (undoStack.length > 100) undoStack.shift();
 }
 
-export function undo() {
-  const snap = undoStack.pop();
-  if (!snap) return fail(t('沒有可以復原的步驟'));
-  const o = JSON.parse(snap);
+/** Start a change group: every change until endGroup() becomes one undo step tagged with id. */
+export function beginGroup(id) {
+  group = { id, pushed: false };
+}
+
+/** End the change group. Returns true if anything changed in it. */
+export function endGroup() {
+  const g = group;
+  group = null;
+  return !!(g && g.pushed);
+}
+
+/** The group id of the newest undo step (null = an ordinary change, or nothing to undo). */
+export const lastGroup = () => (undoStack.length ? undoStack[undoStack.length - 1].group : null);
+
+export function undo(source = 'student') {
+  const entry = undoStack.pop();
+  if (!entry) return fail(t('沒有可以復原的步驟'));
+  const o = JSON.parse(entry.snap);
   T().config = o.config;
   T().levels = o.levels;
-  emit({ op: 'undo', source: 'student' });
+  emit({ op: 'undo', source, group: entry.group });
   return ok();
 }
 

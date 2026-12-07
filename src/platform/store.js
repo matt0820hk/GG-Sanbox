@@ -124,7 +124,7 @@ export const devSignInAnonymously = import.meta.env.DEV
 /** Sign out and remove this account's work from this browser (it is all in the cloud). */
 export async function signOut() {
   if (auth.user) localStorage.removeItem(`${OUTBOX}.${auth.user.id}`);
-  for (const k of ['ggedu.design', 'ggedu.tower', 'ggedu.ui', 'ggedu.sessions', OWNER_KEY]) localStorage.removeItem(k);
+  for (const k of ['ggedu.design', 'ggedu.tower', 'ggedu.ui', 'ggedu.sessions', 'ggedu.ai', 'ggedu.ai.chat', OWNER_KEY]) localStorage.removeItem(k);
   const s = await client();
   await s.auth.signOut();
   auth.user = null;
@@ -375,6 +375,12 @@ function enqueue(item) {
   write(k, box);
 }
 
+/** GG 仔 research log (D-038, cloud mode): one record per conversation turn or undo (src/ai/client.js). */
+export function queueAi(record) {
+  if (!cloud() || !record.designerId) return;
+  enqueue({ kind: 'ai', record });
+}
+
 /** Every finished playthrough (cloud mode): own tests, seat-swap playtests and 作品平台 playtests. */
 export function queueSession(session) {
   if (!cloud() || !session.designerId || !session.testerId) return;
@@ -416,6 +422,9 @@ async function sendItem(s, item) {
         { onConflict: 'id', ignoreDuplicates: true },
       ),
     );
+  } else if (item.kind === 'ai') {
+    const r = item.record;
+    check(await s.from('ai_log').upsert({ id: r.id, designer_id: r.designerId, kind: r.kind, data: r }, { onConflict: 'id', ignoreDuplicates: true }));
   } else if (item.kind === 'like') {
     await cloudLike(s, item.entry, item.on);
   } else if (item.kind === 'comment') {
@@ -585,12 +594,64 @@ export async function setCommentHidden(id, hidden) {
 export async function exportPlatform() {
   const s = await client();
   const all = async (table, order = 'created_at') => check(await s.from(table).select('*').order(order, { ascending: true }).limit(20000));
-  const [designs, sessions, likes, comments, profiles] = await Promise.all([
+  const [designs, sessions, likes, comments, profiles, aiLog, aiUsage, settings] = await Promise.all([
     all('designs'),
     all('sessions'),
     all('likes'),
     all('comments'),
     s.from('profiles').select('nickname,role,created_at').order('created_at').then(check),
+    all('ai_log'),
+    s.from('ai_usage').select('nickname,day,requests').order('day').then(check),
+    s.from('app_settings').select('key,value,updated_at').then(check),
   ]);
-  return { exportedAt: new Date().toISOString(), app: 'GGEdu', profiles, designs, sessions, likes, comments };
+  return { exportedAt: new Date().toISOString(), app: 'GGEdu', profiles, designs, sessions, likes, comments, aiLog, aiUsage, settings };
+}
+
+// ---------- GG 仔 (D-038) ----------
+
+/**
+ * Where GG 仔's requests go: the development server during `npm run dev` (vite.config.js; the AI key stays in
+ * .env.local), otherwise the Supabase Edge Function 'ggzai' with the student's sign-in (the key is a Supabase secret).
+ * Returns { url, headers }, or null when this site has no AI (a build without Supabase).
+ * Development: localStorage ggedu.dev.ai = "cloud" sends requests to the Edge Function instead.
+ */
+export async function aiEndpoint() {
+  if (import.meta.env.DEV && read('ggedu.dev.ai', '') !== 'cloud') return { url: '/api/ggzai', headers: {} };
+  if (!cloud()) return null;
+  const c = cloudConfig();
+  const s = await client();
+  const { data } = await s.auth.getSession();
+  const token = data && data.session && data.session.access_token;
+  return { url: `${c.url}/functions/v1/ggzai`, headers: { apikey: c.key, ...(token ? { authorization: `Bearer ${token}` } : {}) } };
+}
+
+/** Does this site have GG 仔 at all? (development server, or cloud mode) */
+export const aiAvailable = () => !!import.meta.env.DEV || cloud();
+
+const LOCAL_SETTINGS = 'ggedu.settings'; // local mode: the teacher's switches, this browser only
+
+/** A teacher switch (e.g. 'ai_build' = 「幫我改」 allowed). Cloud: app_settings (everyone); local: this browser. */
+export async function getAppSetting(key, fallback) {
+  if (!cloud()) {
+    const v = read(LOCAL_SETTINGS, {})[key];
+    return v === undefined ? fallback : v;
+  }
+  if (!auth.user) return fallback;
+  try {
+    const s = await client();
+    const row = check(await s.from('app_settings').select('value').eq('key', key).maybeSingle());
+    return row ? row.value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Teacher only in cloud mode (the database refuses anyone else). */
+export async function setAppSetting(key, value) {
+  if (!cloud()) {
+    write(LOCAL_SETTINGS, { ...read(LOCAL_SETTINGS, {}), [key]: value });
+    return;
+  }
+  const s = await client();
+  check(await s.from('app_settings').upsert({ key, value, updated_at: new Date().toISOString() }));
 }

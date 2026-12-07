@@ -9,8 +9,8 @@ HKU MSc(TDLL) TDLL7000 Capstone（Development & Evaluation Project）的產品�
 |---|---|
 | 課程設計（現行 v2） | `course/TDLL7000_AI_Literacy_Game_Design_Course_v2.md` |
 | AI 夥伴 GG 仔（agent 規格及系統指令） | `agents/gg-zai.md` |
-| 試玩沙盒（網頁，v0.13：2D 平台和魔塔兩個模式；中文／英文） | `src/` |
-| 作品平台設定（GitHub Pages＋Supabase＋Google 登入） | `docs/PLATFORM_SETUP.md`、`supabase/schema.sql` |
+| 試玩沙盒（網頁，v0.14：2D 平台和魔塔兩個模式；中文／英文；右邊 GG 仔對話欄） | `src/` |
+| 作品平台設定（GitHub Pages＋Supabase＋Google 登入；GG 仔的 AI） | `docs/PLATFORM_SETUP.md`、`supabase/` |
 | 開發文件 | `docs/`（DEVLOG、DECISIONS、DESIGN_SPEC、ROADMAP） |
 | 給接手 AI 的指引 | `AGENTS.md`（先讀） |
 
@@ -31,6 +31,7 @@ npm run dev
 - 魔塔模式（設計室頂部切換「2D 平台｜魔塔」）：物件拖到地圖，點擊勇者或怪物改數值；「＋ 新怪物」設計自己的怪物（造型、顏色、名字、數值）；試玩用方向鍵或 W A S D 逐格走，碰到怪物自動戰鬥，打不過會停下。規則見 `docs/DESIGN_SPEC.md` §8。
 - 教師／研究面板（匯出數據；雲端老師帳戶可改暱稱）：網址加 `?teacher`，或按 Ctrl+Shift+T。
 - 介面語言：遊戲下面的「中文｜EN」（試玩中不能切換）。加新介面文字後跑 `npm run check:i18n`。
+- GG 仔（右邊對話欄，可以收起）：「問我」只問問題，幫你想清楚；「幫我改」用你的話直接改遊戲，列出改動，可以一按復原。本機要用真 AI：把 `AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL` 放進 `.env.local`（見 `.env.example`）；沒有 key 時是測試用的假 AI。雲端設定見 `docs/PLATFORM_SETUP.md` §9。
 - 兩個分頁：設計室、作品平台（發佈自己的作品，試玩同學的作品）。未設定雲端時，作品平台只在這部電腦運作。
 
 視覺：遊戲畫面為日系像素風「測試室」；外層介面為 dark mode 藥丸形。所有美術原創。

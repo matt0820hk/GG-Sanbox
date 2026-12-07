@@ -47,19 +47,41 @@ function snapshot() {
   return JSON.stringify({ config: state.design.config, levels: state.design.levels, rules: state.design.rules || [] });
 }
 
+// Undo entries: { snap, group }. A group (beginGroup … endGroup, e.g. one GG 仔「幫我改」turn) is ONE undo step.
+let group = null;
+
 function pushUndo() {
-  undoStack.push(snapshot());
+  if (group) {
+    if (group.pushed) return;
+    group.pushed = true;
+  }
+  undoStack.push({ snap: snapshot(), group: group ? group.id : null });
   if (undoStack.length > 100) undoStack.shift();
 }
 
-export function undo() {
-  const snap = undoStack.pop();
-  if (!snap) return fail(t('沒有可以復原的步驟'));
-  const o = JSON.parse(snap);
+/** Start a change group: every change until endGroup() becomes one undo step tagged with id. */
+export function beginGroup(id) {
+  group = { id, pushed: false };
+}
+
+/** End the change group. Returns true if anything changed in it. */
+export function endGroup() {
+  const g = group;
+  group = null;
+  return !!(g && g.pushed);
+}
+
+/** The group id of the newest undo step (null = an ordinary change, or nothing to undo). */
+export const lastGroup = () => (undoStack.length ? undoStack[undoStack.length - 1].group : null);
+
+export function undo(source = 'student') {
+  const entry = undoStack.pop();
+  if (!entry) return fail(t('沒有可以復原的步驟'));
+  const o = JSON.parse(entry.snap);
   state.design.config = o.config;
   state.design.levels = o.levels;
   state.design.rules = o.rules || [];
-  emit({ op: 'undo', source: 'student' });
+  emit({ op: 'undo', source, group: entry.group });
   return ok();
 }
 
@@ -193,6 +215,31 @@ export function addRule(source = 'student') {
   if (rules().length >= MAX_RULES) return fail(t('最多 {0} 張規則卡', MAX_RULES));
   pushUndo();
   const r = defaultRule();
+  rules().push(r);
+  emit({ op: 'rule_add', id: r.id, source });
+  return { ok: true, id: r.id };
+}
+
+/**
+ * Add a whole rule card in one step (GG 仔「幫我改」): spec = { match, once, enabled, if: [{ id, ...params }], then: [...] }.
+ * Missing parameters take their defaults; the card is validated like any other.
+ */
+export function createRule(spec, source = 'student') {
+  if (rules().length >= MAX_RULES) return fail(t('最多 {0} 張規則卡', MAX_RULES));
+  const s = spec && typeof spec === 'object' ? spec : {};
+  const items = (list, make) => (Array.isArray(list) ? list : []).map((x) => (x && typeof x === 'object' ? { ...make(x.id), ...x } : { id: x }));
+  const conds = items(s.if, condFor);
+  const r = cleanRule({
+    id: defaultRule().id,
+    enabled: s.enabled !== false,
+    once: typeof s.once === 'boolean' ? s.once : !conds.some((c) => REPEATING.has(c.id)),
+    match: s.match === 'any' ? 'any' : 'all',
+    if: conds,
+    then: items(s.then, effectFor),
+  });
+  const err = validateRule(r);
+  if (err) return fail(err);
+  pushUndo();
   rules().push(r);
   emit({ op: 'rule_add', id: r.id, source });
   return { ok: true, id: r.id };

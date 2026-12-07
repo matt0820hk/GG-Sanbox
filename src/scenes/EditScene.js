@@ -88,8 +88,11 @@ export class EditScene extends Phaser.Scene {
     this.setupInput();
     this.buildBars();
     const unsub = ops.onChange((op) => this.onDesignChanged(op));
+    const onAi = (cells) => this.highlightCells(cells);
+    this.game.events.on('ai-highlight', onAi);
     this.events.once('shutdown', () => {
       unsub();
+      this.game.events.off('ai-highlight', onAi);
       this.endDocDrag();
       if (this.rulesPanel) this.rulesPanel.close();
       this.rulesPanel = null;
@@ -115,6 +118,33 @@ export class EditScene extends Phaser.Scene {
       else this.closeBubble();
     }
     if (op.op === 'set') this.flashType(op.key.split('.')[0]);
+  }
+
+  /** GG 仔 changed these cells (D-038): outline them for a moment and scroll them into view. */
+  highlightCells(cells) {
+    const list = (cells || []).filter((c) => c && Number.isInteger(c.col) && Number.isInteger(c.row));
+    if (!list.length) return;
+    const cam = this.cameras.main;
+    cam.preRender();
+    const view = cam.worldView;
+    const left = Math.min(...list.map((c) => c.col)) * TILE;
+    const right = (Math.max(...list.map((c) => c.col)) + 1) * TILE;
+    if (left < view.x || right > view.right) cam.setScroll((left + right) / 2 - view.width / 2, cam.scrollY);
+    if (this.aiMark) this.aiMark.destroy();
+    const g = (this.aiMark = this.add.graphics().setDepth(40));
+    g.lineStyle(3, 0xf2c14e, 1);
+    for (const c of list) g.strokeRect(c.col * TILE + 1, c.row * TILE + 1, TILE - 2, TILE - 2);
+    this.tweens.add({
+      targets: g,
+      alpha: { from: 1, to: 0.2 },
+      yoyo: true,
+      repeat: 2,
+      duration: 380,
+      onComplete: () => {
+        g.destroy();
+        if (this.aiMark === g) this.aiMark = null;
+      },
+    });
   }
 
   // ---------- drawing the stage ----------
