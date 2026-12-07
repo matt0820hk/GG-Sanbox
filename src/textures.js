@@ -165,6 +165,20 @@ const SPIKES = [
 ];
 
 const PLAYER_BULLET = ['.cccc.', 'cwwwwc', '.cccc.'];
+// Mouse aim in 2D play (owner 2026-12-08): the protagonist attacks towards it.
+const CROSSHAIR = [
+  '.....c.....',
+  '.....c.....',
+  '.....c.....',
+  '...........',
+  '...........',
+  'ccc..w..ccc',
+  '...........',
+  '...........',
+  '.....c.....',
+  '.....c.....',
+  '.....c.....',
+];
 const ENEMY_BULLET = ['.rrr.', 'rwwor', 'rwoor', 'roorr', '.rrr.'];
 const SLASH = [
   '......wwww.....',
@@ -651,6 +665,7 @@ export function makeTextures(scene) {
   pixel(scene, 'playerBullet', PLAYER_BULLET);
   pixel(scene, 'enemyBullet', ENEMY_BULLET);
   pixel(scene, 'slash', SLASH);
+  pixel(scene, 'crosshair', CROSSHAIR);
   // 魔塔 base textures (toolbar icons, drag ghosts)
   pixel(scene, 'tHero', T_HERO);
   pixel(scene, 'tJelly', T_JELLY);

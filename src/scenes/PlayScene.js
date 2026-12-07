@@ -88,9 +88,10 @@ export class PlayScene extends Phaser.Scene {
     this.buildColliders();
     this.buildHud();
     this.keys = this.input.keyboard.addKeys(
-      { left: 'LEFT', right: 'RIGHT', up: 'UP', down: 'DOWN', a: 'A', d: 'D', w: 'W', s: 'S', space: 'SPACE', j: 'J', x: 'X', r: 'R', e: 'E', q: 'Q', k: 'K' },
+      { left: 'LEFT', right: 'RIGHT', up: 'UP', down: 'DOWN', a: 'A', d: 'D', w: 'W', s: 'S', space: 'SPACE', r: 'R', e: 'E', q: 'Q', k: 'K' },
       false, // no global key capture: HTML text fields still need these keys
     );
+    this.buildCrosshair();
     this.buildOverlay();
     this.events.once('shutdown', () => clearOverlay('Play'));
 
@@ -257,7 +258,45 @@ export class PlayScene extends Phaser.Scene {
     for (const grp of [this.enemyBullets, this.playerBullets]) {
       for (const b of grp.getChildren().slice()) if (time > b.dieAt) b.destroy();
     }
+    this.updateCrosshair();
     this.updateHud();
+  }
+
+  // ---------- mouse aim (owner 2026-12-08: attack with the left mouse button, not J / X) ----------
+
+  buildCrosshair() {
+    this.clickQueued = false;
+    this.pointerIn = true;
+    this.cursorNow = null;
+    this.crosshair = this.add.image(0, 0, 'crosshair').setDepth(30).setVisible(false);
+    this.input.on('pointerdown', (pointer) => {
+      if (pointer.button === 0) this.clickQueued = true;
+    });
+    this.input.on('gameout', () => (this.pointerIn = false));
+    this.input.on('gameover', () => (this.pointerIn = true));
+    this.events.once('shutdown', () => this.input.setDefaultCursor(''));
+  }
+
+  /** Where the mouse points, in world coordinates (the camera scrolls). */
+  aimPoint() {
+    const pt = this.input.activePointer;
+    return this.cameras.main.getWorldPoint(pt.x, pt.y);
+  }
+
+  /** The crosshair replaces the mouse cursor while the protagonist has an attack that aims (近戰 / 射擊). */
+  updateCrosshair() {
+    const mode = this.attackMode();
+    const show = (mode === 'melee' || mode === 'shoot') && this.pointerIn;
+    if (show) {
+      const a = this.aimPoint();
+      this.crosshair.setPosition(Math.round(a.x), Math.round(a.y));
+    }
+    this.crosshair.setVisible(show);
+    const cursor = show ? 'none' : '';
+    if (cursor !== this.cursorNow) {
+      this.input.setDefaultCursor(cursor);
+      this.cursorNow = cursor;
+    }
   }
 
   updatePlayer(time) {
@@ -274,6 +313,8 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     this.pressed.clear();
+    const clicked = this.clickQueued; // left mouse button since the last frame (a click while dead is dropped)
+    this.clickQueued = false;
     if (this.playerDead) return;
     const speed = this.moveSpeed();
     const jumpPower = this.jumpPower();
@@ -300,7 +341,7 @@ export class PlayScene extends Phaser.Scene {
     const jumpHeld = k.up.isDown || k.w.isDown || k.space.isDown;
     const JD = Phaser.Input.Keyboard.JustDown;
     const jumpPressed = JD(k.up) || JD(k.w) || JD(k.space);
-    const attackPressed = JD(k.j) || JD(k.x);
+    const attackPressed = clicked;
     // Keys a rule card can listen to (「按下按鍵」). JustDown is read once here, then shared via this.pressed.
     if (jumpPressed) this.pressed.add('jump');
     if (attackPressed) this.pressed.add('attack');
@@ -487,25 +528,37 @@ export class PlayScene extends Phaser.Scene {
     const p = this.player;
     const mode = this.attackMode();
     const sz = this.pmod.size;
+    if (mode !== 'melee' && mode !== 'shoot') return;
+    if (time < this.nextAttackAt) return;
+    // Towards the crosshair; the protagonist turns to that side.
+    const aim = this.aimPoint();
+    const ang = Phaser.Math.Angle.Between(p.x, p.y, aim.x, aim.y);
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    if (Math.abs(dx) > 0.05) {
+      this.facing = dx < 0 ? -1 : 1;
+      p.setFlipX(this.facing < 0);
+    }
     if (mode === 'melee') {
-      if (time < this.nextAttackAt) return;
       this.nextAttackAt = time + 350;
-      const hx = p.x + this.facing * (12 * sz + 12);
-      const fx = this.add.image(hx, p.y, 'slash').setDepth(11).setFlipX(this.facing < 0).setScale(1, sz);
+      const reach = 12 * sz + 12;
+      const hx = p.x + dx * reach;
+      const hy = p.y + dy * reach;
+      const fx = this.add.image(hx, hy, 'slash').setDepth(11).setRotation(ang).setScale(1, sz);
       this.tweens.add({ targets: fx, alpha: 0, duration: 140, onComplete: () => fx.destroy() });
-      const rect = new Phaser.Geom.Rectangle(hx - 16, p.y - 18 * sz, 32, 36 * sz);
+      const hit = new Phaser.Geom.Circle(hx, hy, 18 * sz);
       for (const e of this.enemies.getChildren().slice()) {
-        if (e.active && Phaser.Geom.Intersects.RectangleToRectangle(rect, e.getBounds())) this.damageEnemy(e, cfg.attackPower, 'melee');
+        if (e.active && Phaser.Geom.Intersects.CircleToRectangle(hit, e.getBounds())) this.damageEnemy(e, cfg.attackPower, 'melee');
       }
       this.telemetry.log('attack', { level: this.level, kind: 'melee' });
-    } else if (mode === 'shoot') {
-      if (time < this.nextAttackAt) return;
+    } else {
       this.nextAttackAt = time + cfg.shootCooldown * 1000;
-      const b = this.playerBullets.create(p.x + this.facing * (10 * sz + 4), p.y - 2 * sz, 'playerBullet');
+      const from = 10 * sz + 4;
+      const b = this.playerBullets.create(p.x + dx * from, p.y - 2 * sz + dy * from, 'playerBullet');
       b.isBullet = true;
       b.body.setAllowGravity(false);
-      b.setVelocityX(this.facing * 460);
-      b.setFlipX(this.facing < 0);
+      b.setVelocity(dx * 460, dy * 460);
+      b.setRotation(ang);
       b.dieAt = time + 1200;
       this.telemetry.log('attack', { level: this.level, kind: 'shoot' });
     }

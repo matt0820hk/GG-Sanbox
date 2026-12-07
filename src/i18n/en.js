@@ -744,7 +744,7 @@ export default {
   '少了 {0} 層（現在 {1} 層）': 'Removed {0} floor(s) (now {1})',
   '{0}F 的牆：{1}': '{0}F walls: {1}',
   '{0}：{1} → {2}': '{0}: {1} → {2}',
-  '設計：點擊物件打開設定，滾輪或 ← → 捲動，Ctrl+Z 復原　｜　試玩：← → / A D 移動，↑ / W / 空白鍵 跳，J 或 X 攻擊，R 重新開始，E 回到設計': 'Design: click objects to open settings, scroll wheel or ← → to scroll, Ctrl+Z to undo  |  Play: ← → / A D move, ↑ / W / Space jump, J or X attack, R restart, E back to design',
+  '設計：點擊物件打開設定，滾輪或 ← → 捲動，Ctrl+Z 復原　｜　試玩：← → / A D 移動，↑ / W / 空白鍵 跳，滑鼠左鍵 向準星攻擊，R 重新開始，E 回到設計': 'Design: click objects to open settings, scroll wheel or ← → to scroll, Ctrl+Z to undo  |  Play: ← → / A D move, ↑ / W / Space jump, left click attack (towards the crosshair), R restart, E back to design',
   '設計：把物件拖到地圖，點擊物件打開設定，Ctrl+Z 復原　｜　試玩：方向鍵或 W A S D 移動，碰到怪物自動戰鬥，R 重新開始，E 回到設計': 'Design: drag objects onto the map, click objects to open settings, Ctrl+Z to undo  |  Play: arrow keys or W A S D move, touching a monster starts a fight, R restart, E back to design',
   '格': '',
   '隻': '',

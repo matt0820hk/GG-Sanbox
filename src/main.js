@@ -39,7 +39,7 @@ function boot() {
   document.getElementById('panel')?.setAttribute('aria-label', t('設計面板'));
   // The controls line under the game follows the game being shown: 2D 平台 or 魔塔 (D-035).
   const HINT = {
-    platform: t('設計：點擊物件打開設定，滾輪或 ← → 捲動，Ctrl+Z 復原　｜　試玩：← → / A D 移動，↑ / W / 空白鍵 跳，J 或 X 攻擊，R 重新開始，E 回到設計'),
+    platform: t('設計：點擊物件打開設定，滾輪或 ← → 捲動，Ctrl+Z 復原　｜　試玩：← → / A D 移動，↑ / W / 空白鍵 跳，滑鼠左鍵 向準星攻擊，R 重新開始，E 回到設計'),
     tower: t('設計：把物件拖到地圖，點擊物件打開設定，Ctrl+Z 復原　｜　試玩：方向鍵或 W A S D 移動，碰到怪物自動戰鬥，R 重新開始，E 回到設計'),
   };
   const hintEl = document.querySelector('.controls-hint');
