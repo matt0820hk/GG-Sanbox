@@ -235,9 +235,9 @@ export class PlayScene extends Phaser.Scene {
     if (this.door) this.physics.add.overlap(this.player, this.door, () => this.tryDoor());
   }
 
-  /** Objects (besides walls, characters and bullets) that stop an attack. */
+  /** Objects (besides walls, characters and bullets) that stop an attack. Pickups (treasures, hearts) let attacks pass (owner 2026-12-08). */
   things() {
-    return [this.oneways, this.treasures, this.spikes, this.hearts, this.checkpoints, this.door].filter(Boolean);
+    return [this.oneways, this.spikes, this.checkpoints, this.door].filter(Boolean);
   }
 
   /** The things an attacker stands in (a door, a checkpoint, a platform it jumps through): its own attack ignores them. */
