@@ -180,6 +180,14 @@ const CROSSHAIR = [
   '.....c.....',
 ];
 const ENEMY_BULLET = ['.rrr.', 'rwwor', 'rwoor', 'roorr', '.rrr.'];
+// Hit burst (owner 2026-12-08): every attack that touches something plays this once, then disappears.
+// 'x' is the attacker's colour: cyan for the protagonist, orange for enemies.
+const HIT = [
+  ['.........', '.........', '...www...', '..wwwww..', '..wwwww..', '..wwwww..', '...www...', '.........', '.........'],
+  ['....x....', '.x..x..x.', '..x.w.x..', '...www...', 'xxwwwwwxx', '...www...', '..x.w.x..', '.x..x..x.', '....x....'],
+  ['x...x...x', '.........', '..x...x..', '.........', 'x...w...x', '.........', '..x...x..', '.........', 'x...x...x'],
+  ['x.......x', '.........', '.........', '.........', '.........', '.........', '.........', '.........', 'x.......x'],
+];
 const SLASH = [
   '......wwww.....',
   '........wcc....',
@@ -666,6 +674,10 @@ export function makeTextures(scene) {
   pixel(scene, 'enemyBullet', ENEMY_BULLET);
   pixel(scene, 'slash', SLASH);
   pixel(scene, 'crosshair', CROSSHAIR);
+  HIT.forEach((rows, i) => {
+    pixel(scene, `hitP_${i}`, recolor(rows, 'x', 'c'));
+    pixel(scene, `hitE_${i}`, recolor(rows, 'x', 'o'));
+  });
   // 魔塔 base textures (toolbar icons, drag ghosts)
   pixel(scene, 'tHero', T_HERO);
   pixel(scene, 'tJelly', T_JELLY);
@@ -726,5 +738,10 @@ function makeAnimations(scene) {
     const frames = [];
     for (let i = 0; scene.textures.exists(`${base}_${i}`); i++) frames.push({ key: `${base}_${i}` });
     scene.anims.create({ key, frames, frameRate: fps, repeat: -1 });
+  }
+  // Hit bursts play once.
+  for (const [key, base] of [['hit-player', 'hitP'], ['hit-enemy', 'hitE']]) {
+    if (scene.anims.exists(key)) continue;
+    scene.anims.create({ key, frames: HIT.map((_, i) => ({ key: `${base}_${i}` })), frameRate: 20, repeat: 0 });
   }
 }

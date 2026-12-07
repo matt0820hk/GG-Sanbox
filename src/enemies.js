@@ -113,9 +113,9 @@ export function updateEnemy(scene, e, time, delta) {
     e.nextShot = time + 2200;
     if (e.kind === 'flying') {
       const a = Math.atan2(dy, dx);
-      scene.fireEnemyBullet(e.x, e.y, Math.cos(a) * 220, Math.sin(a) * 220, 'enemyBullet', 'flying_bullet');
+      scene.fireEnemyBullet(e.x, e.y, Math.cos(a) * 220, Math.sin(a) * 220, 'enemyBullet', 'flying_bullet', e);
     } else {
-      scene.fireEnemyBullet(e.x, e.y - 2, (Math.sign(dx) || e.dir) * 240, 0, 'enemyBullet', 'walking_bullet');
+      scene.fireEnemyBullet(e.x, e.y - 2, (Math.sign(dx) || e.dir) * 240, 0, 'enemyBullet', 'walking_bullet', e);
     }
   }
 }

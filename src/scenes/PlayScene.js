@@ -199,25 +199,77 @@ export class PlayScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.oneways, null, oneWay);
     this.physics.add.collider(this.enemies, this.solids);
     this.physics.add.collider(this.enemies, this.oneways, null, oneWay);
-    this.physics.add.collider(this.enemyBullets, this.solids, (a, b) => pick(a, b, (o) => o.isBullet)[0].destroy());
-    this.physics.add.collider(this.playerBullets, this.solids, (a, b) => pick(a, b, (o) => o.isBullet)[0].destroy());
+    // Attacks never pass through (owner 2026-12-08): a bullet stops at the first thing it touches, with a hit burst.
+    // Only what the shooter stood in when it fired (b.skip) and bullets of its own side are ignored.
+    const free = (a, b) => {
+      const [bullet, other] = pick(a, b, (o) => o.isBullet);
+      return bullet.active && other.active && !bullet.skip?.has(other);
+    };
+    const stop = (a, b) => this.bulletHit(pick(a, b, (o) => o.isBullet)[0]);
+    for (const grp of [this.enemyBullets, this.playerBullets]) {
+      this.physics.add.collider(grp, this.solids, stop);
+      for (const thing of this.things()) this.physics.add.overlap(grp, thing, stop, free);
+    }
+    this.physics.add.overlap(this.enemyBullets, this.enemies, stop, free);
+    this.physics.add.overlap(this.playerBullets, this.enemyBullets, (a, b) => {
+      this.bulletHit(a);
+      this.bulletHit(b);
+    });
 
     this.physics.add.overlap(this.player, this.treasures, (p, t) => this.collectTreasure(t));
     this.physics.add.overlap(this.player, this.spikes, () => this.hurtPlayer('spikes'));
     this.physics.add.overlap(this.player, this.hearts, (p, hh) => this.pickHeart(hh));
     this.physics.add.overlap(this.player, this.checkpoints, (p, cp) => this.activateCheckpoint(cp));
     this.physics.add.overlap(this.player, this.enemies, (p, e) => this.touchEnemy(e));
-    this.physics.add.overlap(this.player, this.enemyBullets, (p, b) => {
-      const cause = b.cause;
-      b.destroy();
+    this.physics.add.overlap(this.player, this.enemyBullets, (a, b) => {
+      const [bullet] = pick(a, b, (o) => o.isBullet);
+      const cause = bullet.cause;
+      this.bulletHit(bullet);
       this.hurtPlayer(cause);
-    });
+    }, free);
     this.physics.add.overlap(this.playerBullets, this.enemies, (a, b) => {
       const [bullet, enemy] = pick(a, b, (o) => o.isBullet);
-      bullet.destroy();
+      this.bulletHit(bullet);
       this.damageEnemy(enemy, this.cfg.player.attackPower, 'shoot');
-    });
+    }, free);
     if (this.door) this.physics.add.overlap(this.player, this.door, () => this.tryDoor());
+  }
+
+  /** Objects (besides walls, characters and bullets) that stop an attack. */
+  things() {
+    return [this.oneways, this.treasures, this.spikes, this.hearts, this.checkpoints, this.door].filter(Boolean);
+  }
+
+  /** The things an attacker stands in (a door, a checkpoint, a platform it jumps through): its own attack ignores them. */
+  standingIn(who) {
+    const box = who.getBounds();
+    const out = new Set([who]);
+    for (const thing of this.things()) {
+      const list = thing.getChildren ? thing.getChildren() : [thing];
+      for (const o of list) if (o.active && Phaser.Geom.Intersects.RectangleToRectangle(box, o.getBounds())) out.add(o);
+    }
+    return out;
+  }
+
+  /** Hit burst where an attack touched something (cyan: the protagonist's, orange: an enemy's). */
+  hitFx(x, y, byEnemy, scale = 1) {
+    const fx = this.add.sprite(x, y, byEnemy ? 'hitE_0' : 'hitP_0').setDepth(12).setScale(scale);
+    fx.play(byEnemy ? 'hit-enemy' : 'hit-player');
+    fx.once('animationcomplete', () => fx.destroy());
+  }
+
+  bulletHit(b) {
+    if (!b.active) return;
+    this.hitFx(b.x, b.y, b.byEnemy);
+    b.destroy();
+  }
+
+  /** Is there a wall or a platform at this point? (A platform is only its thin top strip.) */
+  terrainPx(x, y) {
+    const col = Math.floor(x / TILE);
+    const row = Math.floor(y / TILE);
+    const t = this.lvl.tileAt(col, row);
+    return t === '#' || (t === '=' && y - row * TILE < 12);
   }
 
   /** HUD is HTML (crisp text): hearts, lives, treasures, key, time. Updated only when a value changes. */
@@ -541,21 +593,15 @@ export class PlayScene extends Phaser.Scene {
     }
     if (mode === 'melee') {
       this.nextAttackAt = time + 350;
-      const reach = 12 * sz + 12;
-      const hx = p.x + dx * reach;
-      const hy = p.y + dy * reach;
-      const fx = this.add.image(hx, hy, 'slash').setDepth(11).setRotation(ang).setScale(1, sz);
-      this.tweens.add({ targets: fx, alpha: 0, duration: 140, onComplete: () => fx.destroy() });
-      const hit = new Phaser.Geom.Circle(hx, hy, 18 * sz);
-      for (const e of this.enemies.getChildren().slice()) {
-        if (e.active && Phaser.Geom.Intersects.CircleToRectangle(hit, e.getBounds())) this.damageEnemy(e, cfg.attackPower, 'melee');
-      }
+      this.meleeSwing(p, ang, sz, cfg.attackPower);
       this.telemetry.log('attack', { level: this.level, kind: 'melee' });
     } else {
       this.nextAttackAt = time + cfg.shootCooldown * 1000;
       const from = 10 * sz + 4;
+      const skip = this.standingIn(p);
       const b = this.playerBullets.create(p.x + dx * from, p.y - 2 * sz + dy * from, 'playerBullet');
       b.isBullet = true;
+      b.skip = skip;
       b.body.setAllowGravity(false);
       b.setVelocity(dx * 460, dy * 460);
       b.setRotation(ang);
@@ -564,10 +610,61 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Melee swing: it travels out from the protagonist along the aim and stops at the first thing it touches
+   * (owner 2026-12-08: no hitting through walls). Same reach as before: up to 24 + 18 px (× size) from the centre.
+   */
+  meleeSwing(p, ang, sz, power) {
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    const reach = 12 * sz + 12;
+    const r = 10 * sz; // width of the swing
+    const end = reach + 18 * sz - r;
+    const skip = this.standingIn(p);
+    const targets = [this.enemies, this.enemyBullets, ...this.things().filter((g) => g !== this.oneways)];
+    const probe = new Phaser.Geom.Circle(0, 0, r);
+    let hit = null;
+    let d = 0;
+    for (; d <= end; d += 3) {
+      const x = p.x + dx * d;
+      const y = p.y + dy * d;
+      // Walls and platforms: the middle of the swing touches them.
+      if (d >= 6 * sz && this.terrainPx(x, y) && !this.insidePlatform(p, x, y)) hit = { x, y };
+      probe.setTo(x, y, r);
+      for (const g of hit ? [] : targets) {
+        for (const o of g.getChildren ? g.getChildren() : [g]) {
+          if (!o.active || skip.has(o)) continue;
+          const box = o.getBounds();
+          if (!Phaser.Geom.Intersects.CircleToRectangle(probe, box)) continue;
+          hit = { x: Phaser.Math.Clamp(x, box.left, box.right), y: Phaser.Math.Clamp(y, box.top, box.bottom), o };
+          break;
+        }
+        if (hit) break;
+      }
+      if (hit) break;
+    }
+    const at = Math.min(d, reach);
+    const fx = this.add.image(p.x + dx * at, p.y + dy * at, 'slash').setDepth(11).setRotation(ang).setScale(1, sz);
+    this.tweens.add({ targets: fx, alpha: 0, duration: hit ? 90 : 140, onComplete: () => fx.destroy() });
+    if (!hit) return;
+    this.hitFx(hit.x, hit.y, false, sz);
+    if (!hit.o) return;
+    if (hit.o.isBullet) this.bulletHit(hit.o);
+    else if (this.enemies.contains(hit.o)) this.damageEnemy(hit.o, power, 'melee');
+  }
+
+  /** A platform the protagonist is jumping up through (its body is inside the platform's strip) does not stop the swing. */
+  insidePlatform(p, x, y) {
+    const row = Math.floor(y / TILE);
+    return this.lvl.tileAt(Math.floor(x / TILE), row) === '=' && p.body.bottom > row * TILE + 2 && p.body.top < row * TILE + 12;
+  }
+
   /** cause is stored in telemetry, e.g. 'flying_bullet'. */
-  fireEnemyBullet(x, y, vx, vy, texture = 'enemyBullet', cause = 'enemy_bullet') {
+  fireEnemyBullet(x, y, vx, vy, texture = 'enemyBullet', cause = 'enemy_bullet', shooter = null) {
     const b = this.enemyBullets.create(x, y, texture);
     b.isBullet = true;
+    b.byEnemy = true;
+    b.skip = shooter ? this.standingIn(shooter) : null;
     b.cause = cause;
     b.body.setAllowGravity(false);
     b.setVelocity(vx, vy);
