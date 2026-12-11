@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GGEdu UI v2 — Cyber Brutalism / DEV BUILD (mockup)</title>
+<meta name="claude:search" content="A design mockup board for a game-making classroom app, in a cyber brutalism style: dark slate panels, light blue-grey tools and cards, one yellow accent for the main action and the selection, and a terminal for the AI helper. Frames show desktop, iPad and phone layouts for the level editor, play mode with touch buttons, a test report receipt and a games feed. Tap a frame label to view one screen at device size.">
+<!--
+  Design mockup only (not loaded by the app). Open via the dev server: /design/ui-v2/
+  ?f=F1 … ?f=F8 shows one frame at its real device size (for screenshots).
+  Game pictures in assets/ are screenshots of the real game; tool icons are copied from the app.
+-->
+<style>
+:root {
+  /* owner's palette (2026-12-12): base ~70%, secondary ~25%, accent ~5% */
+  --base: #2c3540;    /* 底色: the machine — page, spine, bars, terminal, HUD */
+  --base-d: #222932;  /* base, darker: rails, terminal, tab bar, play letterbox */
+  --base-l: #3a4654;  /* base, lighter: grid lines, dividers on base */
+  --sec: #dce7f0;     /* 副色: things you handle (tools, buttons, cards, receipt) and text on base */
+  --muted: #93a4b3;   /* secondary, dimmed: less important text on base */
+  --acc: #ffd21f;     /* 點綴色: the main action (solid), what you selected (dashed), focus */
+  --ink: #12171d;     /* frames, hard shadows, text on secondary and accent */
+  --screen: #0e131d;  /* the game's own background (game art is unchanged) */
+  --danger: #ff5a4e;  /* exception: death marks and hearts only */
+  --display: "Bahnschrift", "DIN Condensed", "Avenir Next Condensed", "sans-serif-condensed", "Arial Narrow", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  --cjk: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --hazard: repeating-linear-gradient(-45deg, var(--acc) 0 7px, var(--ink) 7px 14px);
+}
+* { box-sizing: border-box; margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+img { image-rendering: pixelated; }
+.d { font-family: var(--display); font-stretch: 75%; font-weight: 700; }
+.mono { font-family: var(--mono); }
+.flex { flex: 1; }
+
+/* ---------- board (presentation only, not part of the app) ---------- */
+body.board { background: #c9d3db; padding: 40px 48px 80px; font-family: var(--cjk); color: var(--ink); }
+.b-head { display: grid; grid-template-columns: auto 1fr; gap: 40px; align-items: end; margin-bottom: 40px; max-width: 1900px; }
+.b-title { font: 700 88px/0.82 var(--display); font-stretch: 75%; letter-spacing: -2px; }
+.b-title small { display: block; font: 700 20px/1.3 var(--cjk); letter-spacing: 0; margin-top: 14px; }
+.b-keys { display: flex; flex-wrap: wrap; gap: 10px 22px; font: 14px/1.5 var(--cjk); max-width: 920px; }
+.b-keys span { display: inline-flex; align-items: center; gap: 8px; }
+.b-keys i { width: 22px; height: 22px; border: 3px solid var(--ink); display: inline-block; }
+.b-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px 40px; margin-bottom: 56px; }
+.slot .cap { font: 700 13px/1 var(--mono); margin-bottom: 10px; display: flex; gap: 12px; }
+.slot .cap b { background: var(--ink); color: var(--acc); padding: 3px 6px; }
+.slot .sz { width: calc(var(--w) * var(--s) * 1px); height: calc(var(--h) * var(--s) * 1px); overflow: hidden; border: 3px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); background: var(--ink); }
+.slot .frame { width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); transform: scale(var(--s)); transform-origin: 0 0; }
+body.single { padding: 0; background: var(--base-d); }
+body.single .b-head, body.single .cap { display: none; }
+body.single .b-row { display: block; margin: 0; }
+body.single .slot { display: none; }
+body.single .slot.show { display: block; }
+body.single .slot .sz { border: 0; box-shadow: none; }
+.slot .cap a { color: inherit; }
+
+/* ---------- frame base ---------- */
+.frame { position: relative; overflow: hidden; background: var(--base); color: var(--sec); font-family: var(--cjk); }
+.grid-bg { background-image: linear-gradient(var(--base-l) 1px, transparent 1px), linear-gradient(90deg, var(--base-l) 1px, transparent 1px); background-size: 24px 24px; }
+
+/* top rail */
+.rail { height: 56px; background: var(--base-d); color: var(--sec); display: flex; align-items: center; gap: 18px; padding: 0 0 0 20px; border-bottom: 3px solid var(--ink); }
+.logo { font: 700 26px/1 var(--display); font-stretch: 75%; letter-spacing: 0.5px; white-space: nowrap; }
+.logo i { display: inline-block; width: 11px; height: 21px; background: var(--acc); vertical-align: -3px; margin-left: 3px; }
+.tabs { display: flex; height: 53px; margin-left: 10px; }
+.tab { display: flex; align-items: center; padding: 0 20px; font: 700 16px var(--cjk); color: var(--muted); text-decoration: none; }
+.tab.on { background: var(--base); color: var(--sec); box-shadow: inset 0 4px 0 var(--acc); }
+.who { font: 700 13px var(--mono); color: var(--muted); }
+
+/* segmented switch */
+.seg { display: inline-flex; border: 3px solid var(--ink); background: var(--sec); color: var(--ink); }
+.seg button { height: 38px; padding: 0 14px; border: 0; background: none; font: 700 14px var(--cjk); white-space: nowrap; }
+.seg button + button { border-left: 3px solid var(--ink); }
+.seg .on { background: var(--ink); color: var(--sec); }
+.rail .seg { border-color: var(--sec); background: var(--base-d); color: var(--sec); }
+.rail .seg button { height: 34px; }
+.rail .seg button + button { border-left-color: var(--sec); }
+.rail .seg .on { background: var(--sec); color: var(--ink); }
+
+/* buttons */
+.btn { height: 48px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; background: var(--sec); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font: 700 15px var(--cjk); white-space: nowrap; }
+.btn .n { font: 700 13px/1 var(--mono); background: var(--ink); color: var(--sec); padding: 3px 6px; }
+.btn.sm { height: 40px; padding: 0 12px; font-size: 14px; box-shadow: 3px 3px 0 var(--ink); }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--ink); box-shadow: none; }
+.btn.press { transform: translate(4px, 4px); box-shadow: none; }
+.go { border: 0; background: none; padding: 0; color: var(--ink); filter: drop-shadow(5px 5px 0 var(--ink)); font: 700 24px/1 var(--display); font-stretch: 75%; }
+.go > b { display: block; background: var(--ink); padding: 3px; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%); }
+.go > b > span { display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 22px; background: var(--acc); white-space: nowrap; clip-path: polygon(0 0, calc(100% - 16.8px) 0, 100% 16.8px, 100% 100%, 0 100%); }
+
+/* stickers: things you own (versions, modes, game type) */
+.stk { display: inline-block; color: var(--ink); background: var(--sec); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); font: 700 20px/1 var(--display); font-stretch: 75%; padding: 4px 8px 3px; transform: rotate(-5deg); white-space: nowrap; }
+.stk.dk { background: var(--base-d); color: var(--sec); border-color: var(--sec); }
+.stk.r { transform: rotate(4deg); }
+
+/* spine: the mode word, huge */
+.spine { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 26px 0 26px; border-right: 3px solid var(--ink); }
+.spine-t { writing-mode: vertical-rl; transform: rotate(180deg); display: flex; align-items: center; gap: 20px; white-space: nowrap; }
+.spine-t .en { font: 700 176px/0.76 var(--display); font-stretch: 75%; letter-spacing: -3px; }
+.spine-t .zh { font: 900 46px/1 var(--cjk); text-orientation: sideways; }
+.glitch { text-shadow: 4px 0 var(--acc), -4px 0 var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .glitch { animation: glitch 1.4s steps(1) 1; }
+  @keyframes glitch {
+    0% { clip-path: inset(0 0 60% 0); transform: translateX(-6px); }
+    12% { clip-path: inset(40% 0 20% 0); transform: translateX(6px); }
+    24% { clip-path: inset(70% 0 0 0); transform: translateX(-3px); }
+    36%, 100% { clip-path: none; transform: none; }
+  }
+}
+
+/* the game screen, framed like a monitor in the machine */
+.screen { position: relative; background: var(--screen); border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); }
+.screen > img, .screen .zoom img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.crop { position: absolute; width: 20px; height: 20px; border: 0 solid var(--sec); pointer-events: none; }
+.crop.tl { top: -15px; left: -15px; border-top-width: 3px; border-left-width: 3px; }
+.crop.tr { top: -15px; right: -15px; border-top-width: 3px; border-right-width: 3px; }
+.crop.bl { bottom: -15px; left: -15px; border-bottom-width: 3px; border-left-width: 3px; }
+.crop.br { bottom: -15px; right: -15px; border-bottom-width: 3px; border-right-width: 3px; }
+.read { position: absolute; top: -13px; z-index: 2; font: 700 11px/1 var(--mono); background: var(--ink); color: var(--sec); padding: 5px 7px; white-space: nowrap; }
+.read.l { left: 18px; } .read.r { right: 18px; }
+/* selected object = accent dashed debug hitbox with a readout */
+.hb { position: absolute; border: 2px dashed var(--acc); box-shadow: 0 0 0 1px rgba(255, 210, 31, 0.35); }
+.hb::before, .hb::after { content: ""; position: absolute; width: 8px; height: 8px; background: var(--acc); }
+.hb::before { top: -5px; left: -5px; } .hb::after { bottom: -5px; right: -5px; }
+.hb span { position: absolute; left: -2px; bottom: calc(100% + 6px); background: var(--acc); color: var(--ink); font: 700 12px/1 var(--cjk); padding: 5px 7px; white-space: nowrap; }
+.hb span em { font: 700 11px var(--mono); font-style: normal; opacity: 0.85; margin-left: 6px; }
+.invite { position: absolute; background: var(--sec); color: var(--ink); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); font: 700 12px/1 var(--cjk); padding: 5px 8px; transform: rotate(-3deg); white-space: nowrap; }
+
+/* tool tiles */
+.tile { position: relative; width: 78px; height: 78px; flex: none; background: var(--sec); color: var(--ink); border: 3px solid var(--ink); display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; padding: 8px 2px 6px; font: 700 13px/1 var(--cjk); }
+.tile i { display: grid; place-items: center; height: 36px; }
+.tile i img { transform: scale(1.25); }
+.tile i svg { width: 28px; height: 28px; }
+.tile .k { position: absolute; top: 3px; left: 5px; font: 700 10px/1 var(--mono); color: #4d5b68; }
+.tile.sel { outline: 3px dashed var(--acc); outline-offset: 4px; }
+.tile.sel::after { content: "選中"; position: absolute; top: -13px; right: -8px; background: var(--acc); color: var(--ink); font: 700 10px/1 var(--cjk); padding: 3px 4px; }
+.tile.erase { background: linear-gradient(var(--sec), var(--sec)) padding-box, var(--hazard) border-box; border: 3px solid transparent; }
+.tile.erase::before { content: ""; position: absolute; inset: -3px; border: 3px solid var(--ink); pointer-events: none; }
+
+/* kbd */
+kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px solid var(--ink); border-bottom-width: 4px; background: var(--sec); color: var(--ink); font: 700 11px/1 var(--mono); text-align: center; }
+
+/* GG 仔 panel: the secondary colour (your game is on dark, GG 仔 is on light). AI content = dashed frame + AI tag */
+.term { background: var(--sec); color: var(--ink); display: flex; flex-direction: column; min-height: 0; }
+.term-h { display: flex; align-items: center; gap: 12px; padding: 14px 18px 12px; border-bottom: 3px solid var(--ink); }
+.term-h b { font: 900 24px/1 var(--cjk); }
+.term-h .ai-tag { font: 700 11px/1 var(--mono); border: 2px dashed var(--ink); color: var(--ink); padding: 3px 5px; }
+.term-intro { padding: 10px 18px 0; font: 13px/1.6 var(--cjk); color: #4d5b68; }
+.term .seg { margin: 12px 18px 6px; display: flex; }
+.term .seg button { flex: 1; height: 44px; font-size: 15px; }
+.log { flex: 1; min-height: 0; overflow: hidden; padding: 10px 18px; display: flex; flex-direction: column; gap: 14px; font: 15px/1.6 var(--cjk); }
+.m.gg { border-left: 2px dashed #4d5b68; padding-left: 10px; }
+.m.gg .who { font: 700 12px var(--mono); color: #4d5b68; margin-right: 6px; }
+.m.me { align-self: flex-end; background: var(--base); color: var(--sec); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 8px 12px; max-width: 86%; }
+.diff { border: 2px dashed var(--ink); padding: 10px 12px 12px; display: grid; gap: 6px; }
+.diff .h { font: 700 11px/1 var(--mono); color: #4d5b68; }
+.diff .add { font: 700 14px var(--mono); color: var(--ink); }
+.diff .btn { height: 36px; font-size: 13px; box-shadow: 3px 3px 0 var(--ink); justify-self: start; }
+.test { border: 3px solid var(--ink); padding: 22px 12px 10px; position: relative; font-size: 14px; }
+.test > b { position: absolute; top: -13px; left: 10px; background: var(--acc); color: var(--ink); border: 2px solid var(--ink); font: 700 14px/1 var(--display); font-stretch: 75%; padding: 3px 6px 2px; }
+.test p + p { margin-top: 6px; color: #4d5b68; font-size: 13px; }
+.term-in { display: flex; gap: 10px; padding: 12px 18px 16px; border-top: 3px solid var(--ink); }
+.term-in input { flex: 1; min-width: 0; height: 50px; background: var(--base); border: 3px solid var(--ink); color: var(--sec); padding: 0 12px; font: 15px var(--cjk); }
+.term-in input::placeholder { color: var(--muted); }
+.term-in button { color: var(--ink); width: 50px; height: 50px; background: var(--acc); border: 3px solid var(--ink); font: 700 22px/1 var(--display); }
+.ggface { width: 34px; height: 34px; flex: none; }
+
+/* ---------- F1 desktop ---------- */
+.f-desk { display: grid; grid-template-rows: 56px 1fr 46px; }
+.desk-main { display: grid; grid-template-columns: 150px 1fr 400px; min-height: 0; }
+.desk-work { padding: 34px 36px 22px 30px; display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+.desk-work .screen { aspect-ratio: 960 / 544; width: 100%; }
+.tools { display: flex; gap: 10px; padding-left: 2px; }
+.acts { display: flex; align-items: center; gap: 14px; }
+.desk-main .term { border-left: 3px solid var(--ink); }
+.strip { display: flex; align-items: center; gap: 18px; padding: 0 20px; border-top: 3px solid var(--ink); background: var(--base-d); color: var(--sec); font: 700 13px var(--cjk); white-space: nowrap; }
+.strip .ok::before { content: ""; display: inline-block; width: 10px; height: 10px; background: var(--sec); border: 2px solid var(--ink); margin-right: 8px; vertical-align: -1px; }
+.strip .k { display: inline-flex; align-items: center; gap: 5px; font-weight: 400; }
+
+/* ---------- F2/F3 iPad ---------- */
+.f-pad { display: grid; grid-template-rows: 56px 1fr 88px; }
+.pad-main { display: grid; grid-template-columns: 196px 1fr; min-height: 0; }
+.toolrail { border-right: 3px solid var(--ink); padding: 22px 0 0 20px; display: grid; grid-template-columns: 78px 78px; gap: 12px; align-content: start; }
+.pad-work { padding: 18px 30px 22px 30px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.modeline { display: flex; align-items: flex-end; gap: 16px; height: 70px; }
+.modeline .en { font: 700 92px/0.74 var(--display); font-stretch: 75%; letter-spacing: -2px; }
+.modeline .zh { font: 900 30px/1 var(--cjk); }
+.pad-work .screen { aspect-ratio: 960 / 544; width: 100%; }
+.actbar { display: flex; align-items: center; gap: 14px; padding: 0 28px; border-top: 3px solid var(--ink); background: var(--base-d); }
+.ggbtn { height: 53px; display: flex; align-items: center; gap: 10px; padding: 0 22px 0 16px; border: 0; border-left: 3px solid var(--ink); background: var(--sec); color: var(--ink); font: 900 17px var(--cjk); }
+.ggbtn .ggface { width: 30px; height: 30px; }
+.dim { position: absolute; top: 56px; left: 0; right: 420px; bottom: 0; background: rgba(18, 23, 29, 0.55); }
+.drawer { position: absolute; top: 56px; right: 0; bottom: 0; width: 420px; border-left: 3px solid var(--ink); box-shadow: -10px 0 0 rgba(18, 23, 29, 0.45); }
+.drawer::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--ink); }
+
+.f-dark { background: var(--base-d); color: var(--sec); }
+.hud { position: absolute; top: 0; left: 0; right: 0; height: 66px; display: flex; align-items: center; gap: 14px; padding: 0 20px; z-index: 3; }
+.hud .btn { background: var(--base-d); color: var(--sec); border-color: var(--sec); box-shadow: 3px 3px 0 var(--ink); }
+.hp { display: flex; gap: 4px; }
+.hp i { width: 22px; height: 20px; background: var(--danger); clip-path: polygon(50% 100%, 0 40%, 0 15%, 15% 0, 35% 0, 50% 18%, 65% 0, 85% 0, 100% 15%, 100% 40%); }
+.hp i.off { background: var(--base-l); }
+.hudv { font: 700 14px var(--cjk); color: var(--muted); }
+.hudv b { font: 700 26px/1 var(--display); font-stretch: 75%; color: var(--sec); margin-left: 4px; }
+.timer { font: 700 34px/1 var(--display); font-stretch: 75%; color: var(--sec); letter-spacing: 1px; }
+.playword { font: 700 52px/0.8 var(--display); font-stretch: 75%; color: var(--sec); }
+.playscreen { position: absolute; left: 0; right: 0; top: 66px; }
+.playscreen img { width: 100%; display: block; }
+.pad { width: 100px; height: 100px; display: grid; place-items: center; background: rgba(18, 23, 29, 0.55); border: 3px solid var(--sec); color: var(--sec); font: 700 44px/1 var(--display); box-shadow: 5px 5px 0 rgba(18, 23, 29, 0.6); }
+.pads-l { position: absolute; left: 28px; bottom: 26px; display: flex; gap: 16px; z-index: 3; }
+.pads-r { position: absolute; right: 30px; bottom: 26px; display: flex; align-items: flex-end; gap: 18px; z-index: 3; }
+.jump > b > span { flex-direction: column; gap: 2px; width: 124px; height: 112px; font-size: 40px; }
+.jump small { font: 700 14px var(--mono); }
+.tapcue { font: 700 13px/1.35 var(--cjk); background: rgba(18, 23, 29, 0.7); border: 2px dashed var(--sec); padding: 8px 10px; text-align: center; color: var(--sec); margin-bottom: 8px; }
+.tapcue b { display: block; font: 700 22px/1 var(--display); color: var(--sec); }
+
+/* ---------- phones ---------- */
+.f-phone { width: 390px; height: 844px; }
+.sbar { height: 46px; display: flex; align-items: center; gap: 6px; padding: 4px 26px 0 32px; font: 700 15px -apple-system, "Segoe UI", sans-serif; }
+.sbar b { flex: 1; }
+.sig { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+.sig i { width: 3px; background: currentColor; }
+.sig i:nth-child(1) { height: 4px; } .sig i:nth-child(2) { height: 6px; } .sig i:nth-child(3) { height: 8px; } .sig i:nth-child(4) { height: 11px; }
+.bat { width: 24px; height: 12px; border: 2px solid currentColor; border-radius: 3px; position: relative; margin-left: 4px; }
+.bat::after { content: ""; position: absolute; inset: 1px; right: 5px; background: currentColor; }
+.homebar { position: absolute; left: 50%; bottom: 8px; width: 134px; height: 5px; background: var(--sec); border-radius: 3px; transform: translateX(-50%); z-index: 5; }
+.ph-head { display: flex; align-items: center; gap: 8px; padding: 2px 12px 0 14px; height: 48px; }
+.ph-head .logo { font-size: 22px; }
+.ib { height: 40px; padding: 0 10px; border: 3px solid var(--ink); background: var(--sec); color: var(--ink); font: 700 13px var(--cjk); display: inline-flex; align-items: center; gap: 6px; box-shadow: 3px 3px 0 var(--ink); }
+.ib .n { font: 700 11px/1 var(--mono); background: var(--ink); color: var(--sec); padding: 2px 4px; }
+.ph-mode { display: flex; align-items: flex-end; gap: 10px; padding: 6px 12px 0 14px; height: 70px; }
+.ph-mode .en { font: 700 72px/0.74 var(--display); font-stretch: 75%; letter-spacing: -2px; }
+.ph-mode .zh { font: 900 22px/1 var(--cjk); }
+.ph-mode .seg button { height: 34px; padding: 0 10px; font-size: 13px; }
+.ph-screen { margin: 16px 12px 0; height: 270px; overflow: hidden; box-shadow: 6px 6px 0 var(--ink); }
+.ph-screen .zoom { position: absolute; width: 1920px; height: 1088px; left: -1186px; top: -444px; }
+.minimap { position: relative; margin: 10px 12px 0; height: 40px; border: 3px solid var(--ink); overflow: hidden; background: var(--screen); }
+.minimap img { position: absolute; width: 100%; top: -128px; left: 0; opacity: 0.85; }
+.minimap .vp { position: absolute; top: 0; bottom: 0; left: 59.2%; width: 19%; border: 2px solid var(--acc); background: rgba(255, 210, 31, 0.16); }
+.ctx { margin: 12px 12px 0; height: 58px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 10px; background: var(--sec); color: var(--ink); border: 3px solid var(--ink); outline: 2px dashed var(--acc); outline-offset: 3px; }
+.ctx i { width: 40px; display: grid; place-items: center; }
+.ctx i img { transform: scale(1.3); }
+.ctx div { flex: 1; display: grid; gap: 3px; }
+.ctx b { font: 900 16px/1 var(--cjk); }
+.ctx span { font: 12px/1 var(--mono); color: #4d5b68; }
+.tray { display: flex; gap: 10px; margin: 14px 0 0 12px; }
+.tray .tile { width: 70px; height: 70px; font-size: 12px; }
+.tray .tile i { height: 30px; }
+.tray-scroll { display: flex; gap: 10px; overflow: hidden; padding: 16px 0 6px 8px; margin: -16px 0 -6px; border-left: 3px solid var(--base-l); }
+.ph-acts { display: grid; grid-template-columns: 1fr 1.45fr; gap: 14px; margin: 14px 18px 0 12px; }
+.ph-acts .btn { height: 54px; justify-content: center; font-size: 16px; }
+.ph-acts .go > b > span { height: 48px; font-size: 22px; }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding-bottom: 24px; background: var(--base-d); border-top: 3px solid var(--ink); display: grid; grid-template-columns: repeat(3, 1fr); z-index: 4; }
+.tabbar a { display: grid; place-items: center; align-content: center; gap: 4px; color: var(--muted); font: 700 12px/1 var(--cjk); text-decoration: none; position: relative; }
+.tabbar a.on { color: var(--sec); }
+.tabbar a.on::before { content: ""; position: absolute; top: -3px; left: 22%; right: 22%; height: 4px; background: var(--acc); }
+.tabbar svg { width: 26px; height: 26px; }
+
+/* F5 phone GG 仔 */
+.f-term { background: var(--sec); color: var(--ink); }
+.f-term .term { position: absolute; top: 46px; left: 0; right: 0; bottom: 84px; }
+.f-term .term-h { padding-top: 8px; }
+.f-term .term-h b { font-size: 28px; }
+.f-term .ggface { width: 44px; height: 44px; }
+
+/* F6 report */
+.rp-head { display: flex; align-items: flex-end; gap: 10px; padding: 8px 14px 0; height: 76px; }
+.rp-head .en { font: 700 76px/0.74 var(--display); font-stretch: 75%; letter-spacing: -2px; }
+.xbtn { width: 44px; height: 44px; border: 3px solid var(--ink); background: var(--sec); color: var(--ink); font: 700 22px/1 var(--display); box-shadow: 3px 3px 0 var(--ink); align-self: center; }
+.receipt { margin: 18px 14px 0; background: var(--sec); color: var(--ink); border: 3px solid var(--ink); border-bottom: 0; padding: 14px 16px 34px; box-shadow: 6px 6px 0 var(--ink);
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; }
+.rc-top { display: flex; justify-content: space-between; font: 700 11px/1.4 var(--mono); border-bottom: 2px dashed var(--ink); padding-bottom: 8px; }
+.rc-title { font: 700 66px/0.8 var(--display); font-stretch: 75%; color: var(--ink); margin: 14px 0 8px; letter-spacing: -1px; }
+.rc-stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 3px solid var(--ink); }
+.rc-stats div { padding: 7px 9px 6px; display: grid; gap: 2px; font: 700 12px var(--cjk); }
+.rc-stats div + div { border-left: 3px solid var(--ink); }
+.rc-stats b { font: 700 36px/0.9 var(--display); font-stretch: 75%; }
+.rc-map { position: relative; margin-top: 12px; border: 3px solid var(--ink); height: 168px; overflow: hidden; background: var(--screen); }
+.rc-map img { position: absolute; width: 100%; top: -24px; }
+.rc-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rc-why { margin-top: 12px; display: grid; gap: 6px; font: 700 13px var(--cjk); }
+.rc-why div { display: grid; grid-template-columns: 56px 1fr 22px; align-items: center; gap: 8px; }
+.bar { height: 14px; background: repeating-linear-gradient(90deg, var(--ink) 0 14px, transparent 14px 18px); }
+.rc-bot { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.barcode { flex: 1; height: 34px; background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px, var(--ink) 4px 7px, transparent 7px 8px, var(--ink) 8px 9px, transparent 9px 12px, var(--ink) 12px 16px, transparent 16px 18px); }
+.rc-bot span { font: 700 11px/1.3 var(--mono); text-align: right; }
+.rp-acts { position: absolute; left: 14px; right: 18px; bottom: 40px; display: grid; grid-template-columns: 1fr 1.2fr; gap: 14px; }
+.rp-acts .btn { height: 54px; justify-content: center; font-size: 16px; }
+.rp-acts .go > b > span { height: 48px; }
+
+/* F7 games feed */
+.fd-head { display: flex; align-items: flex-end; gap: 10px; padding: 6px 14px 0; height: 70px; }
+.fd-head .en { font: 700 76px/0.74 var(--display); font-stretch: 75%; letter-spacing: -2px; }
+.fd-head .zh { font: 900 22px/1 var(--cjk); }
+.fd-filter { display: flex; margin: 16px 14px 0; }
+.fd-filter .seg { flex: 1; display: flex; }
+.fd-filter .seg button { flex: 1; height: 40px; }
+.mine { margin: 16px 14px 0; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; background: var(--base-d); color: var(--sec); border: 3px solid var(--ink); }
+.mine div { flex: 1; display: grid; gap: 3px; font: 700 14px var(--cjk); }
+.mine span { font: 12px var(--mono); color: var(--muted); }
+.mine .btn { height: 40px; font-size: 14px; box-shadow: 3px 3px 0 var(--ink); }
+.card { margin: 22px 14px 0; background: var(--sec); color: var(--ink); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+.card .th { position: relative; height: 178px; border-bottom: 3px solid var(--ink); overflow: hidden; background: var(--screen); }
+.card .th img { width: 100%; height: 100%; object-fit: cover; }
+.card .th .stk { position: absolute; }
+.card .body { padding: 10px 12px 12px; display: grid; gap: 4px; }
+.card .t { font: 900 20px/1.2 var(--cjk); }
+.card .meta { font: 12px/1.4 var(--mono); color: #3d4a57; }
+.card .row { display: flex; gap: 10px; margin-top: 8px; align-items: center; }
+.card .row .btn { height: 42px; font-size: 14px; box-shadow: 3px 3px 0 var(--ink); }
+.card .row .go > b > span { height: 38px; font-size: 20px; padding: 0 16px; }
+
+/* F8 phone landscape play */
+.f-phl { width: 844px; height: 390px; background: var(--base-d); }
+.phl-screen { position: absolute; left: 78px; top: 0; width: 688px; height: 390px; }
+.phl-screen img { width: 100%; height: 100%; object-fit: cover; }
+.f-phl .hud { height: 56px; padding: 0 92px; }
+.f-phl .xbtn { background: var(--base-d); color: var(--sec); border-color: var(--sec); box-shadow: none; }
+.f-phl .pad { width: 72px; height: 72px; font-size: 34px; }
+.f-phl .pads-l { left: 14px; bottom: 18px; gap: 12px; }
+.f-phl .pads-r { right: 16px; bottom: 18px; }
+.f-phl .jump > b > span { width: 92px; height: 86px; font-size: 32px; }
+</style>
+</head>
+<body class="board">
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- GG 仔: original pixel face -->
+    <symbol id="gg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <rect x="7" y="0" width="2" height="3" fill="#12171d"/><rect x="6" y="0" width="4" height="1" fill="#dce7f0"/>
+      <rect x="1" y="3" width="14" height="12" fill="#12171d"/><rect x="2" y="4" width="12" height="9" fill="#dce7f0"/>
+      <rect x="4" y="6" width="2" height="3" fill="#12171d"/><rect x="10" y="6" width="2" height="3" fill="#12171d"/>
+      <rect x="6" y="10" width="4" height="1" fill="#12171d"/><rect x="0" y="7" width="1" height="4" fill="#12171d"/><rect x="15" y="7" width="1" height="4" fill="#12171d"/>
+    </symbol>
+    <symbol id="i-build" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18"/><path d="M3 9h18M9 3v18"/></symbol>
+    <symbol id="i-games" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><path d="M15 14l5 3-5 3z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<header class="b-head">
+  <div class="b-title">CYBER<br>BRUTALISM<small>GGEdu UI v2 草稿・「DEV BUILD」：測試室 = 遊戲引擎嘅 debug 版本，學生係開發者</small></div>
+  <div class="b-keys">
+    <span><i style="background:var(--base)"></i>底色 #2c3540（約 70%）＝機身：頁面、欄、終端機、HUD</span>
+    <span><i style="background:var(--sec)"></i>副色 #dce7f0（約 25%）＝拿上手的東西：工具、按鈕、卡、收據；深色上的文字</span>
+    <span><i style="background:var(--acc)"></i>點綴色 #ffd21f（約 5%）＝主要動作（實色）、選中（虛線）、焦點</span>
+    <span><i style="background:var(--hazard)"></i>點綴色＋黑斜紋＝刪除區、警告</span>
+    <span><i style="background:var(--base-d);border-style:dashed;border-color:var(--sec)"></i>GG 仔＝副色的面板；虛線框＋AI 牌＝GG 仔寫或改的東西</span>
+    <span><i style="background:var(--danger)"></i>紅＝只用在心（HP）和死亡 ✕（例外）</span>
+  </div>
+</header>
+
+<!-- ===================== DESKTOP ===================== -->
+<div class="b-row">
+<div class="slot" id="s-F1" style="--w:1440;--h:900;--s:0.86">
+  <div class="cap"><b>F1</b>電腦 1440×900・設計室</div>
+  <div class="sz"><section class="frame f-desk grid-bg">
+    <header class="rail">
+      <div class="logo">GG.SANDBOX<i></i></div>
+      <nav class="tabs"><a class="tab on">設計室</a><a class="tab">作品平台</a></nav>
+      <div class="seg"><button class="on">2D 平台</button><button>魔塔</button></div>
+      <span class="flex"></span>
+      <span class="who">測試員</span>
+      <div class="seg" style="margin-right:20px"><button class="on">中</button><button>EN</button></div>
+    </header>
+    <main class="desk-main">
+      <div class="spine">
+        <div class="spine-t"><span class="en glitch">BUILD</span><span class="zh">設計室</span></div>
+        <span class="stk">v1</span>
+      </div>
+      <div class="desk-work">
+        <div class="screen">
+          <img src="assets/edit.png" alt="">
+          <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+          <span class="read l">LV 01・40 × 22 格</span><span class="read r">x 28・y 12</span>
+          <div class="hb" style="left:69.4%;top:50.6%;width:4.6%;height:7%"><span>飛行怪<em>28,12</em></span></div>
+          <span class="invite" style="left:34%;top:68%">點我設定地面怪</span>
+        </div>
+        <div class="tools">
+          <button class="tile sel"><span class="k">1</span><i data-icon="p:選取"></i>選取</button>
+          <button class="tile"><span class="k">2</span><i data-icon="p:地面"></i>地面</button>
+          <button class="tile"><span class="k">3</span><i data-icon="p:平台"></i>平台</button>
+          <button class="tile"><span class="k">4</span><i data-icon="p:尖刺"></i>尖刺</button>
+          <button class="tile"><span class="k">5</span><i data-icon="p:寶物"></i>寶物</button>
+          <button class="tile"><span class="k">6</span><i data-icon="p:檢查點"></i>檢查點</button>
+          <button class="tile"><span class="k">7</span><i data-icon="p:補血"></i>補血</button>
+          <button class="tile"><span class="k">8</span><i data-icon="p:飛行怪"></i>飛行怪</button>
+          <button class="tile"><span class="k">9</span><i data-icon="p:地面怪"></i>地面怪</button>
+          <button class="tile erase"><span class="k">0</span><i data-icon="p:擦除"></i>擦除</button>
+        </div>
+        <div class="acts">
+          <button class="btn">↶ 復原</button>
+          <button class="btn">規則卡 <span class="n">0</span></button>
+          <button class="btn">比較版本</button>
+          <span class="flex"></span>
+          <button class="btn">▶ 自己試</button>
+          <button class="go"><b><span>同學試玩 ▶▶</span></b></button>
+        </div>
+      </div>
+      <aside class="term">
+        <div class="term-h"><svg class="ggface"><use href="#gg"/></svg><b>GG 仔</b><span class="ai-tag">AI</span><span class="flex"></span><button class="btn sm ghost">收起</button></div>
+        <p class="term-intro">GG 仔只會問你問題，幫你想清楚你想要的玩法，不會直接給答案。</p>
+        <div class="seg"><button>問我</button><button class="on">幫我改</button></div>
+        <div class="log">
+          <div class="m gg"><span class="who">GG&gt;</span>你想玩家喺邊度覺得難？係跳躍、避怪，定係要諗路線？</div>
+          <div class="m me">飛行怪快一點，想玩家看準時機才跳</div>
+          <div class="m gg"><span class="who">GG&gt;</span>我將飛行怪調快咗一級。</div>
+          <div class="diff"><span class="h">改動 1 項</span><span class="add">+ 飛行怪速度：普通 → 快</span><button class="btn">↶ 還原呢次改動</button></div>
+          <div class="test"><b>TEST 試玩時驗證</b><p>玩家「做得到」：睇到飛行怪嘅節奏之後，仍然跳得過。</p><p>睇吓佢哋喺飛行怪前面死咗幾多次。</p></div>
+        </div>
+        <form class="term-in" onsubmit="return false"><input placeholder="例如：我想這一段難一點"><button>▶</button></form>
+      </aside>
+    </main>
+    <footer class="strip">
+      <span class="ok">已儲存</span><span>2D 平台・設計 v1</span><span>規則卡 0</span>
+      <span class="flex"></span>
+      <span class="k"><kbd>1</kbd>–<kbd>0</kbd> 換工具</span>
+      <span class="k"><kbd>Ctrl</kbd><kbd>Z</kbd> 復原</span>
+      <span class="k"><kbd>←</kbd><kbd>→</kbd> 捲動</span>
+      <span class="k"><kbd>P</kbd> 自己試</span>
+    </footer>
+  </section></div>
+</div>
+</div>
+
+<!-- ===================== iPAD ===================== -->
+<div class="b-row">
+<div class="slot" id="s-F2" style="--w:1180;--h:820;--s:0.62">
+  <div class="cap"><b>F2</b>iPad 橫放 1180×820・設計室，GG 仔由右邊拉出</div>
+  <div class="sz"><section class="frame f-pad grid-bg">
+    <header class="rail">
+      <div class="logo">GG.SANDBOX<i></i></div>
+      <nav class="tabs"><a class="tab on">設計室</a><a class="tab">作品平台</a></nav>
+      <div class="seg"><button class="on">2D 平台</button><button>魔塔</button></div>
+      <span class="flex"></span>
+      <button class="ggbtn"><svg class="ggface"><use href="#gg"/></svg>GG 仔</button>
+    </header>
+    <main class="pad-main">
+      <div class="toolrail">
+        <button class="tile sel"><i data-icon="p:選取"></i>選取</button>
+        <button class="tile"><i data-icon="p:地面"></i>地面</button>
+        <button class="tile"><i data-icon="p:平台"></i>平台</button>
+        <button class="tile"><i data-icon="p:尖刺"></i>尖刺</button>
+        <button class="tile"><i data-icon="p:寶物"></i>寶物</button>
+        <button class="tile"><i data-icon="p:檢查點"></i>檢查點</button>
+        <button class="tile"><i data-icon="p:補血"></i>補血</button>
+        <button class="tile"><i data-icon="p:飛行怪"></i>飛行怪</button>
+        <button class="tile"><i data-icon="p:地面怪"></i>地面怪</button>
+        <button class="tile erase"><i data-icon="p:擦除"></i>擦除</button>
+      </div>
+      <div class="pad-work">
+        <div class="modeline"><span class="en glitch">BUILD</span><span class="zh">設計室</span><span class="stk">v1</span></div>
+        <div class="screen">
+          <img src="assets/edit.png" alt="">
+          <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+          <span class="read l">LV 01・40 × 22 格</span>
+          <div class="hb" style="left:69.4%;top:50.6%;width:4.6%;height:7%"><span>飛行怪</span></div>
+        </div>
+      </div>
+    </main>
+    <footer class="actbar">
+      <button class="btn">↶ 復原</button><button class="btn">規則卡 <span class="n">0</span></button><button class="btn">比較版本</button>
+      <span class="flex"></span><button class="btn">▶ 自己試</button><button class="go"><b><span>同學試玩 ▶▶</span></b></button>
+    </footer>
+    <div class="dim"></div>
+    <aside class="term drawer">
+      <div class="term-h"><svg class="ggface"><use href="#gg"/></svg><b>GG 仔</b><span class="ai-tag">AI</span><span class="flex"></span><button class="btn sm ghost">✕</button></div>
+      <div class="seg"><button class="on">問我</button><button>幫我改</button></div>
+      <div class="log">
+        <div class="m gg"><span class="who">GG&gt;</span>你想玩家喺邊度覺得難？係跳躍、避怪，定係要諗路線？</div>
+        <div class="m me">我想個關卡難啲</div>
+        <div class="m gg"><span class="who">GG&gt;</span>「難」可以係好多樣嘢。試玩完之後，你最想同學話邊一段難？</div>
+      </div>
+      <form class="term-in" onsubmit="return false"><input placeholder="問 GG 仔…"><button>▶</button></form>
+    </aside>
+  </section></div>
+</div>
+
+<div class="slot" id="s-F3" style="--w:1180;--h:820;--s:0.62">
+  <div class="cap"><b>F3</b>iPad 橫放・試玩（觸控按鈕）</div>
+  <div class="sz"><section class="frame f-pad f-dark">
+    <header class="hud">
+      <button class="btn sm">✕ 回到設計</button><button class="btn sm">↻ 重來</button>
+      <span class="flex"></span>
+      <span class="hp"><i></i><i></i><i class="off"></i></span>
+      <span class="hudv">命<b>3</b></span><span class="hudv">寶物<b>2/8</b></span><span class="hudv">KEY<b>—</b></span>
+      <span class="timer">00:42</span>
+      <span class="flex"></span>
+      <span class="playword">PLAY</span><span class="stk">自己試</span>
+    </header>
+    <div class="playscreen"><img src="assets/play2.png" alt=""></div>
+    <div class="pads-l"><button class="pad">◀</button><button class="pad">▶</button></div>
+    <div class="pads-r"><div class="tapcue"><b>TAP</b>點畫面＝<br>向那裏攻擊</div><button class="go jump"><b><span>跳<small>JUMP</small></span></b></button></div>
+  </section></div>
+</div>
+</div>
+
+<!-- ===================== PHONES ===================== -->
+<div class="b-row">
+<div class="slot" id="s-F4" style="--w:390;--h:844;--s:0.82">
+  <div class="cap"><b>F4</b>手機 390×844・設計</div>
+  <div class="sz"><section class="frame f-phone grid-bg">
+    <div class="sbar"><b>9:41</b><span class="sig"><i></i><i></i><i></i><i></i></span><span class="bat"></span></div>
+    <header class="ph-head"><div class="logo">GG.SANDBOX<i></i></div><span class="flex"></span><button class="ib">規則卡<span class="n">0</span></button><button class="ib">比較</button></header>
+    <div class="ph-mode"><span class="en glitch">BUILD</span><span class="zh">設計</span><span class="stk">v1</span><span class="flex"></span><div class="seg"><button class="on">2D</button><button>魔塔</button></div></div>
+    <div class="screen ph-screen">
+      <div class="zoom"><img src="assets/edit.png" alt=""></div>
+      <span class="read l" style="top:8px;left:8px">2× ・1 格 = 48px</span>
+      <div class="hb" style="left:148px;top:134px;width:72px;height:58px"><span>飛行怪</span></div>
+    </div>
+    <div class="minimap"><img src="assets/edit.png" alt=""><span class="vp"></span></div>
+    <div class="ctx"><i data-icon="p:飛行怪"></i><div><b>飛行怪</b><span>速度 普通・範圍 6 格</span></div><button class="btn sm">設定 ▸</button></div>
+    <div class="tray">
+      <button class="tile"><i style="font:700 30px/1 var(--display)">↶</i>復原</button>
+      <div class="tray-scroll">
+        <button class="tile sel"><i data-icon="p:選取"></i>選取</button>
+        <button class="tile"><i data-icon="p:地面"></i>地面</button>
+        <button class="tile"><i data-icon="p:平台"></i>平台</button>
+        <button class="tile"><i data-icon="p:尖刺"></i>尖刺</button>
+        <button class="tile"><i data-icon="p:寶物"></i>寶物</button>
+      </div>
+    </div>
+    <div class="ph-acts"><button class="btn">▶ 自己試</button><button class="go"><b><span>同學試玩 ▶▶</span></b></button></div>
+    <nav class="tabbar"><a class="on"><svg><use href="#i-build"/></svg>設計</a><a><svg><use href="#i-games"/></svg>作品</a><a class="ai"><svg viewBox="0 0 16 16"><use href="#gg"/></svg>GG 仔</a></nav>
+    <span class="homebar"></span>
+  </section></div>
+</div>
+
+<div class="slot" id="s-F5" style="--w:390;--h:844;--s:0.82">
+  <div class="cap"><b>F5</b>手機・GG 仔</div>
+  <div class="sz"><section class="frame f-phone f-term">
+    <div class="sbar"><b>9:41</b><span class="sig"><i></i><i></i><i></i><i></i></span><span class="bat"></span></div>
+    <aside class="term">
+      <div class="term-h"><svg class="ggface"><use href="#gg"/></svg><b>GG 仔</b><span class="ai-tag">AI</span><span class="flex"></span><span class="stk" style="font-size:16px">2D・v1</span></div>
+      <div class="seg"><button>問我</button><button class="on">幫我改</button></div>
+      <div class="log">
+        <div class="m me">飛行怪快一點，想玩家看準時機才跳</div>
+        <div class="m gg"><span class="who">GG&gt;</span>我將飛行怪調快咗一級。</div>
+        <div class="diff"><span class="h">改動 1 項</span><span class="add">+ 飛行怪速度：普通 → 快</span><button class="btn">↶ 還原呢次改動</button></div>
+        <div class="test"><b>TEST 試玩時驗證</b><p>玩家「做得到」：睇到飛行怪嘅節奏之後，仍然跳得過。</p><p>睇吓佢哋喺飛行怪前面死咗幾多次。</p></div>
+      </div>
+      <form class="term-in" onsubmit="return false"><input placeholder="想點改？"><button>▶</button></form>
+    </aside>
+    <nav class="tabbar"><a><svg><use href="#i-build"/></svg>設計</a><a><svg><use href="#i-games"/></svg>作品</a><a class="ai on"><svg viewBox="0 0 16 16"><use href="#gg"/></svg>GG 仔</a></nav>
+    <span class="homebar"></span>
+  </section></div>
+</div>
+
+<div class="slot" id="s-F6" style="--w:390;--h:844;--s:0.82">
+  <div class="cap"><b>F6</b>手機・試玩報告</div>
+  <div class="sz"><section class="frame f-phone grid-bg">
+    <div class="sbar"><b>9:41</b><span class="sig"><i></i><i></i><i></i><i></i></span><span class="bat"></span></div>
+    <div class="rp-head"><span class="en glitch">REPORT</span><span class="flex"></span><span class="stk r">自己試</span></div>
+    <div class="receipt">
+      <div class="rc-top"><span>TEST #0007<br>2D 平台・設計 v1</span><span>2026-12-12<br>14:02</span></div>
+      <div class="rc-title">GAME OVER</div>
+      <div class="rc-stats"><div>時間<b>01:12</b></div><div>死亡<b>4</b></div><div>寶物<b>3/8</b></div></div>
+      <div class="rc-map">
+        <img src="assets/edit.png" alt="">
+        <svg viewBox="0 24 960 520" preserveAspectRatio="xMidYMid slice">
+          <polyline points="65,425 215,420 300,350 330,350 450,262 520,262 575,330 640,300 690,300" fill="none" stroke="#ffd21f" stroke-width="6" stroke-dasharray="14 8"/>
+          <g stroke="#ff5a4e" stroke-width="7"><path d="M672 276l28 28M700 276l-28 28"/><path d="M640 300l24 24M664 300l-24 24"/><path d="M700 300l24 24M724 300l-24 24"/><path d="M906 412l28 28M934 412l-28 28"/></g>
+        </svg>
+      </div>
+      <div class="rc-why">
+        <div><span>飛行怪</span><span class="bar" style="width:54px"></span><span class="mono">3</span></div>
+        <div><span>尖刺</span><span class="bar" style="width:18px"></span><span class="mono">1</span></div>
+      </div>
+      <div class="rc-bot"><span class="barcode"></span><span>擊倒小怪 2<br>最遠 第 28 格</span></div>
+    </div>
+    <div class="rp-acts"><button class="btn">✎ 回到設計</button><button class="go"><b><span>↻ 再試一次</span></b></button></div>
+    <span class="homebar"></span>
+  </section></div>
+</div>
+
+<div class="slot" id="s-F7" style="--w:390;--h:844;--s:0.82">
+  <div class="cap"><b>F7</b>手機・作品平台</div>
+  <div class="sz"><section class="frame f-phone grid-bg">
+    <div class="sbar"><b>9:41</b><span class="sig"><i></i><i></i><i></i><i></i></span><span class="bat"></span></div>
+    <div class="fd-head"><span class="en glitch">GAMES</span><span class="zh">作品平台</span></div>
+    <div class="fd-filter"><div class="seg"><button class="on">全部</button><button>2D 平台</button><button>魔塔</button></div></div>
+    <div class="mine"><div>我的作品<span>未發佈・設計 v1</span></div><button class="btn">發佈 v1</button></div>
+    <article class="card">
+      <div class="th"><img src="assets/edit.png" alt=""><span class="stk" style="left:10px;top:12px">2D 平台</span><span class="stk r" style="right:12px;top:12px">v3</span></div>
+      <div class="body"><div class="t">飛行怪地獄</div><div class="meta">阿晴・第 3 版<br>試玩 12 次・通關 4 次</div>
+        <div class="row"><button class="go"><b><span>▶ 試玩</span></b></button><span class="flex"></span><button class="btn">♥ 5</button><button class="btn">留言 2</button></div></div>
+    </article>
+    <article class="card">
+      <div class="th"><img src="assets/towerEdit.png" alt="" style="object-position:50% 40%"><span class="stk dk" style="left:10px;top:12px">魔塔</span></div>
+      <div class="body"><div class="t">三把鑰匙</div><div class="meta">Kit・第 2 版・2 層</div></div>
+    </article>
+    <nav class="tabbar"><a><svg><use href="#i-build"/></svg>設計</a><a class="on"><svg><use href="#i-games"/></svg>作品</a><a class="ai"><svg viewBox="0 0 16 16"><use href="#gg"/></svg>GG 仔</a></nav>
+    <span class="homebar"></span>
+  </section></div>
+</div>
+</div>
+
+<div class="b-row">
+<div class="slot" id="s-F8" style="--w:844;--h:390;--s:0.9">
+  <div class="cap"><b>F8</b>手機打橫 844×390・試玩</div>
+  <div class="sz"><section class="frame f-phl f-dark">
+    <div class="phl-screen"><img src="assets/play2.png" alt=""></div>
+    <header class="hud">
+      <button class="xbtn">✕</button>
+      <span class="flex"></span>
+      <span class="hp"><i></i><i></i><i class="off"></i></span>
+      <span class="hudv">寶物<b>2/8</b></span>
+      <span class="timer">00:42</span>
+      <span class="flex"></span>
+      <span class="playword" style="font-size:40px">PLAY</span>
+    </header>
+    <div class="pads-l"><button class="pad">◀</button><button class="pad">▶</button></div>
+    <div class="pads-r"><div class="tapcue" style="font-size:12px"><b>TAP</b>點畫面攻擊</div><button class="go jump"><b><span>跳<small>JUMP</small></span></b></button></div>
+  </section></div>
+</div>
+</div>
+
+<script src="assets/icons.js"></script>
+<script>
+  for (const el of document.querySelectorAll('[data-icon]')) {
+    const v = (window.ICONS || {})[el.dataset.icon];
+    if (!v) continue;
+    if (v.startsWith('data:')) { const img = new Image(); img.src = v; img.alt = ''; el.appendChild(img); }
+    else el.innerHTML = v;
+  }
+  // One frame alone: #F4 (or ?f=F4 on the dev server). Shrinks to the screen width only when the screen is
+  // narrower than the device, so it can be opened on a real phone or iPad. No hash = the whole board.
+  const slots = [...document.querySelectorAll('.slot')];
+  for (const sl of slots) {
+    sl.dataset.s = getComputedStyle(sl).getPropertyValue('--s').trim();
+    const b = sl.querySelector('.cap b'), link = document.createElement('a');
+    link.href = '#' + b.textContent; b.replaceWith(link); link.appendChild(b);
+  }
+  function show() {
+    const f = location.hash.slice(1) || new URLSearchParams(location.search).get('f');
+    const one = f && document.getElementById('s-' + f);
+    document.body.className = one ? 'single' : 'board';
+    for (const sl of slots) { sl.classList.toggle('show', sl === one); sl.style.setProperty('--s', sl.dataset.s); }
+    if (one) { one.style.setProperty('--s', Math.min(1, innerWidth / +getComputedStyle(one).getPropertyValue('--w'))); scrollTo(0, 0); }
+  }
+  addEventListener('hashchange', show);
+  show();
+</script>
+</body>
+</html>

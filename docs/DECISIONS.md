@@ -220,7 +220,22 @@
   - 結果畫面、作品平台、登入畫面的 Phaser 背景用 `UI_BG`（`PlayScene.js`，黑色）；設計和試玩畫面仍用 `BG_COLOR`。
 - 其他方案：保留淺色極簡（D-040）；還原 dark mode 藥丸形（D-025）。
 - 狀態：擁有人 2026-12-12 揀定，已發佈。
-：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
+
+**D-042（2026-12-12）外層介面 v2：真正的 Cyber Brutalism「DEV BUILD」，有電腦、iPad、手機版（方向已批，未實作）**（擁有人：「你只係改色就叫 Cyber Brutalism？你完全沒有以 Cyber Brutalism 的 UI 風格去設計。而且，我希望你對 UI/UX 作出手機和 iPad 版本的設計。用家是 Gen Alpha，要以佢地為中心設計。」；看過設計稿後：「啱，寫規格」）
+- 問題：D-041 只換了顏色，版面、字型、元件都和舊介面一樣；介面又困在 960×544 的畫布裏，iPad 和手機上字太小、沒有觸控掣、不能用。
+- 做法：整個工具像一部遊戲引擎的 debug 版本（「DEV BUILD」），學生是開發者。
+  - 結構外露：巨型窄身模式字（BUILD／PLAY／REPORT／GAMES）、看得見的格網、粗框、實心陰影、斜切角主要按鈕、貼紙、選中物件的 debug 框和座標讀數、收據式結果。
+  - 配色（擁有人 2026-12-12 定）：底色 `#2c3540` 約 70%（機身）、副色 `#dce7f0` 約 25%（工具、按鈕、卡、收據、GG 仔面板）、點綴色 `#ffd21f` 約 5%（主要動作、選中、焦點）；紅色只用在心和死亡 ✕。
+  - Gen Alpha：圖示＋短字、大觸控目標（最少 48px，工具格 70–78px）、每個畫面一個主要動作、做了甚麼即時有回應、AI 看得出是 AI（淺色面板、虛線框、AI 小牌）。
+  - 三個版面：電腦（≥1200px，模式字欄＋遊戲畫面＋GG 仔欄）；iPad（760–1199px，工具欄、GG 仔抽屜、觸控掣、魔塔方向掣）；手機（<760px，底部分頁、縮放和小地圖、情境卡、打橫試玩）。
+  - 技術：介面搬出 960×544 畫布，畫布只放遊戲；觸控輸入；研究記錄加 `input` 和 `layout`。
+- 規格：`docs/UI_SPEC.md`；設計稿：`design/ui-v2/index.html`（8 個畫面 F1–F8，`#F1`…`#F8` 看單一畫面）。
+- 分階段：A 電腦 → B iPad → C 手機，每階段完成可以發佈；全部在 2027-03 專家審閱和試用之前完成並凍結。
+- 其他方案：只在 D-041 上加觸控掣（擁有人說只是改色，不接受）；手機只做試玩和作品平台（待擁有人決定，`UI_SPEC.md` §10）。
+- 待擁有人決定：手機上可否完整編輯；可否下載一隻 SIL OFL 授權的窄身字型；`UI_SPEC.md` §7 的「可以不做」項目。
+- 狀態：方向已批，未實作。實作完成之前，網站仍然用 D-041。
+
+**D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
 
 ## 技術
 
