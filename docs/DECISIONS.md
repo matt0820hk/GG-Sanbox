@@ -188,7 +188,16 @@
 - 其他方案：只有一個模式；AI 只提議、學生按「套用」才改（擁有人選了直接改）；只用雲端或只用本機。
 - AI 供應商未定：後端用 OpenAI 相容格式，換供應商只改三個設定（`AI_BASE_URL`、`AI_MODEL`、`AI_API_KEY`）。**擁有人用 DeepSeek 測試**（2026-12-08，本機接上：`deepseek-flash`，關思考模式）；用真學生之前要按操守申請決定供應商和數據位置。
 
-**D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
+**D-039（2026-12-11）「幫我改」每次只改一項；改完寫出或反問「要驗證的假設」（示範／撤架，老師揀）**（擁有人選擇：對齊理論框架的建議 1 和 2）
+- 原因：對照課程 v2 的框架，工具缺少 AILit Engage（LO3「看假設」）的練習對象——「問我」不給建議，「幫我改」有預測但沒有標明假設；前後測情境題考的正是「AI 的建議假設了甚麼」。另外 D-038 的「幫我改」一次可以改最多約 8 項，和課程的「每次只改一項」（情境題準則 3）相反。
+- 做法：
+  - 「幫我改」每次只改一項（「比較版本」的一項）；一次要求幾項就先改最先講的一項，講原因，列出其餘；學生明確堅持一次過改可以照做，但一定要提醒比較版本時分不出原因（不禁止：學生自己決定，D-034 的精神）。
+  - 改完：**示範**（第一星期，預設）GG 仔最後一行寫「【要驗證的假設】」——四種之一（睇得到／明白／做得到／想去做）加試玩時看甚麼；**撤架**（第二星期）GG 仔反問學生，學生回答時不改遊戲。對應課程 v2 §5 和 `agents/gg-zai.md` v1 的兩星期設計。
+  - 老師在教師面板揀（app setting `ai_scaffold`：demo／fade；本機只影響這部電腦）。「問我」不變。
+  - 研究記錄每次「幫我改」加 `scaffold`，可比較兩星期（EQ2）。
+- 同時修正：GG 仔回覆不用重複數字（改動清單已列出），避免講錯；學生不是要求修改（例如回答問題）時不用工具。
+- 其他方案：「問我」也給建議（會改變 D-038 擁有人揀的「不給答案」）；一次只准改一項（太硬，學生不能自己決定）。
+：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
 
 ## 技術
 

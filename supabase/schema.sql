@@ -17,7 +17,7 @@
 --   ai_log    GG 仔 research log: every conversation turn (mode, the student's text, the reply, tool calls, changes)
 --             and every undo of an AI turn (D-038). The messages also go to the AI provider (supabase/functions/ggzai).
 --   ai_usage  GG 仔 requests per account per day (the Edge Function refuses past AI_DAILY_LIMIT)
---   app_settings  teacher switches for everyone, e.g. ai_build = false turns 「幫我改」 off
+--   app_settings  teacher switches for everyone, e.g. ai_build = false turns 「幫我改」 off; ai_scaffold = "demo" / "fade" (D-039)
 --
 -- Access from the browser (signed-in users with a nickname only):
 --   * everyone reads all designs, playtests, likes and comments (hidden comments: teacher and author only);

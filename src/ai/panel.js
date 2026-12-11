@@ -135,10 +135,19 @@ export function buildAiPanel(root, game) {
 
   const highlight = (cells) => game.events.emit('ai-highlight', cells);
 
+  // 示範 (week 1): GG 仔 ends a 「幫我改」 reply with the assumption behind its prediction; shown as its own box.
+  function replyView(text) {
+    const lines = text.split('\n');
+    const i = lines.findIndex((l) => /^(【要驗證[的嘅]假設】|\[Assumption to test\])/.test(l.trim()));
+    if (i < 0) return h('div', { class: 'ai-reply' }, text);
+    const rest = lines.filter((_, k) => k !== i).join('\n').trim();
+    return h('div', { class: 'ai-reply' }, rest, h('div', { class: 'ai-assume' }, lines[i].trim()));
+  }
+
   function turnView(turn) {
     const out = [h('div', { class: 'ai-msg me' }, turn.text)];
     const parts = [h('span', { class: `ai-badge ${turn.mode}` }, MODES[turn.mode] ? MODES[turn.mode].label() : '')];
-    if (turn.reply) parts.push(h('div', { class: 'ai-reply' }, turn.reply));
+    if (turn.reply) parts.push(replyView(turn.reply));
     if (turn.changes.length) {
       const undo = () => {
         const r = undoTurn(turn);
@@ -194,7 +203,7 @@ export function buildAiPanel(root, game) {
     const available = aiAvailable();
     const can = available && screen.talk;
     input.disabled = !can || !!busy;
-    input.placeholder = mode === 'build' ? t('例如：飛行怪快一點，再加兩個寶物') : t('例如：我想這一段難一點，但不想玩家覺得不公平');
+    input.placeholder = mode === 'build' ? t('例如：飛行怪快一點，想玩家看準時機才跳') : t('例如：我想這一段難一點，但不想玩家覺得不公平');
     sendBtn.innerHTML = icon(busy ? 'player-stop' : 'send', 18);
     sendBtn.setAttribute('aria-label', busy ? t('停止') : t('傳送'));
     sendBtn.disabled = !busy && !can;

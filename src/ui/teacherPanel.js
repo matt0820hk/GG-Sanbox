@@ -79,6 +79,12 @@ function platformSection() {
 function aiSection() {
   const msg = h('p', { class: 'panel-sub' });
   const box = h('input', { type: 'checkbox' });
+  const scaffold = h(
+    'select',
+    { class: 'pill-select', 'aria-label': t('「幫我改」改完之後，要驗證的假設：') },
+    h('option', { value: 'demo' }, t('示範（第一星期）：GG 仔寫出')),
+    h('option', { value: 'fade' }, t('撤架（第二星期）：學生自己想')),
+  );
   const note = h('p', { class: 'panel-sub' });
   const el = h(
     'section',
@@ -86,9 +92,23 @@ function aiSection() {
     h('h3', {}, t('GG 仔（AI 助手）')),
     note,
     h('label', { class: 'switch' }, box, t('允許學生用「幫我改」（GG 仔直接改遊戲）')),
+    // 課程 v2 §5: week 1 示範, week 2 撤架.
+    h('label', { class: 'pick' }, t('「幫我改」改完之後，要驗證的假設：'), scaffold),
     h('div', { class: 'actions' }, h('button', { onclick: () => download(loadAiLog(), 'ggedu-ai') }, t('匯出這部電腦的 GG 仔對話（JSON）'))),
     msg,
   );
+  scaffold.addEventListener('change', async () => {
+    const v = scaffold.value;
+    msg.textContent = t('儲存中…');
+    try {
+      await setAppSetting('ai_scaffold', v);
+      await refreshAiSettings();
+      msg.textContent = v === 'fade' ? t('撤架：GG 仔改完會反問學生，這個改動假設了玩家會怎樣。') : t('示範：GG 仔改完會寫出要驗證的假設。');
+    } catch {
+      scaffold.value = v === 'fade' ? 'demo' : 'fade';
+      msg.textContent = t('未能儲存');
+    }
+  });
   box.addEventListener('change', async () => {
     const on = box.checked;
     msg.textContent = t('儲存中…');
@@ -107,7 +127,9 @@ function aiSection() {
       ? t('開關對所有學生生效，只有老師帳戶可以改。每次對話都會記錄作研究數據；全部學生的對話在「匯出全部平台數據」裏面。')
       : t('本機示範：開關只影響這部電腦。每次對話都會記錄在這部電腦，可以匯出。');
     box.disabled = cloud && !isTeacher();
+    scaffold.disabled = box.disabled;
     box.checked = (await getAppSetting('ai_build', true)) !== false;
+    scaffold.value = (await getAppSetting('ai_scaffold', 'demo')) === 'fade' ? 'fade' : 'demo';
   };
   update();
   return { el, update };

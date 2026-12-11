@@ -96,10 +96,14 @@ export function undoTurn(turn) {
 // ---------- teacher switch ----------
 
 let buildOn = true;
+let scaffold = 'demo';
 /** Is 「幫我改」 allowed? (teacher switch, D-038) */
 export const buildAllowed = () => buildOn;
+/** After a 「幫我改」 change GG 仔 writes the assumption to test ('demo', week 1) or asks the student for it ('fade', week 2). */
+export const scaffoldMode = () => scaffold;
 export async function refreshAiSettings() {
   buildOn = (await getAppSetting('ai_build', true)) !== false;
+  scaffold = (await getAppSetting('ai_scaffold', 'demo')) === 'fade' ? 'fade' : 'demo';
   for (const cb of listeners) cb();
 }
 
@@ -167,7 +171,7 @@ export async function sendMessage(text, mode, { signal, onProgress } = {}) {
     if (!ep) throw codeError('off');
     const messages = [...history(game), { role: 'user', content: text }];
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const res = await post(ep, { mode, game, lang: currentLang(), context: context(game, mode), messages }, signal);
+      const res = await post(ep, { mode, game, lang: currentLang(), scaffold, context: context(game, mode), messages }, signal);
       model = res.model || model;
       fake = fake || !!res.fake;
       const m = res.message;
@@ -211,6 +215,7 @@ export async function sendMessage(text, mode, { signal, onProgress } = {}) {
     designVersion: designOf(game).version,
     lang: currentLang(),
     mode,
+    scaffold: build ? scaffold : undefined,
     text,
     reply: turn.reply,
     tools,
