@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { afterPlatformPlay, flushOutbox, COMMENT_MAX } from '../platform/store.js';
 import { state, restartRun, backToEdit } from '../state.js';
 import { DEFAULT_LEVELS } from '../levels.js';
-import { BG_COLOR, fmtTime } from './PlayScene.js';
+import { UI_BG, fmtTime } from './PlayScene.js';
 import { h, addToOverlay, clearOverlay } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { STOP_SECONDS } from '../route.js';
@@ -39,7 +39,7 @@ export class EndScene extends Phaser.Scene {
   create() {
     const s = this.session;
     const peer = s.mode === 'peer';
-    this.cameras.main.setBackgroundColor(BG_COLOR);
+    this.cameras.main.setBackgroundColor(UI_BG);
     this.tower = s.gameMode === 'tower';
     addToOverlay(this.tower ? this.towerCard(s) : this.platformCard(s), 'End');
     this.buildBar(s, peer);

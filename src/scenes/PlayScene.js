@@ -14,6 +14,7 @@ import { t } from '../i18n.js';
 // In-game text is (almost) all HTML for readability (D-027); FONT is only used for the faint column ruler.
 export const FONT = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
 export const BG_COLOR = '#0e131d';
+export const UI_BG = '#000000'; // screens with no game world (result, 作品平台, sign-in) use the page colour (D-041)
 const MIN_IFRAMES = 0.2; // seconds; stops one touch from removing several HP in consecutive frames
 // Rule-card changes to the protagonist (D-031). Reset when the player respawns (a rule on 主角重生 can re-apply them).
 const PLAYER_MOD = { look: 'base', size: 1, moveSpeed: null, jumpPower: null, attack: null };

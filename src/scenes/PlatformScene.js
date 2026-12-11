@@ -10,7 +10,7 @@ import { designSnapshot, clone } from '../config.js';
 import { towerPayload, floorCount } from '../tower/design.js';
 import * as towerOps from '../tower/ops.js';
 import { createTowerCanvas, drawTower } from '../tower/towerMap.js';
-import { BG_COLOR } from './PlayScene.js';
+import { UI_BG } from './PlayScene.js';
 import { h, addToOverlay, clearOverlay, toast, modal } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { appTabs } from '../ui/tabs.js';
@@ -54,7 +54,7 @@ export class PlatformScene extends Phaser.Scene {
   }
 
   create() {
-    this.cameras.main.setBackgroundColor(BG_COLOR);
+    this.cameras.main.setBackgroundColor(UI_BG);
     this.events.once('shutdown', () => {
       document.removeEventListener('keydown', this.onKey);
       clearOverlay('Platform');

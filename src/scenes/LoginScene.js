@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { state, editorKey } from '../state.js';
-import { BG_COLOR } from './PlayScene.js';
+import { UI_BG } from './PlayScene.js';
 import { h, addToOverlay, clearOverlay } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import {
@@ -29,7 +29,7 @@ export class LoginScene extends Phaser.Scene {
   }
 
   create() {
-    this.cameras.main.setBackgroundColor(BG_COLOR);
+    this.cameras.main.setBackgroundColor(UI_BG);
     this.events.once('shutdown', () => clearOverlay('Login'));
     this.box = h('div', { class: 'modal login-card', role: 'dialog', 'aria-label': t('登入') });
     addToOverlay(h('div', { class: 'modal-backdrop' }, this.box), 'Login');

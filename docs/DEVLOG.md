@@ -13,6 +13,79 @@
 
 ---
 
+## 2026-12-12 — Claude：外層介面定為 Cyber Brutalism，刪走淺色樣式和切換（D-041，發佈）
+
+**做了甚麼**
+- 擁有人比較兩個試行樣式後揀了 Cyber Brutalism（見 DECISIONS D-041；D-040 沒有發佈）。
+- `src/style.css`：頂部變數換成 Cyber Brutalism 的值（加 `--hazard`，`color-scheme: dark`）；`src/ui-cyber.css` 的規則拿走 `[data-ui="cyber"]` 前綴，併入原本同名的規則（64 條），沒有同名規則的放在檔案最後（17 條）。
+  - 併入時要處理特異度（以前每條 cyber 規則多一個屬性選擇器）：刪走 `.world-label.rule.teleport`／`.spawn`（不然規則標籤會變白，不是黃）；`.ai-undo` 拿走自己的 padding（用 `.btn` 的）；`.tw-tools .tool` 拿走 border-color（選中的魔塔工具要白框）；`.ai-mode.on` 拿走 border-color；兩條 `.ai-modes` 合為一條。
+- 刪除 `src/ui-cyber.css`、`src/ui/look.js`；`index.html` 不再載入 ui-cyber.css；`src/main.js` 不再呼叫 `applyLook()`。
+- `src/scenes/PlayScene.js` 新增 `UI_BG = '#000000'`；`EndScene`、`PlatformScene`、`LoginScene` 的背景用它（取代 `uiBg()`）。
+- DECISIONS D-025／D-040／D-041、DESIGN_SPEC §視覺、AGENTS.md（檔案表、規則 7）、ROADMAP。
+
+**怎樣測試**（本機示範模式，1280×800）
+- 計算樣式比較（試行檔案 vs 合併後的 style.css）：
+  - 9 個畫面（設計室、主角泡泡、規則卡、比較版本、試玩、結果、作品平台、魔塔設計室、魔塔試玩），每個元素 33 個計算樣式：0 個不同。
+  - 另外用每一條選擇器砌合成元素（427 個，加 377 個同一元素上的類別組合；hover／disabled／focus 用類別代替），比較兩邊的計算樣式：只剩 4 個 app 裏不會出現的類別組合。
+- 發現：之前在瀏覽器面板看到的 cyber 試行版，數字和標籤沒有用等寬字（面板用了舊的 CSS）；按試行檔案本身是有等寬字的，所以現在發佈的版本有（D-041 本來的設計）。
+- `npm run build`、`npm run check:i18n` 成功；沒有 console 錯誤。
+- 測試後還原：試玩記錄 0 次、GG 仔對話清空、規則卡 0 張、設計版本 v1。
+
+**已知問題**
+- 未測：登入畫面（只在雲端模式）、比較版本有兩個版本、窄螢幕、鍵盤 focus 的樣子。
+- 等寬字只用系統字（Cascadia Mono／Consolas），沒有載入網上字型。
+
+**下一步**
+- 擁有人在網上版看一次；如果要調整（例如黃色用得太多），改 `src/style.css` 頂部的變數。
+
+## 2026-12-12 — Claude：第二個試行樣式 Cyber Brutalism，可以和淺色極簡切換（D-041，未發佈）
+
+**做了甚麼**
+- 擁有人想試 Cyber Brutalism。為了可以比較，沒有覆蓋 D-040：
+  - 新 `src/ui/look.js`：`applyLook()` 讀 `?ui=minimal|cyber`，記在 localStorage `ggedu.look`（預設 minimal），設定 `<html data-ui>`；`uiBg()` 讀目前樣式的 `--bg`。
+  - `src/main.js` 開始時呼叫 `applyLook()`；`index.html` 多載入 `src/ui-cyber.css`。
+  - `EndScene`、`PlatformScene`、`LoginScene` 的背景改用 `uiBg()`（取代 D-040 的 `UI_BG` 常數）。
+  - `src/style.css`：新變數 `--sel-ink`（選中項目的文字色）、`--mono`；選中的規則改用 `--sel-ink`（minimal 外觀不變）。
+- 新 `src/ui-cyber.css`：全部規則限定 `html[data-ui="cyber"]`（見 DECISIONS D-041）。
+- DECISIONS D-041、ROADMAP、AGENTS.md（檔案表）。
+
+**怎樣測試**（本機示範模式，`?ui=cyber`，824×560 和 800×640）
+- 設計室（2D 平台）、主角設定泡泡、規則卡（加一張再刪除）、試玩 HUD 和提示、結果畫面、作品平台、魔塔設計室和試玩、GG 仔（示範對話）、教師面板。
+- 中文和英文的頂部工具列、底部物件列都沒有溢出。
+- `?ui=minimal` 切回淺色極簡：頁面 `#f4f4f2`、主要按鈕黑色、圓角 4px，和 D-040 一樣。
+- `npm run build`、`npm run check:i18n` 成功；沒有新的 console 錯誤（只有改檔中途一次舊載入的錯誤）。
+- 測試後還原：試玩記錄 0 次、GG 仔對話清空、中文；這個瀏覽器記住 cyber，方便擁有人看。
+
+**已知問題**
+- 未測：登入畫面、比較版本有兩個版本、窄螢幕、鍵盤 focus 的樣子。
+- 等寬字只用系統字（Cascadia Mono／Consolas），沒有載入網上字型；中文仍用系統中文字型。
+
+**下一步**
+- 擁有人比較兩個樣式，揀一個（或還原 dark）；之後刪走另一個和 `look.js` 切換，再 commit／發佈。
+
+## 2026-12-12 — Claude：外層介面改為淺色極簡（D-040，試行，未發佈）
+
+**做了甚麼**
+- 擁有人覺得介面「AI 味很重」，想試 minimalism，揀了淺色（見 DECISIONS D-040）。
+- `src/style.css`：新的 CSS 變數（淺灰頁面、白色面板、近黑文字、`--sel` 灰色選中、`--r` 4px／`--r-2` 8px）；拿走所有陰影、發光、藥丸形、淡色填充和青綠／紫／琥珀強調色；頂部工具列按鈕平時沒有框；遊戲畫面加 1px 外框（淺色畫面也看得到邊）；GG 仔回覆改為普通文字、模式按鈕只有文字；提示和警告改為左邊一條色線。
+- `src/scenes/PlayScene.js` 新增 `UI_BG`；`EndScene`、`PlatformScene`、`LoginScene` 用它做背景（設計和試玩畫面不變）。（D-041 改為 `src/ui/look.js` 的 `uiBg()`。）
+- DECISIONS D-040（D-025 的外層介面部分由它取代）、DESIGN_SPEC §視覺、AGENTS.md。
+
+**怎樣測試**（本機示範模式，1440×860、824×560、800×640）
+- 設計室（2D 平台）：頂部工具列、底部物件列、世界標籤、主角設定泡泡、規則卡面板（加一張再刪除）、比較版本（空白狀態）。
+- 試玩 HUD、提示、試玩列；結果畫面（GAME OVER、路線地圖、按鈕）。
+- 作品平台；魔塔設計室和魔塔試玩（兩邊白色面板、寶物效果文字在白底上看得清楚）。
+- GG 仔面板（放入一段示範對話：問我、幫我改、改動清單、【要驗證嘅假設】）；教師面板。
+- 英文介面：頂部工具列沒有溢出。沒有 console 錯誤；`npm run build`、`npm run check:i18n` 成功。
+- 測試後還原：試玩記錄 0 次、GG 仔對話清空、中文、2D 平台模式。
+
+**已知問題**
+- 未測：登入畫面（只在雲端模式出現）、比較版本有兩個版本時的畫面、窄螢幕（< 1000px）。
+- 遊戲內 Phaser 畫的東西（選取框、路線顏色、尖刺／怪物）不變，仍是原本的顏色。
+
+**下一步**
+- 擁有人看過，決定保留、調整或還原；決定後才 commit／發佈（AGENTS 規則 12 的例外：這是試行）。
+
 ## 2026-12-11 — Claude：GG 仔「幫我改」每次只改一項，改完寫出或反問要驗證的假設（D-039）
 
 **做了甚麼**
