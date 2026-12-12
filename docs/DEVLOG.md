@@ -13,6 +13,21 @@
 
 ---
 
+## 2026-12-13 — Claude：雲端重新部署 G-Bot（ggzai 第 6 版）
+
+**做了甚麼**
+- 擁有人：「Redeploy ggzai」。執行 `npx supabase functions deploy ggzai --project-ref jcwwtuatkohoxcyhutig --no-verify-jwt --yes`（上載 `supabase/functions/ggzai/index.ts`、`_shared/ggzai.js`；沒有 Docker 也可以）。
+- 網上版 G-Bot 因此有：D-046「幫我改」可以放紅／藍／黃反應物、【介面】的反應物和「接觸」；D-050「問我」教練式回覆。不用改資料庫或 secrets。
+
+**怎樣測試**
+- `supabase functions list`：`ggzai` ACTIVE、第 6 版、`verify_jwt: false`。
+- 未登入的 POST 回覆 401（函數在運作，仍然拒絕未登入的人）。
+
+**已知問題**
+- 未用登入帳戶在網上版問過 G-Bot（Google 登入只可以在擁有人的 Chrome），所以網上回覆未確認（ROADMAP）。CLI 提示 `--project-ref` 將來會改為 `--remote`（現在仍可用）。
+
+---
+
 ## 2026-12-13 — Claude：「問我」改為教練（D-050）
 
 **做了甚麼**
@@ -28,7 +43,7 @@
 - 「我唔知可以整咩」：講地圖現況（未用規則卡）和可以試的方向；「加寶物做小目標」→ 說明已有 8 個，只可以搬位。
 - 改了三次指令（見 `agents/gg-zai.md` 2026-12-13 註）。最後一輪：沒有座標，多數回覆 0–1 個問號。
 - `npm run build`、`npm run check:i18n` 通過；測試後還原本機資料。
-- **未做**：雲端 `ggzai` 未重新部署（要擁有人同意），網上版 G-Bot 仍用舊指令；魔塔未測。
+- **未做**：魔塔未測。（雲端已在下一條部署。）
 
 ---
 
