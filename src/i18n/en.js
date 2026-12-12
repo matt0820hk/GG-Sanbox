@@ -874,4 +874,11 @@ export default {
   '你預計玩家會怎樣？寫一句你想驗證的預測，試玩後在「比較」對照數據。': 'What do you expect players to do? Write one prediction to test, then check it against the data in “Compare” after the playtests.',
   '用 G-Bot 的假設：{0}': 'Use G-Bot’s assumption: {0}',
   '略過': 'Skip',
+  // D-045: where the player felt it
+  '玩家點的地方': 'Where players pointed',
+  '哪裏最難？': 'Where was it hardest?',
+  '哪裏最好玩？': 'Where was it most fun?',
+  '哪裏太容易？': 'Where was it too easy?',
+  '{0}在下面的地圖點一下（最多 {1} 處，再點一下取消，可以不點）{2}': '{0} Tap the map below (up to {1} places; tap again to take one back; you can skip this){2}',
+  '：已點 {0} 處': ': {0} marked',
 };

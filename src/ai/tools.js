@@ -105,6 +105,15 @@ function vocabLines() {
   ];
 }
 
+// D-044 / D-045: what the player said they felt, and where they pointed on the map. They did not say why: working
+// that out is the student's job (G-Bot's 問我 rule 7 asks for it; agents/gg-zai.md).
+const FEEL_EN = { hard: 'too hard', ok: 'just right', easy: 'too easy' };
+function feelText(s, where) {
+  if (!FEEL_EN[s.feel]) return '';
+  const spots = (Array.isArray(s.feelSpots) ? s.feelSpots : []).map(where).join('; ');
+  return ` The player said it felt ${FEEL_EN[s.feel]}${spots ? ` and pointed at ${spots} (asked "${{ hard: 'where was it hardest', ok: 'where was it most fun', easy: 'where was it too easy' }[s.feel]}?")` : ''}; they did not say why.`;
+}
+
 const lastSession = (game) => {
   const me = state.design.designerId;
   const mine = loadSessions().filter((s) => (s.gameMode === 'tower' ? 'tower' : 'platform') === game && s.designerId === me);
@@ -118,7 +127,7 @@ function platformPlaytest() {
   const outcome = { clear: t('通關'), gameover: 'Game Over', restart: t('中途重來'), quit: t('中途離開') }[s.outcome] || s.outcome;
   const causes = Object.entries(s.deathCauses || {}).map(([c, n]) => `${CAUSE_LABELS[c] || c} ×${n}`).join(', ') || '—';
   return [
-    `Playtests so far: ${count}. Last one: design v${last.designVersion}, ${last.mode === 'peer' ? 'played by a classmate' : 'played by the student'}, result ${outcome}, time ${Math.round(s.totalTime)} s, deaths ${s.deaths} (causes: ${causes}), treasures ${s.maxTreasures}/8${s.furthestCol != null ? `, furthest column ${s.furthestCol}` : ''}${s.stops ? `, stopped to hesitate ${s.stops} times` : ''}.`,
+    `Playtests so far: ${count}. Last one: design v${last.designVersion}, ${last.mode === 'peer' ? 'played by a classmate' : 'played by the student'}, result ${outcome}, time ${Math.round(s.totalTime)} s, deaths ${s.deaths} (causes: ${causes}), treasures ${s.maxTreasures}/8${s.furthestCol != null ? `, furthest column ${s.furthestCol}` : ''}${s.stops ? `, stopped to hesitate ${s.stops} times` : ''}.${feelText(last, (p) => `column ${p.col} row ${p.row}`)}`,
   ];
 }
 
@@ -153,7 +162,7 @@ function towerPlaytest() {
   const outcome = { clear: t('通關'), restart: t('中途重來'), quit: t('中途離開') }[s.outcome] || s.outcome;
   const refused = Object.entries(s.refusedBy || {}).map(([k, n]) => `${monsterOf(cfg, k) ? monsterName(cfg, k) : k} ×${n}`).join(', ');
   return [
-    `Playtests so far: ${count}. Last one: design v${last.designVersion}, ${last.mode === 'peer' ? 'played by a classmate' : 'played by the student'}, result ${outcome}, time ${Math.round(s.totalTime)} s, highest floor ${s.topFloor}, fights ${s.fights}, could not win ${s.refused}${refused ? ` (${refused})` : ''}, doors opened ${s.doors}${s.hero ? `, hero at the end HP ${s.hero.hp} ATK ${s.hero.atk} DEF ${s.hero.def}` : ''}.`,
+    `Playtests so far: ${count}. Last one: design v${last.designVersion}, ${last.mode === 'peer' ? 'played by a classmate' : 'played by the student'}, result ${outcome}, time ${Math.round(s.totalTime)} s, highest floor ${s.topFloor}, fights ${s.fights}, could not win ${s.refused}${refused ? ` (${refused})` : ''}, doors opened ${s.doors}${s.hero ? `, hero at the end HP ${s.hero.hp} ATK ${s.hero.atk} DEF ${s.hero.def}` : ''}.${feelText(last, (p) => `${p.floor}F column ${p.col} row ${p.row}`)}`,
   ];
 }
 

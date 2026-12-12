@@ -470,6 +470,11 @@ body[data-layout="phone"]:is([data-screen="Play"], [data-screen="TowerPlay"]) #t
 .pred-k { font-weight: 700; }
 .pred-q { display: inline-flex; align-items: center; gap: 6px; }
 .pred-q .ai-tag, .pred-ai .ai-tag { flex: none; }
+.end-map-scroll { overflow-x: auto; }
+body[data-layout="phone"] .end-map-scroll > canvas { width: var(--nat-w) !important; max-width: none; } /* D-045: own size, scroll sideways */
+.end-spot-hint { margin: 8px 0 0; font: 700 13px/1.5 var(--cjk); color: var(--ink); }
+.end-spot-hint::before { content: "▼ "; }
+.end-map.spot-on, .tw-end-map.spot-on { cursor: crosshair; outline: 3px dashed var(--acc); outline-offset: 2px; }
 .end-feel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 0; }
 .end-feel-q { font: 700 15px var(--cjk); }
 .end-feel-btns { display: flex; gap: 8px; }
@@ -528,6 +533,7 @@ body[data-layout="phone"]:is([data-screen="Play"], [data-screen="TowerPlay"]) #t
 .lg-door { background: #3ccf91; }
 .lg-route { width: 18px; height: 3px; background: linear-gradient(90deg, #4fd1c5, #b48cff, #ff9f43); }
 .lg-stop { border: 2px solid var(--ink); border-radius: 50%; }
+.lg-spot { width: 11px; height: 11px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); } /* D-045: where a player pointed */
 .tw-lg-x { color: #d93a3c; font-weight: 800; width: auto; height: auto; line-height: 1; }
 .tw-end-card .end-causes { margin-top: 10px; }
 /* the actions stay in view under the receipt while it scrolls */

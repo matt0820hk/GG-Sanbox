@@ -4,6 +4,7 @@
 
 import { SIZE, isMonsterChar, monsterOf } from './design.js';
 import { findStops } from '../route.js';
+import { drawPin } from '../ui/mapCanvas.js';
 import { t } from '../i18n.js';
 
 const DPR = 2;
@@ -61,6 +62,8 @@ export function towerRunData(session) {
     stops: segments.flatMap((s) => findStops(s.points).map((p) => ({ ...p, floor: s.floor || 1 }))),
     refused: (session.events || []).filter((e) => e.type === 'fight_refused'),
     fights: (session.events || []).filter((e) => e.type === 'fight'),
+    // where the player pointed on the result screen (D-045): [{ floor, col, row }]
+    spots: (Array.isArray(session.feelSpots) ? session.feelSpots : []).filter((p) => p && Number.isInteger(p.floor) && Number.isInteger(p.col) && Number.isInteger(p.row)).slice(0, 3),
     endT: Math.max(0, ...segments.map((s) => s.points[s.points.length - 1][0])),
   };
 }
@@ -176,6 +179,13 @@ export function drawTower(canvas, { levels, config = null, scale, perRow = 5, ga
           ctx.fill();
         }
       }
+    }
+  }
+  // where players pointed (D-045)
+  for (const run of runs) {
+    for (const p of run.spots || []) {
+      const m = cell(p.floor, p.col, p.row);
+      if (m) drawPin(ctx, m.x, m.y, Math.max(10, scale * 1.1), run.color || '#ffffff');
     }
   }
   // changed cells

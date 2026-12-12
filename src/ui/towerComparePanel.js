@@ -177,6 +177,7 @@ export function createTowerComparePanel({ owner, designerId, onClose, extraSessi
         h('span', { class: 'lg cmp-hl' }), t('改動的位置'),
         h('span', { class: 'lg lg-stop' }), t('停留 {0} 秒以上', STOP_SECONDS),
         h('span', { class: 'lg tw-lg-x' }, '×'), t('打不過'),
+        h('span', { class: 'lg lg-spot' }), t('玩家點的地方'),
         h('span', { class: 'muted cmp-note' }, few ? t('試玩次數少（少於 2 次），數據只作參考。') : t('括號內是較新版本與較早版本的差距。')),
       ),
     );

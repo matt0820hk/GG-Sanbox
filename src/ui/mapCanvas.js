@@ -8,6 +8,28 @@ import { routeSegments, findStops } from '../route.js';
 export const LIFE_COLORS = ['#4fd1c5', '#b48cff', '#ff9f43', '#7ee081', '#ff6fb5']; // one per life, cycling
 const DPR = 2;
 
+/** Cells the player pointed at on the result screen (「哪裏最難？」, D-045): session.feelSpots, at most FEEL_SPOTS_MAX. */
+export const FEEL_SPOTS_MAX = 3;
+export const feelSpotsOf = (session) =>
+  (Array.isArray(session.feelSpots) ? session.feelSpots : []).filter((p) => p && Number.isInteger(p.col) && Number.isInteger(p.row)).slice(0, FEEL_SPOTS_MAX);
+
+/** A pin whose tip is at (x, y): where a player pointed (D-045). Shape, not colour, tells it from stops and deaths. */
+export function drawPin(ctx, x, y, size, color = '#ffffff') {
+  const w = size;
+  const hgt = size * 1.15;
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#0b0e15';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y - hgt);
+  ctx.lineTo(x + w / 2, y - hgt);
+  ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
 /** Create a canvas sized for the stage at `scale` game pixels per tile. */
 export function createMapCanvas(rows, scale, className = 'map-canvas') {
   const lvl = parseLevel(rows);
@@ -27,6 +49,7 @@ export function runData(session) {
     segments,
     deaths: (session.events || []).filter((e) => e.type === 'death'),
     stops: segments.flatMap((s) => findStops(s.points)),
+    spots: feelSpotsOf(session), // D-045
     endT: Math.max(0, ...segments.map((s) => s.points[s.points.length - 1][0])),
   };
 }
@@ -128,6 +151,8 @@ export function drawMap(canvas, { rows, scale, runs = [], tMax = Infinity, highl
       ctx.strokeRect(cx - d / 2, cy - d / 2, d, d);
     }
   }
+  // where players pointed (「哪裏最難？」 etc., D-045): not part of the replay, always shown
+  for (const run of runs) for (const p of run.spots || []) drawPin(ctx, (p.col + 0.5) * scale, (p.row + 0.5) * scale, Math.max(10, scale * 1.6), run.color || '#ffffff');
   for (const [hx, hy, color] of heads) {
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = color;

@@ -13,8 +13,8 @@ import { mount } from '../ui/shell.js';
 import { goButton } from '../ui/tabs.js';
 import { icon } from '../ui/icons.js';
 import { STOP_SECONDS } from '../route.js';
-import { createMapCanvas, drawMap, runData } from '../ui/mapCanvas.js';
-import { createTowerCanvas, drawTower, towerRunData } from '../tower/towerMap.js';
+import { createMapCanvas, drawMap, runData, FEEL_SPOTS_MAX, feelSpotsOf } from '../ui/mapCanvas.js';
+import { createTowerCanvas, drawTower, towerRunData, towerLayout } from '../tower/towerMap.js';
 import { kindName, normalizeTowerConfig } from '../tower/design.js';
 import { t } from '../i18n.js';
 
@@ -99,7 +99,7 @@ export class EndScene extends Phaser.Scene {
       this.feelRow(s),
       this.predictionNote(s),
       h('div', { class: 'end-map-head' }, h('span', { class: 'end-map-label' }, hasRoute ? t('路線及死亡地圖') : t('死亡地圖')), tools),
-      this.mapCanvas,
+      this.mapBox(),
       h(
         'div',
         { class: 'end-legend' },
@@ -108,6 +108,7 @@ export class EndScene extends Phaser.Scene {
         h('span', { class: 'lg lg-death' }), t('死亡 {0} 次', this.run.deaths.length),
         h('span', { class: 'lg lg-treasure' }), t('寶物'),
         h('span', { class: 'lg lg-door' }), t('出口門'),
+        h('span', { class: 'lg lg-spot' }), t('玩家點的地方'),
       ),
     );
     return card;
@@ -161,13 +162,14 @@ export class EndScene extends Phaser.Scene {
         this.timeLabel,
         this.run.segments.length ? h('button', { class: 'btn small', onclick: () => this.playRoute() }, h('span', { html: icon('player-play', 14) }), t('播放路線')) : null,
       ),
-      this.mapCanvas,
+      this.mapBox(),
       h(
         'div',
         { class: 'end-legend tw-legend' },
         h('span', { class: 'lg lg-route' }), t('路線'),
         h('span', { class: 'lg lg-stop' }), t('停留 {0} 秒以上 {1} 處', STOP_SECONDS, this.run.stops.length),
         h('span', { class: 'lg tw-lg-x' }, '×'), t('打不過'),
+        h('span', { class: 'lg lg-spot' }), t('玩家點的地方'),
       ),
     );
   }
@@ -184,22 +186,89 @@ export class EndScene extends Phaser.Scene {
       ['easy', t('太易')],
     ];
     const btns = opts.map(([v, label]) => h('button', { class: 'feel-btn', type: 'button', 'data-v': v, onclick: () => pick(v) }, label));
+    // D-045: then 「哪裏最難？」 — players often cannot say which mechanic made them feel so, but they can point at
+    // where; the designer works out the why. Tap the map below (up to 3 places; tap again to take one back).
+    const WHERE = { hard: () => t('哪裏最難？'), ok: () => t('哪裏最好玩？'), easy: () => t('哪裏太容易？') };
+    this.spotHint = h('p', { class: 'end-spot-hint', 'aria-live': 'polite' });
+    this.paintSpots = () => {
+      const n = feelSpotsOf(s).length;
+      this.spotHint.hidden = !s.feel;
+      if (s.feel) this.spotHint.textContent = t('{0}在下面的地圖點一下（最多 {1} 處，再點一下取消，可以不點）{2}', WHERE[s.feel](), FEEL_SPOTS_MAX, n ? t('：已點 {0} 處', n) : '');
+      this.mapCanvas.classList.toggle('spot-on', !!s.feel);
+    };
     const paint = () => {
       for (const b of btns) {
         const on = b.dataset.v === s.feel;
         b.classList.toggle('on', on);
         b.setAttribute('aria-pressed', String(on));
       }
+      this.paintSpots();
     };
     const pick = (v) => {
-      s.feel = v;
-      updateSession(s.id, { feel: v });
-      updateQueuedSession(s.id, { feel: v });
+      if (s.feel === v) return;
+      // the places answer the question of this feeling: a different feeling starts them again
+      const patch = { feel: v, feelSpots: [] };
+      Object.assign(s, patch);
+      this.saveRun(s, patch);
       paint();
     };
+    this.mapCanvas.addEventListener('click', (e) => this.tapMap(s, e));
     paint();
     const label = peer ? t('{0}，你玩起來覺得：', s.testerId) : t('玩起來覺得：');
-    return h('div', { class: 'end-feel', role: 'group', 'aria-label': label }, h('span', { class: 'end-feel-q' }, label), h('div', { class: 'end-feel-btns' }, btns));
+    return h(
+      'div',
+      { class: 'end-feel-wrap' },
+      h('div', { class: 'end-feel', role: 'group', 'aria-label': label }, h('span', { class: 'end-feel-q' }, label), h('div', { class: 'end-feel-btns' }, btns)),
+      this.spotHint,
+    );
+  }
+
+  /**
+   * The map in a box that scrolls sideways on the phone, where the map is shown at its own size: at the page's width
+   * a 2D column would be about 4 px, too small to see the route or to point at with a finger (D-045).
+   */
+  mapBox() {
+    this.mapCanvas.style.setProperty('--nat-w', this.mapCanvas.style.width);
+    return h('div', { class: 'end-map-scroll' }, this.mapCanvas);
+  }
+
+  /** Store an answer in this browser and in the waiting cloud upload. */
+  saveRun(s, patch) {
+    updateSession(s.id, patch);
+    updateQueuedSession(s.id, patch);
+  }
+
+  /** A tap on the result map after 「玩起來覺得」: add (or take back) a place, as a map cell (D-045). */
+  tapMap(s, e) {
+    if (!s.feel) return;
+    const c = this.mapCanvas;
+    const gx = ((e.clientX - c.getBoundingClientRect().left - c.clientLeft) * (c.width / 2)) / c.clientWidth;
+    const gy = ((e.clientY - c.getBoundingClientRect().top - c.clientTop) * (c.height / 2)) / c.clientHeight;
+    let spot = null;
+    if (this.tower) {
+      const n = Object.keys(this.levels).length;
+      const L = towerLayout(n, this.mapOpts);
+      for (let i = 0; i < n && !spot; i++) {
+        const o = L.origin(i);
+        if (gx >= o.x && gx < o.x + L.fw && gy >= o.y && gy < o.y + L.fw) spot = { floor: i + 1, col: Math.floor((gx - o.x) / this.mapOpts.scale), row: Math.floor((gy - o.y) / this.mapOpts.scale) };
+      }
+    } else {
+      const col = Math.floor(gx / MAP_SCALE);
+      const row = Math.floor(gy / MAP_SCALE);
+      if (row >= 0 && row < this.rows.length && col >= 0 && col < this.rows[0].length) spot = { col, row };
+    }
+    if (!spot) return;
+    const r = this.tower ? 1 : 2; // a tap this close to a place takes it back (2D cells are small)
+    const near = (p) => (p.floor || 0) === (spot.floor || 0) && Math.abs(p.col - spot.col) <= r && Math.abs(p.row - spot.row) <= r;
+    let spots = feelSpotsOf(s);
+    const i = spots.findIndex(near);
+    if (i >= 0) spots.splice(i, 1);
+    else spots = [...spots, spot].slice(-FEEL_SPOTS_MAX); // a 4th place replaces the oldest
+    s.feelSpots = spots;
+    this.run.spots = spots;
+    this.saveRun(s, { feelSpots: spots });
+    if (!this.replay) this.drawRoute(Infinity);
+    this.paintSpots();
   }
 
   /**
