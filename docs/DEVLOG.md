@@ -13,6 +13,24 @@
 
 ---
 
+## 2026-12-12 — Claude：雲端重新部署 G-Bot（ggzai）
+
+**做了甚麼**
+- 擁有人：「Redeploy ggzai」。執行 `npx supabase functions deploy ggzai --project-ref jcwwtuatkohoxcyhutig --no-verify-jwt --yes`（上載 `supabase/functions/ggzai/index.ts`、`_shared/ggzai.js`）。
+- 網上版 G-Bot 因此有：D-039 的示範／撤架和「只改一項」、D-043 的新名字、D-045「問我」第 7 條。不用改資料庫（老師的示範／撤架設定存在原有的 `app_settings`）。
+
+**怎樣測試**
+- `supabase functions list`：`ggzai` ACTIVE、第 5 版、`verify_jwt: false`。
+- 未登入的 POST 回覆 401 `{"error":"not_signed_in"}`（函數在運作，仍然拒絕未登入的人）。
+
+**已知問題**
+- 未用登入的帳戶在網上版問過 G-Bot（Google 登入只可以在擁有人的 Chrome），所以未確認網上的回覆用了新指令（ROADMAP）。
+
+**下一步**
+- 擁有人用老師帳戶登入網站，在「問我」講一句玩家的感受（例如「同學話太難」），看 G-Bot 是否只問問題；教師面板試示範／撤架。
+
+---
+
 ## 2026-12-12 — Claude：由感受推斷機制：地圖點「哪裏」＋ G-Bot 追問（D-045）
 
 **做了甚麼**
