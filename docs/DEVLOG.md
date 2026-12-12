@@ -13,6 +13,43 @@
 
 ---
 
+## 2026-12-12 — Claude：外層介面 v2 階段 B（iPad）、C（手機）和 §7 三項小功能（D-042，發佈）
+
+**做了甚麼**
+- 擁有人決定：「§7 3項都做。iPad 與手機版本都要完成」。
+- `index.html`：工作區加格位 `#mode-row`、`#tools`、`#game-cell`、`#side`、`#controls`、`#cover`；頁面加 `#tabbar`（手機分頁）、`#scrim`、`#sheet-host`；`viewport-fit=cover`。
+- `src/ui/shell.js`（重寫）：版面偵測（phone／tablet／desktop、直放／打橫、觸控）、`onLayout`、`setGameSize`、`layoutGame`（列改變後再算）、底部表單、GG 仔抽屜／整頁。
+- `src/ui/play.js`（新）：試玩 HUD 列、觸控掣按鈕。
+- `src/scenes/PlayScene.js`：◀ ▶ 跳、點遊戲畫面攻擊（第一次有 TAP 提示）、規則卡按鍵 ↓／Q／K（只在規則卡聽那個鍵時出現）；HUD 列改為 ✕／↻／數值／PLAY／貼紙。
+- `src/scenes/TowerPlayScene.js`：畫布只畫地圖（352×352），資料欄搬到 HTML；方向十字（按住連走）。
+- `src/scenes/EditScene.js`：數字鍵 1–0、游標讀數、各版面的工具列／動作列；手機：預設 1 格約 48px、兩指縮放、一指移動、小地圖、情境卡、底部表單；Ctrl＋滾輪縮放。
+- `src/scenes/TowerEditScene.js`：畫布只畫地圖，物件欄和側欄改為 HTML；數字鍵、讀數；手機底部表單。
+- `src/ui/rulesPanel.js`、`comparePanel.js`、`towerComparePanel.js`：改為不縮放的 HTML（手機用底部表單）。
+- `src/ui/tabs.js`：「已儲存」狀態、遊戲框讀數；`src/state.js`：儲存狀態；`src/telemetry.js`：`layout`、`input` 欄位。
+- `src/main.js`：手機分頁、平板 GG 仔按鈕、4 個觸控指標、`__ggedu.shell`；`src/ai/panel.js`：抽屜／整頁、遊戲和版本小牌；`src/scenes/PlatformScene.js`：手機語言切換。
+- `src/ui/icons.js`：加 chevron-right、caret 四個方向；`src/i18n/en.js`：新字串的英文。
+- `src/style.css`：工作區格線改寫；平板、手機、觸控掣、底部表單、分頁的樣式。
+- 文件：`UI_SPEC.md` §7、§9.2、§10；`DESIGN_SPEC.md` §5（`layout`、`input`）；`DECISIONS.md` D-042；`ROADMAP.md`；`AGENTS.md`（規則 7、檔案表）。
+
+**為甚麼**
+- 研究會在 iPad 和手機上用；舊介面在小螢幕字太小，沒有觸控掣。`input`／`layout` 讓分析時分得出用甚麼裝置和輸入。
+
+**怎樣測試**
+- `npm run build`、`npm run check:i18n`（沒有缺英文；「GG 仔」兩處是名稱，不用翻譯）。
+- 瀏覽器模擬：1280×800、1440×900、1180×820、1024×768、820×1180、390×844、844×390；AGENTS 測試 3（STAGE CLEAR、8 寶物）、4（拖放放置、拖回刪除）、6（TOWER CLEAR：戰鬥 1、打不過 1、門 2）。
+- 合成觸控事件：◀ ▶ 跳（記錄 `input: 'touch'`、`layout: 'tablet'`）、方向十字按住連走、兩指縮放（×4.0 → ×1.2）、一指移動畫面、點選物件 → 情境卡 → 設定（底部表單）、規則卡和比較版本底部表單、手機分頁、GG 仔抽屜和整頁。
+- 測試後還原本機資料。
+
+**已知問題**
+- 沒有真機測試（iPad Safari、iPhone Safari、Android Chrome）：拖放、長按、捲動和縮放的手感要在真機確認。
+- 手機直放的 2D 遊戲畫面約 205px 高（保持 960:544）。
+- 平板直放的 2D 設計室，遊戲畫面上面有空位（關卡只有 17 行）。
+
+**下一步**
+- 擁有人或老師用真 iPad 和手機做 `UI_SPEC.md` §9 的測試，回報不順手的地方。
+
+---
+
 ## 2026-12-12 — Claude：外層介面 v2 階段 A（電腦版）實作（D-042，發佈）
 
 **做了甚麼**

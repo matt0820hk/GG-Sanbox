@@ -13,14 +13,15 @@ import { SIZE, BOSS, DOORS, KEYS, ITEMS, COLOR_NAME, NAMES, fight, findAll, find
 import { fightText } from '../tower/ui.js';
 import { TOWER_SPRITE, monsterSprite } from '../textures.js';
 import { h, addToOverlay, clearOverlay, toast } from '../ui/overlay.js';
-import { mount } from '../ui/shell.js';
+import { mount, setGameSize, onLayout, isTouch, clearShell } from '../ui/shell.js';
+import { playBar, padButton, guardTouches } from '../ui/play.js';
 import { icon } from '../ui/icons.js';
 import { BG_COLOR } from './PlayScene.js';
 import { t } from '../i18n.js';
 
 const CELL = 32;
-const VIEW_CELL = 40;
-const BOARD = { x: 260, y: 52, size: SIZE * VIEW_CELL };
+const VIEW_CELL = 32; // the canvas is the floor (352 × 352 game pixels); the panels are HTML around it (UI v2, D-042)
+const BOARD = { x: 0, y: 0, size: SIZE * VIEW_CELL };
 const STEP_MS = 90; // one cell
 const FIRST_REPEAT = 230; // hold a key: first repeat after this, then every REPEAT ms
 const REPEAT = 120;
@@ -52,7 +53,9 @@ export class TowerPlayScene extends Phaser.Scene {
     this.repeatAt = 0;
     this.sprites = new Map(); // "col,row" → sprite (objects on the current floor)
     this.images = [];
+    this.held = null; // touch D-pad: the direction held [dx, dy]
 
+    setGameSize(BOARD.size, BOARD.size);
     const cam = this.cameras.main;
     cam.setViewport(BOARD.x, BOARD.y, BOARD.size, BOARD.size);
     cam.setZoom(VIEW_CELL / CELL);
@@ -75,7 +78,15 @@ export class TowerPlayScene extends Phaser.Scene {
     const peer = this.run.mode === 'peer';
     this.keys.r.on('down', () => !peer && !this.ended && restartRun(this.game));
     this.keys.e.on('down', () => !this.ended && this.leave());
-    this.events.once('shutdown', () => clearOverlay('TowerPlay'));
+    const offLayout = onLayout(() => {
+      clearShell('TowerPlay', ['hud', 'controls']);
+      this.buildBar();
+      this.refreshPanels();
+    });
+    this.events.once('shutdown', () => {
+      offLayout();
+      clearOverlay('TowerPlay');
+    });
 
     this.telemetry.log('level_start', { level: 1 });
     this.telemetry.log('floor_enter', { floor: this.hero.floor, from: 'start' });
@@ -156,31 +167,50 @@ export class TowerPlayScene extends Phaser.Scene {
     setTimeout(() => el.remove(), 700);
   }
 
-  // ---------- HUD (left), monster list (right), damage labels (on the map) ----------
+  // ---------- HUD bar (top), hero panel (left / tools slot), monster list (right / side slot), labels on the map ----------
 
   buildPanels() {
     this.hudEl = h('div', { class: 'tw-hud', 'aria-live': 'off' });
     this.infoEl = h('div', { class: 'tw-info' });
     this.predEl = h('div', { class: 'tw-preds' });
-    addToOverlay(this.hudEl, 'TowerPlay');
-    addToOverlay(this.infoEl, 'TowerPlay');
+    mount('tools', this.hudEl, 'TowerPlay');
+    mount('side', this.infoEl, 'TowerPlay');
     addToOverlay(this.predEl, 'TowerPlay');
+    this.buildBar();
+  }
+
+  /** The bar above the game (UI v2, D-042) and, on touch screens, the D-pad. */
+  buildBar() {
     const peer = this.run.mode === 'peer';
-    // the bar above the game (UI v2, D-042); the hero and monster panels stay on the game
-    const bar = h(
-      'div',
-      { class: 'hud-bar' },
-      h('span', { class: 'hud-title' }, t('魔塔')),
-      h('span', { class: 'flex' }),
+    const sticker = this.run.platformEntry ? t('作品平台・{0} 的作品', this.telemetry.session.designerId) : peer ? t('同學試玩・{0}', state.testerId) : t('自己試');
+    const title = h('span', { class: 'hud-title' }, t('魔塔'));
+    mount('hud', playBar({ peer, stats: title, sticker, onBack: () => !this.ended && this.leave(), onRestart: () => restartRun(this.game) }), 'TowerPlay');
+    if (isTouch()) mount('controls', this.buildDpad(), 'TowerPlay');
+  }
+
+  /** Touch D-pad (UI_SPEC §5.2): a press = one step, holding it repeats (the same as holding an arrow key). */
+  buildDpad() {
+    const dir = (cls, ic, label, dx, dy) =>
+      padButton({
+        cls: `dpad-${cls}`,
+        content: h('span', { html: icon(ic, 40) }),
+        label,
+        onDown: () => {
+          this.telemetry.usedTouch();
+          this.queued = [dx, dy];
+          this.held = [dx, dy];
+        },
+        onUp: () => {
+          if (this.held && this.held[0] === dx && this.held[1] === dy) this.held = null;
+        },
+      });
+    return guardTouches(
       h(
-        'span',
-        { class: `stk${peer ? ' dk' : ''}` },
-        this.run.platformEntry ? t('作品平台・{0} 的作品', this.telemetry.session.designerId) : peer ? t('同學試玩・{0}', state.testerId) : t('自己試'),
+        'div',
+        { class: 'tc tc-tower' },
+        h('div', { class: 'dpad' }, dir('up', 'caret-up', t('向上'), 0, -1), dir('left', 'caret-left', t('向左'), -1, 0), dir('right', 'caret-right', t('向右'), 1, 0), dir('down', 'caret-down', t('向下'), 0, 1)),
       ),
-      peer ? null : h('button', { class: 'btn', onclick: () => restartRun(this.game) }, h('span', { html: icon('refresh', 18) }), t('重新開始（R）')),
-      h('button', { class: 'btn', onclick: () => !this.ended && this.leave() }, h('span', { html: icon('pencil', 18) }), peer ? t('結束試玩（E）') : t('回到設計（E）')),
     );
-    mount('hud', bar, 'TowerPlay');
   }
 
   refreshPanels() {
@@ -197,7 +227,7 @@ export class TowerPlayScene extends Phaser.Scene {
       key('b'),
       key('r'),
       h('div', { class: 'tw-goal' }, h('span', { html: icon(this.cfg.game.goal === 'boss' ? 'crown' : 'door-exit', 16) }), this.cfg.game.goal === 'boss' ? t('目標：打倒魔王') : t('目標：到出口')),
-      h('p', { class: 'tw-hint muted' }, t('方向鍵或 WASD 移動。碰到怪物自動戰鬥；打不過會停下來。碰到門會用同色鑰匙打開。')),
+      h('p', { class: 'tw-hint muted' }, isTouch() ? t('按方向掣移動。碰到怪物自動戰鬥；打不過會停下來。碰到門會用同色鑰匙打開。') : t('方向鍵或 WASD 移動。碰到怪物自動戰鬥；打不過會停下來。碰到門會用同色鑰匙打開。')),
     );
 
     // Monsters on this floor (a small "monster book"): stats, and the predicted HP loss if the designer turned it on.
@@ -285,6 +315,11 @@ export class TowerPlayScene extends Phaser.Scene {
       return;
     }
     if (time < this.repeatAt) return;
+    if (this.held) {
+      this.repeatAt = time + REPEAT;
+      this.step(this.held[0], this.held[1]);
+      return;
+    }
     for (const [a, b, dx, dy] of DIRS) {
       if (k[a].isDown || k[b].isDown) {
         this.repeatAt = time + REPEAT;

@@ -3,12 +3,13 @@
 // published design from the 作品平台): config (src/config.js), levels[1], rules. Every meaningful event goes to telemetry (src/telemetry.js) — that is the research data.
 
 import Phaser from 'phaser';
-import { state, restartRun, backToEdit } from '../state.js';
+import { state, restartRun, backToEdit, saveUi } from '../state.js';
 import { LEVEL_NAMES, TILE, parseLevel } from '../levels.js';
 import { createEnemy, updateEnemy } from '../enemies.js';
 import { RuleEngine, KIND_CODE } from '../rules/engine.js';
 import { h, addToOverlay, clearOverlay, toast } from '../ui/overlay.js';
-import { mount } from '../ui/shell.js';
+import { mount, setGameSize, onLayout, isTouch, clearShell } from '../ui/shell.js';
+import { playBar, padButton, guardTouches } from '../ui/play.js';
 import { icon } from '../ui/icons.js';
 import { t } from '../i18n.js';
 
@@ -75,6 +76,12 @@ export class PlayScene extends Phaser.Scene {
     this.sizeMsgAt = 0;
     this.pressed = new Set(); // rule keys pressed this frame ('jump', 'attack', 'down', 'q', 'k')
 
+    // touch controls (UI v2, D-042): held = ◀ ▶ 跳; taps = presses not read yet (jump and the rule-card keys)
+    this.touch = { left: false, right: false, jump: false, taps: new Set() };
+    this.tapAim = null; // where the last tap on the game was (touch attack aims there)
+
+    setGameSize(960, 544);
+    this.cameras.main.setViewport(0, 0, 960, 544);
     this.lvl = parseLevel(state.run.design.levels[this.level]);
     const W = this.lvl.width * TILE;
     const H = this.lvl.height * TILE;
@@ -95,7 +102,15 @@ export class PlayScene extends Phaser.Scene {
     );
     this.buildCrosshair();
     this.buildOverlay();
-    this.events.once('shutdown', () => clearOverlay('Play'));
+    const offLayout = onLayout(() => {
+      clearShell('Play', ['hud', 'controls']);
+      this.buildOverlay();
+      this.hudKey = '';
+    });
+    this.events.once('shutdown', () => {
+      offLayout();
+      clearOverlay('Play');
+    });
 
     this.levelStartedAt = this.telemetry.now();
     this.telemetry.log('level_start', { level: this.level });
@@ -280,24 +295,75 @@ export class PlayScene extends Phaser.Scene {
     this.hudKey = '';
   }
 
-  /** The HUD bar above the game (UI v2, D-042): values, who is playing, restart (self-test only), back to the editor. */
+  /** The HUD bar above the game (UI v2, D-042) and, on touch screens, the touch controls. */
   buildOverlay() {
     const peer = state.run.mode === 'peer';
-    const bar = h(
-      'div',
-      { class: 'hud-bar' },
-      this.hudEl,
-      h('span', { class: 'flex' }),
+    const sticker = state.run.platformEntry ? t('作品平台・{0} 的作品', this.telemetry.session.designerId) : peer ? t('同學試玩・{0}', state.testerId) : t('自己試');
+    // A peer playtest is a first impression: one attempt only, no restart.
+    mount('hud', playBar({ peer, stats: this.hudEl, sticker, onBack: () => backToEdit(this.game), onRestart: () => restartRun(this.game) }), 'Play');
+    if (isTouch()) mount('controls', this.buildTouchControls(), 'Play');
+  }
+
+  /**
+   * ◀ ▶ (hold), 跳 (hold = higher jump), a tap on the game = attack towards that point. The rule-card keys ↓ / Q / K
+   * get small buttons only when a rule card listens to them (「按下按鍵」).
+   */
+  buildTouchControls() {
+    const T = this.touch;
+    const used = () => this.telemetry.usedTouch();
+    const hold = (name, cls, ic, label) =>
+      padButton({
+        cls,
+        content: h('span', { html: icon(ic, 40) }),
+        label,
+        onDown: () => {
+          used();
+          T[name] = true;
+        },
+        onUp: () => (T[name] = false),
+      });
+    const ruleKeys = new Set();
+    for (const r of state.run.design.rules || []) if (r.enabled !== false) for (const c of r.if || []) if (c.id === 'press' && ['down', 'q', 'k'].includes(c.key)) ruleKeys.add(c.key);
+    const keyBtns = ['down', 'q', 'k']
+      .filter((k) => ruleKeys.has(k))
+      .map((k) =>
+        padButton({
+          cls: 'pad-key',
+          content: k === 'down' ? h('span', { html: icon('caret-down', 26) }) : k.toUpperCase(),
+          label: k === 'down' ? t('↓ 鍵') : t('{0} 鍵', k.toUpperCase()),
+          onDown: () => {
+            used();
+            T.taps.add(k);
+          },
+        }),
+      );
+    const jump = padButton({
+      cls: 'go jump',
+      content: h('b', {}, h('span', {}, t('跳'), h('small', {}, 'JUMP'))),
+      label: t('跳'),
+      onDown: () => {
+        used();
+        T.jump = true;
+        T.taps.add('jump');
+      },
+      onUp: () => (T.jump = false),
+    });
+    const aims = ['melee', 'shoot'].includes(this.attackMode());
+    this.tapCue = aims && !state.ui.seen.tapAttack ? h('div', { class: 'tapcue' }, h('b', {}, 'TAP'), t('點畫面＝向那裏攻擊')) : null;
+    return guardTouches(
       h(
-        'span',
-        { class: `stk${peer ? ' dk' : ''}` },
-        state.run.platformEntry ? t('作品平台・{0} 的作品', this.telemetry.session.designerId) : peer ? t('同學試玩・{0}', state.testerId) : t('自己試'),
+        'div',
+        { class: 'tc tc-2d' },
+        h('div', { class: 'tc-l' }, hold('left', '', 'caret-left', t('向左')), hold('right', '', 'caret-right', t('向右'))),
+        h('div', { class: 'tc-r' }, keyBtns.length ? h('div', { class: 'tc-keys' }, keyBtns) : null, this.tapCue, jump),
+        h('p', { class: 'tc-rotate' }, t('手機打橫，畫面會更大')),
       ),
-      // A peer playtest is a first impression: one attempt only, no restart.
-      peer ? null : h('button', { class: 'btn', onclick: () => restartRun(this.game) }, h('span', { html: icon('refresh', 18) }), t('重新開始（R）')),
-      h('button', { class: 'btn', onclick: () => backToEdit(this.game) }, h('span', { html: icon('pencil', 18) }), peer ? t('結束試玩（E）') : t('回到設計（E）')),
     );
-    mount('hud', bar, 'Play');
+  }
+
+  /** A touch-control press since the last frame (and forget it). */
+  takeTap(name) {
+    return this.touch.taps.delete(name);
   }
 
   // ---------- frame loop ----------
@@ -325,7 +391,19 @@ export class PlayScene extends Phaser.Scene {
     this.cursorNow = null;
     this.crosshair = this.add.image(0, 0, 'crosshair').setDepth(30).setVisible(false);
     this.input.on('pointerdown', (pointer) => {
-      if (pointer.button === 0) this.clickQueued = true;
+      if (pointer.button !== 0 || pointer.downElement !== this.game.canvas) return;
+      this.clickQueued = true;
+      // a tap (touch screens): attack towards the tapped point (UI v2 §5.2)
+      this.tapAim = pointer.wasTouch ? { x: pointer.x, y: pointer.y } : null;
+      if (pointer.wasTouch) {
+        this.telemetry.usedTouch();
+        if (this.tapCue && ['melee', 'shoot'].includes(this.attackMode())) {
+          this.tapCue.remove();
+          this.tapCue = null;
+          state.ui.seen.tapAttack = true;
+          saveUi();
+        }
+      }
     });
     this.input.on('gameout', () => (this.pointerIn = false));
     this.input.on('gameover', () => (this.pointerIn = true));
@@ -334,14 +412,15 @@ export class PlayScene extends Phaser.Scene {
 
   /** Where the mouse points, in world coordinates (the camera scrolls). */
   aimPoint() {
-    const pt = this.input.activePointer;
+    const pt = this.tapAim || this.input.activePointer;
     return this.cameras.main.getWorldPoint(pt.x, pt.y);
   }
 
   /** The crosshair replaces the mouse cursor while the protagonist has an attack that aims (近戰 / 射擊). */
   updateCrosshair() {
     const mode = this.attackMode();
-    const show = (mode === 'melee' || mode === 'shoot') && this.pointerIn;
+    // no crosshair on touch screens: a tap shows where
+    const show = (mode === 'melee' || mode === 'shoot') && this.pointerIn && !isTouch() && !this.input.activePointer.wasTouch;
     if (show) {
       const a = this.aimPoint();
       this.crosshair.setPosition(Math.round(a.x), Math.round(a.y));
@@ -370,11 +449,15 @@ export class PlayScene extends Phaser.Scene {
     this.pressed.clear();
     const clicked = this.clickQueued; // left mouse button since the last frame (a click while dead is dropped)
     this.clickQueued = false;
-    if (this.playerDead) return;
+    if (this.playerDead) {
+      this.touch.taps.clear(); // presses while dead are dropped too
+      return;
+    }
     const speed = this.moveSpeed();
     const jumpPower = this.jumpPower();
-    const left = k.left.isDown || k.a.isDown;
-    const right = k.right.isDown || k.d.isDown;
+    const T = this.touch;
+    const left = k.left.isDown || k.a.isDown || T.left;
+    const right = k.right.isDown || k.d.isDown || T.right;
     if (time > this.knockbackUntil) {
       if (left && !right) {
         p.setVelocityX(-speed);
@@ -393,16 +476,16 @@ export class PlayScene extends Phaser.Scene {
     if (!onGround) p.anims.play(`player-jump${look}`, true);
     else if (Math.abs(p.body.velocity.x) > 5) p.anims.play(`player-walk${look}`, true);
     else p.anims.play(`player-idle${look}`, true);
-    const jumpHeld = k.up.isDown || k.w.isDown || k.space.isDown;
+    const jumpHeld = k.up.isDown || k.w.isDown || k.space.isDown || T.jump;
     const JD = Phaser.Input.Keyboard.JustDown;
-    const jumpPressed = JD(k.up) || JD(k.w) || JD(k.space);
+    const jumpPressed = this.takeTap('jump') || JD(k.up) || JD(k.w) || JD(k.space);
     const attackPressed = clicked;
     // Keys a rule card can listen to (「按下按鍵」). JustDown is read once here, then shared via this.pressed.
     if (jumpPressed) this.pressed.add('jump');
     if (attackPressed) this.pressed.add('attack');
-    if (JD(k.down) || JD(k.s)) this.pressed.add('down');
-    if (JD(k.q)) this.pressed.add('q');
-    if (JD(k.k)) this.pressed.add('k');
+    if (this.takeTap('down') || JD(k.down) || JD(k.s)) this.pressed.add('down');
+    if (this.takeTap('q') || JD(k.q)) this.pressed.add('q');
+    if (this.takeTap('k') || JD(k.k)) this.pressed.add('k');
     if (jumpPressed && onGround) {
       p.setVelocityY(-jumpPower);
       this.rules.fire('jump');

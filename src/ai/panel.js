@@ -6,6 +6,7 @@
 
 import { state, saveUi, currentGameMode } from '../state.js';
 import { h } from '../ui/overlay.js';
+import { layout, setAiOpen, onAiOpen } from '../ui/shell.js';
 import { icon } from '../ui/icons.js';
 import { t } from '../i18n.js';
 import { sendMessage, turnsOf, clearChat, onChatChange, undoTurn, buildAllowed, refreshAiSettings, aiAvailable } from './client.js';
@@ -13,7 +14,7 @@ import { sendMessage, turnsOf, clearChat, onChatChange, undoTurn, buildAllowed, 
 const MAX_TEXT = 500;
 
 // GG 仔's face (UI v2, D-042): original 16 × 16 pixel art in the page's ink and secondary colours.
-const GG_FACE = (size) =>
+export const GG_FACE = (size) =>
   `<svg class="gg-face" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">` +
   '<rect x="7" y="0" width="2" height="3" fill="#12171d"/><rect x="6" y="0" width="4" height="1" fill="#dce7f0"/>' +
   '<rect x="1" y="3" width="14" height="12" fill="#12171d"/><rect x="2" y="4" width="12" height="9" fill="#dce7f0"/>' +
@@ -61,11 +62,21 @@ export function buildAiPanel(root, game) {
   let busy = null; // { controller, status }
 
   const setOpen = (open) => {
+    // tablet / phone (UI v2, D-042): GG 仔 is a drawer / a page of its own; 收起 closes it
+    if (layout() !== 'desktop') {
+      if (!open) setAiOpen(false);
+      return;
+    }
     state.ui.aiOpen = open;
     saveUi();
     root.classList.toggle('collapsed', !open);
     render();
   };
+  onAiOpen((open) => {
+    if (!open) return;
+    render();
+    if (!input.disabled && layout() === 'tablet') input.focus();
+  });
 
   const modeBtns = Object.entries(MODES).map(([k, m]) =>
     h('button', { class: 'ai-mode', role: 'tab', 'data-mode': k, onclick: () => setMode(k) }, h('span', { class: 'ai-ico', html: icon(m.icon, 16) }), m.label()),
@@ -85,12 +96,14 @@ export function buildAiPanel(root, game) {
     }
   });
 
+  let ctx = null;
   const head = h(
     'header',
     { class: 'ai-head' },
     h('span', { class: 'ai-title' }, h('span', { class: 'ai-ico', html: GG_FACE(30) }), 'GG 仔', h('span', { class: 'ai-tag', title: t('GG 仔是 AI') }, 'AI')),
     h('button', { class: 'ai-icon-btn', title: t('新對話'), 'aria-label': t('新對話'), html: icon('message-plus', 18), onclick: () => !busy && clearChat(currentGameMode()) }),
-    h('button', { class: 'ai-icon-btn', title: t('收起'), 'aria-label': t('收起 GG 仔'), html: icon('layout-sidebar-right-collapse', 18), onclick: () => setOpen(false) }),
+    (ctx = h('span', { class: 'stk ai-ctx' })), // which game and version GG 仔 is talking about (phone, UI_SPEC §5.3)
+    h('button', { class: 'ai-icon-btn', title: t('收起'), 'aria-label': t('收起 GG 仔'), html: `<span class="ico-desk">${icon('layout-sidebar-right-collapse', 18)}</span><span class="ico-x">${icon('x', 22)}</span>`, onclick: () => setOpen(false) }),
   );
   const tab = h('button', { class: 'ai-tab', 'aria-label': t('打開 GG 仔'), onclick: () => setOpen(true) }, h('span', { class: 'ai-ico', html: GG_FACE(30) }), h('span', { class: 'ai-tab-text' }, 'GG 仔'));
   const body = h(
@@ -189,6 +202,8 @@ export function buildAiPanel(root, game) {
   }
 
   function render() {
+    const gm = currentGameMode();
+    ctx.textContent = `${gm === 'tower' ? t('魔塔') : '2D'}${t('・')}v${(gm === 'tower' ? state.tower : state.design).version}`;
     const allowBuild = buildAllowed() && screen.build !== false;
     if (mode === 'build' && !allowBuild) mode = 'ask';
     for (const b of modeBtns) {

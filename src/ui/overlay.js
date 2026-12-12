@@ -12,11 +12,14 @@ import { mount, clearShell } from './shell.js';
 let layer = null;
 let scale = 1;
 let toastTimer = null;
+let theGame = null;
 
-export const GAME_W = 960;
-export const GAME_H = 544;
+/** The game's current size in game pixels (960 × 544 for 2D 平台, 352 × 352 for 魔塔). */
+export const gameW = () => (theGame ? theGame.scale.width : 960);
+export const gameH = () => (theGame ? theGame.scale.height : 544);
 
 export function initOverlay(game) {
+  theGame = game;
   const host = document.getElementById('game');
   host.style.position = 'relative';
   layer = document.createElement('div');
@@ -28,7 +31,9 @@ export function initOverlay(game) {
     const hr = host.getBoundingClientRect();
     const cr = c.getBoundingClientRect();
     if (!cr.width) return;
-    scale = cr.width / GAME_W;
+    scale = cr.width / gameW();
+    layer.style.width = `${gameW()}px`;
+    layer.style.height = `${gameH()}px`;
     layer.style.left = `${cr.left - hr.left}px`;
     layer.style.top = `${cr.top - hr.top}px`;
     layer.style.transform = `scale(${scale})`;
@@ -48,11 +53,38 @@ export function overlayScale() {
   return scale || 1;
 }
 
-/** Convert a browser pointer position (clientX/Y) to game pixels (0–960, 0–544). */
+/** Convert a browser pointer position (clientX/Y) to game pixels (0–gameW, 0–gameH). */
 export function clientToGame(clientX, clientY) {
   const r = layer.getBoundingClientRect();
-  const s = r.width / GAME_W;
+  const s = r.width / gameW() || 1;
   return { gx: (clientX - r.left) / s, gy: (clientY - r.top) / s };
+}
+
+/** Convert game pixels to a browser position (clientX/Y). */
+export function gameToClient(gx, gy) {
+  const r = layer.getBoundingClientRect();
+  const s = r.width / gameW() || 1;
+  return { x: r.left + gx * s, y: r.top + gy * s };
+}
+
+/**
+ * Place a settings bubble (an overlay element counter-scaled by --inv, so its CSS size is its offset size) next to an
+ * anchor given in browser pixels { left, right, top, bottom }: on the right if it fits, else on the left; kept inside
+ * the stage. Positions are written in game pixels (the overlay's coordinates).
+ */
+export function placeBubble(el, anchor, gap = 14) {
+  const stage = document.getElementById('stage').getBoundingClientRect();
+  const r = layer.getBoundingClientRect();
+  const s = r.width / gameW() || 1;
+  const w = el.offsetWidth || 320;
+  const hgt = el.offsetHeight || 220;
+  let x = anchor.right + gap;
+  if (x + w > stage.right - 6) x = anchor.left - gap - w;
+  x = Math.max(stage.left + 6, Math.min(x, stage.right - 6 - w));
+  const mid = (anchor.top + anchor.bottom) / 2;
+  let y = Math.max(stage.top + 6, Math.min(mid - hgt / 2, stage.bottom - 6 - hgt));
+  el.style.left = `${(x - r.left) / s}px`;
+  el.style.top = `${(y - r.top) / s}px`;
 }
 
 /** Tiny DOM builder: h('button', { class: 'x', onclick }, 'text', childNode) */

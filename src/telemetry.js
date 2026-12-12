@@ -21,7 +21,7 @@ function makeId() {
 }
 
 export class Telemetry {
-  constructor({ gameMode, designVersion, designerId, testerId, mode, startLevel, config, levels, rules, platformEntry }) {
+  constructor({ gameMode, designVersion, designerId, testerId, mode, startLevel, config, levels, rules, platformEntry, layout }) {
     this.session = {
       // v2 (2026-11-28): mode, startLevel, levels, outcome 'quit'. v3 (2026-11-29): rules in card format v2 (D-031).
       // v4 (2026-12-05): gameMode. 'tower' (魔塔, D-035): config = tower settings, levels = floors {1..n}, no rules,
@@ -48,11 +48,22 @@ export class Telemetry {
       events: [],
       route: { interval: ROUTE_INTERVAL, segments: [], truncated: false }, // v0.7: see src/route.js
       platformEntry: platformEntry || null, // v0.10: id of the 作品平台 design that was played (null = played on the designer's computer)
+      // Added 2026-12-12 (UI v2 phases B/C, D-042; additions only, still schema 5 — records before this date have neither):
+      // layout = the screen layout when the run started ('desktop' | 'tablet' | 'phone');
+      // input = 'touch' if the on-screen controls or a tap on the game were used in this run, else 'keyboard'
+      // (keyboard and mouse). See docs/DESIGN_SPEC.md §5.
+      layout: layout || 'desktop',
+      input: 'keyboard',
     };
     this.t0 = performance.now();
     this.ended = false;
     this.routeSeg = null;
     this.routePoints = 0;
+  }
+
+  /** The player used the on-screen touch controls (or tapped the game) in this run. */
+  usedTouch() {
+    if (!this.ended) this.session.input = 'touch';
   }
 
   // ---------- route (one segment per life) ----------

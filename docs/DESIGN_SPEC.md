@@ -145,6 +145,7 @@ v0.6–v0.8 的舊格式（`when` / `if` / `then` 各一個）在載入設計和
 
 - schema 4（v0.12）：加 `gameMode`（'platform'｜'tower'）。
 - **schema 5（v0.13）**：加 `lang`（試玩時的介面語言，'zh'｜'en'）；魔塔的怪物改為學生設計的種類（§8.6）。平台記錄的其他欄位不變。
+- 2026-12-12（介面 v2 階段 B／C，D-042）：兩種遊戲都加 `layout`（試玩開始時的版面，'desktop'｜'tablet'｜'phone'）和 `input`（'keyboard'；這次試玩用過觸控掣或點遊戲畫面就變成 'touch'）。只是新增欄位，`schema` 仍是 5；舊記錄沒有這兩個欄位，分析時當作 'desktop'／'keyboard'。
 
 ```
 session = {
@@ -156,6 +157,8 @@ session = {
              furthestCol, highestRow, stops },         // v0.7；沒有路線時為 null
   events: [ { t, type, ...fields } ],  // t = 秒（由試玩開始計）
   platformEntry: null | '<作品 id>',                   // v0.10：在作品平台試玩別人的作品時，該作品的 id
+  layout: 'desktop' | 'tablet' | 'phone',              // 2026-12-12（D-042）：試玩開始時的版面
+  input: 'keyboard' | 'touch',                         // 2026-12-12（D-042）：用過觸控掣或點遊戲畫面＝'touch'
   feedback: '…',                                       // v0.10 才有：作品平台試玩後的一句意見。v0.11 起改為留言（雲端表 comments，不在 session 內）
   route: {                                             // v0.7：路線記錄
     interval: 0.2,                                     // 移動時最多每 0.2 秒一點

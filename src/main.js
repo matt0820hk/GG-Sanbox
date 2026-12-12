@@ -8,16 +8,17 @@ import { LoginScene } from './scenes/LoginScene.js';
 import { TowerEditScene } from './scenes/TowerEditScene.js';
 import { TowerPlayScene } from './scenes/TowerPlayScene.js';
 import { queueSession, flushOutbox } from './platform/store.js';
-import { initOverlay } from './ui/overlay.js';
-import { initShell, setScreen } from './ui/shell.js';
+import { initOverlay, h } from './ui/overlay.js';
+import { initShell, setScreen, setAiOpen, onAiOpen, setTouch, layout } from './ui/shell.js';
+import { icon } from './ui/icons.js';
 import { buildTeacherPanel } from './ui/teacherPanel.js';
-import { state, startPlay, backToEdit, restartRun } from './state.js';
+import { state, startPlay, backToEdit, restartRun, switchTab } from './state.js';
 import * as levels from './levels.js';
 import * as design from './design/ops.js';
 import * as tower from './tower/ops.js';
 import { t } from './i18n.js';
 import { langSwitch } from './ui/tabs.js';
-import { buildAiPanel } from './ai/panel.js';
+import { buildAiPanel, GG_FACE } from './ai/panel.js';
 
 function boot() {
   const game = new Phaser.Game({
@@ -32,6 +33,8 @@ function boot() {
       arcade: { gravity: { x: 0, y: 1200 }, debug: false },
     },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    // touch screens: ◀ / ▶ / 跳 held while another finger taps the game (attack) or two fingers zoom the editor
+    input: { activePointers: 4 },
     scene: [BootScene, LoginScene, EditScene, PlayScene, EndScene, PlatformScene, TowerEditScene, TowerPlayScene],
   });
 
@@ -62,8 +65,38 @@ function boot() {
     Login: () => ({ word: 'LOGIN', name: t('登入'), game: false }),
   };
   const playName = () => (state.run && state.run.platformEntry ? t('作品平台') : state.run && state.run.mode === 'peer' ? t('同學試玩') : t('自己試'));
-  // GG 仔 (D-038): the AI partner, in its own column right of the game.
+  // GG 仔 (D-038): the AI partner, in its own column right of the game (desktop), a drawer opened from the top rail
+  // (tablet) or a page of its own from the tab bar (phone).
   const ai = buildAiPanel(document.getElementById('ai'), game);
+  const aiBtn = h('button', { class: 'gg-btn', 'aria-label': t('打開 GG 仔'), onclick: () => setAiOpen(true) }, h('span', { class: 'ai-ico', html: GG_FACE(30) }), 'GG 仔');
+  document.getElementById('rail').append(aiBtn);
+  // phone tab bar (UI_SPEC §5.3): 設計 / 作品 / GG 仔; hidden while playing
+  const tab = (key, ic, label, onclick) => h('button', { class: 'tab', 'data-tab': key, onclick }, h('span', { class: 'tab-ico', html: ic }), h('span', {}, label));
+  const goTab = (key) => {
+    setAiOpen(false);
+    const k = document.body.dataset.screen;
+    if (key === 'Edit' && (k === 'Edit' || k === 'TowerEdit')) return;
+    if (key === 'Platform' && k === 'Platform') return;
+    if (k === 'End') game.scene.stop('End');
+    switchTab(game, key);
+  };
+  const tabbar = document.getElementById('tabbar');
+  tabbar.setAttribute('aria-label', t('分頁'));
+  tabbar.append(
+    tab('Edit', icon('pencil', 26), t('設計'), () => goTab('Edit')),
+    tab('Platform', icon('layout-grid', 26), t('作品'), () => goTab('Platform')),
+    tab('ai', GG_FACE(26), 'GG 仔', () => setAiOpen(!document.body.classList.contains('ai-open'))),
+  );
+  const markTab = () => {
+    const k = document.body.dataset.screen;
+    const open = document.body.classList.contains('ai-open');
+    for (const b of tabbar.children) {
+      const on = open ? b.dataset.tab === 'ai' : b.dataset.tab === (k === 'Platform' ? 'Platform' : 'Edit');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-current', on ? 'page' : 'false');
+    }
+  };
+  onAiOpen(markTab);
   game.events.once('ready', () => {
     for (const sc of game.scene.scenes) {
       sc.sys.events.on('start', () => {
@@ -71,6 +104,8 @@ function boot() {
         ai.setScreen(k);
         if (SCREEN[k]) setScreen(SCREEN[k]());
         document.body.dataset.screen = k;
+        if (PLAYING.has(k) || k === 'Login') setAiOpen(false);
+        markTab();
         lang.classList.toggle('off', PLAYING.has(k));
         for (const b of lang.querySelectorAll('button')) b.disabled = PLAYING.has(k);
         if (hintEl) hintEl.textContent = HINT[k] || '';
@@ -124,7 +159,8 @@ function boot() {
   // second module instance with its own `state`, which silently breaks tests.
   // `design` = the design-operations layer (src/design/ops.js), the future MCP / block-system surface;
   // `tower` = the same for the 魔塔 mode (src/tower/ops.js, D-035).
-  window.__ggedu = { game, state, startPlay, backToEdit, restartRun, levels, design, tower };
+  // shell: setTouch(true) shows the touch controls in a desktop browser (layout tests); layout() = the current layout.
+  window.__ggedu = { game, state, startPlay, backToEdit, restartRun, levels, design, tower, shell: { setTouch, layout } };
 }
 
 boot();

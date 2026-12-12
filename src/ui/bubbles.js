@@ -168,6 +168,27 @@ function renderRow(key, cfg, onChange, flashHint, rowUi = ROW_UI) {
  * Build the bubble element. getCfg() returns the live config; onChange(key, value) applies a change.
  * The bubble re-renders itself after every change.
  */
+/**
+ * The first n settings of an object's bubble as short text (「血量 3」「攻擊 踩頭」): the phone editor's context card
+ * (UI v2 §5.3) shows them before the bubble is opened.
+ */
+export function rowSummary(type, cfg, n = 2) {
+  const def = BUBBLES[type];
+  if (!def) return [];
+  const out = [];
+  for (const key of def.tabs.flatMap((tab) => tab.rows)) {
+    const ui = ROW_UI[key];
+    if (!ui || (ui.showIf && !ui.showIf(cfg))) continue;
+    const v = getPath(cfg, key);
+    let text = String(v);
+    if (ui.kind === 'choice') text = (ui.options.find((o) => o[0] === v) || [])[2] ?? text;
+    else if (ui.kind === 'steps') text = `${nearestIndex(ui.values, v) + 1}/${ui.values.length}`;
+    out.push(`${ui.label} ${text}`);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
 export function buildBubble({ type, getCfg, onChange, onClose, defs = null, def: given = null, footer = null, startTab = 0 }) {
   const bubbles = defs ? defs.bubbles : BUBBLES;
   const rowUi = defs ? defs.rows : ROW_UI;

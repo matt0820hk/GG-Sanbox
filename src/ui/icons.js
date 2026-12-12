@@ -57,6 +57,11 @@ import users from '@tabler/icons/outline/users.svg?raw';
 import usersPlus from '@tabler/icons/outline/users-plus.svg?raw';
 import waveSine from '@tabler/icons/outline/wave-sine.svg?raw';
 import x from '@tabler/icons/outline/x.svg?raw';
+import chevronRight from '@tabler/icons/outline/chevron-right.svg?raw';
+import caretLeft from '@tabler/icons/filled/caret-left.svg?raw';
+import caretRight from '@tabler/icons/filled/caret-right.svg?raw';
+import caretUp from '@tabler/icons/filled/caret-up.svg?raw';
+import caretDown from '@tabler/icons/filled/caret-down.svg?raw';
 import listDetails from '@tabler/icons/outline/list-details.svg?raw';
 import helpCircle from '@tabler/icons/outline/help-circle.svg?raw';
 import bulb from '@tabler/icons/outline/bulb.svg?raw';
@@ -85,6 +90,11 @@ import playerStop from '@tabler/icons/outline/player-stop.svg?raw';
 import sidebarCollapse from '@tabler/icons/outline/layout-sidebar-right-collapse.svg?raw';
 
 const ICONS = {
+  'chevron-right': chevronRight,
+  'caret-left': caretLeft, // touch controls (UI v2, D-042)
+  'caret-right': caretRight,
+  'caret-up': caretUp,
+  'caret-down': caretDown,
   'arrow-back-up': arrowBackUp,
   'arrow-bar-down': arrowBarDown,
   'arrow-big-right': arrowBigRight,

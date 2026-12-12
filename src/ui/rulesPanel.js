@@ -2,7 +2,8 @@
 // A card reads like Clickteam's event editor: 如果 [conditions…] (和 / 或) → 就 [effects…], both lists can grow,
 // with a plain-language sentence underneath. All changes go through src/design/ops.js (validated, undoable, logged).
 
-import { h, addToOverlay, toast } from './overlay.js';
+import { h, toast } from './overlay.js';
+import { mountPanel } from './shell.js';
 import { icon } from './icons.js';
 import { CONDITIONS, EFFECTS, COND_GROUPS, EFFECT_GROUPS, COND, EFFECT, MATCH, MAX_RULES, MAX_CONDS, MAX_EFFECTS, normOptions, ruleToText, ruleWarning } from '../rules/vocab.js';
 import * as ops from '../design/ops.js';
@@ -148,7 +149,7 @@ export function createRulesPanel({ owner, onClose }) {
   const unsub = ops.onChange((op) => {
     if (op.op.startsWith('rule') || op.op === 'undo') render();
   });
-  addToOverlay(el, owner);
+  mountPanel(el, owner, onClose); // over the game (desktop, tablet) or a bottom sheet (phone)
   render();
   return {
     el,

@@ -13,7 +13,7 @@ import { createTowerCanvas, drawTower } from '../tower/towerMap.js';
 import { UI_BG } from './PlayScene.js';
 import { h, clearOverlay, toast, modal } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
-import { appTabs } from '../ui/tabs.js';
+import { appTabs, langSwitch } from '../ui/tabs.js';
 import { mount } from '../ui/shell.js';
 import { createMapCanvas, drawMap } from '../ui/mapCanvas.js';
 import * as ops from '../design/ops.js';
@@ -87,10 +87,12 @@ export class PlatformScene extends Phaser.Scene {
         cloud ? t(' 雲端') : t(' 本機示範'),
       ),
       cloud ? h('span', { class: 'pill-badge' }, `${me()}${isTeacher() ? t('・老師帳戶') : ''}`) : null,
-      h('button', { class: 'btn', onclick: () => this.refresh() }, h('span', { html: icon('refresh', 16) }), t('重新整理')),
-      cloud ? h('button', { class: 'btn', onclick: () => this.logout() }, h('span', { html: icon('logout', 16) }), t('登出')) : null,
+      h('button', { class: 'btn', 'aria-label': t('重新整理'), onclick: () => this.refresh() }, h('span', { html: icon('refresh', 16) }), h('span', { class: 'btn-label' }, t('重新整理'))),
+      cloud ? h('button', { class: 'btn', 'aria-label': t('登出'), onclick: () => this.logout() }, h('span', { html: icon('logout', 16) }), h('span', { class: 'btn-label' }, t('登出'))) : null,
     );
     mount('railEnd', top, 'Platform');
+    // phone (UI_SPEC §5.3): the language switch is here, not in the top bar
+    mount('page', h('div', { class: 'phone-only plat-lang' }, langSwitch()), 'Platform');
   }
 
   async refresh() {

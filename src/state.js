@@ -46,25 +46,59 @@ export const entryGameMode = (entry) => (entry && entry.design && entry.design.g
 const EDITORS = ['Edit', 'TowerEdit'];
 const PLAYS = ['Play', 'TowerPlay'];
 
+// 「已儲存」 (UI v2 §7): the designs are saved automatically; the editors show whether the last change is saved.
+const saveListeners = new Set();
+let saveStatus = 'saved'; // 'saving' | 'saved' | 'failed'
+/** Call fn(status) when the save status changes ('saving' | 'saved' | 'failed'). Returns a function that stops it. */
+export function onSaveStatus(fn) {
+  saveListeners.add(fn);
+  return () => saveListeners.delete(fn);
+}
+export const currentSaveStatus = () => saveStatus;
+function setSaveStatus(v) {
+  saveStatus = v;
+  for (const fn of [...saveListeners]) fn(v);
+}
+function saveNow(fn) {
+  try {
+    fn();
+    setSaveStatus(saveTimer || towerTimer ? 'saving' : 'saved');
+  } catch {
+    setSaveStatus('failed'); // e.g. the browser's storage is full or turned off
+  }
+}
+
 let saveTimer = null;
 /** Debounced save of the design (the editor calls this on every change). */
 export function saveDesignSoon() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => saveDesign(state.design), 250);
+  setSaveStatus('saving');
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    saveNow(() => saveDesign(state.design));
+  }, 250);
 }
 
 let towerTimer = null;
 /** Debounced save of the tower (src/tower/ops.js calls this on every change). */
 export function saveTowerSoon() {
   clearTimeout(towerTimer);
-  towerTimer = setTimeout(() => saveTower(state.tower), 250);
+  setSaveStatus('saving');
+  towerTimer = setTimeout(() => {
+    towerTimer = null;
+    saveNow(() => saveTower(state.tower));
+  }, 250);
 }
 
 function saveAllNow() {
   clearTimeout(saveTimer);
   clearTimeout(towerTimer);
-  saveDesign(state.design);
-  saveTower(state.tower);
+  saveTimer = null;
+  towerTimer = null;
+  saveNow(() => {
+    saveDesign(state.design);
+    saveTower(state.tower);
+  });
 }
 onBeforeLangSwitch(saveAllNow); // the language switch reloads the page (src/i18n.js)
 
@@ -102,6 +136,9 @@ function newRun(mode, entry = null, gameMode = currentGameMode()) {
     levels: d.levels,
     rules: state.run.design.rules,
     platformEntry: entry ? entry.id : null,
+    // UI v2 (D-042): the screen layout at the start of the run; the play scenes set input to 'touch' when the
+    // on-screen controls (or a tap on the game) are used
+    layout: (typeof document !== 'undefined' && document.body.dataset.layout) || 'desktop',
   });
   state.telemetry.log('run_start', { mode });
 }

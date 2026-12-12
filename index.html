@@ -2,12 +2,12 @@
 <html lang="zh-HK">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>GGEdu 測試室</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <!-- UI v2 (D-042): the page around the game is real HTML; see src/ui/shell.js for the slots. -->
+    <!-- UI v2 (D-042): the page around the game is real HTML; see src/ui/shell.js for the slots and layouts. -->
     <header id="rail">
       <div class="logo" aria-label="GG.SANDBOX">GG.SANDBOX<i aria-hidden="true"></i></div>
       <div id="rail-slot" class="rail-slot"></div>
@@ -20,10 +20,18 @@
     </div>
     <main id="stage">
       <h1 id="screen-name" class="sr-only">設計室</h1>
+      <div id="mode-row" class="mode-row">
+        <div class="mode-word" aria-hidden="true"><span class="mode-en">BUILD</span><span class="mode-zh">設計室</span></div>
+        <div id="mode-slot" class="mode-slot"></div>
+      </div>
       <div id="hud"></div>
-      <div id="game"></div>
+      <div id="tools"></div>
+      <div id="game-cell"><div id="game"></div></div>
+      <div id="side"></div>
+      <div id="controls"></div>
       <div id="dock"></div>
       <div id="page"></div>
+      <div id="cover"></div>
       <div id="toast-host"></div>
     </main>
     <aside id="ai" aria-label="GG 仔"></aside>
@@ -31,6 +39,9 @@
       <div id="strip-slot" class="strip-slot"></div>
       <p class="controls-hint"></p>
     </footer>
+    <nav id="tabbar" aria-label="分頁"></nav>
+    <div id="scrim" aria-hidden="true"></div>
+    <div id="sheet-host"></div>
     <div id="modal-host"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

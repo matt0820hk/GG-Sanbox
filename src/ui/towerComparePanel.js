@@ -2,7 +2,8 @@
 // pick two tower versions and see what changed (warning when more than one thing changed — 「每次只改一項」) and each
 // version's playtest data and floor maps (all runs' routes, stops, monsters the hero could not beat; changes outlined).
 
-import { h, addToOverlay } from './overlay.js';
+import { h } from './overlay.js';
+import { mountPanel } from './shell.js';
 import { icon } from './icons.js';
 import { loadSessions } from '../telemetry.js';
 import { versionGroups } from '../compare.js';
@@ -179,7 +180,7 @@ export function createTowerComparePanel({ owner, designerId, onClose, extraSessi
 
   const onKey = (e) => e.key === 'Escape' && onClose();
   document.addEventListener('keydown', onKey);
-  addToOverlay(el, owner);
+  mountPanel(el, owner, onClose, 'cover'); // over the stage (desktop, tablet) or a bottom sheet (phone)
   render();
   return {
     el,

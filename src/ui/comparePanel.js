@@ -3,7 +3,8 @@
 //   2. each version's playtest data and map (all runs' routes, stops, deaths; changed cells outlined).
 // The panel covers the editor while open. Data: finished runs stored in this browser for the current designer.
 
-import { h, addToOverlay } from './overlay.js';
+import { h } from './overlay.js';
+import { mountPanel } from './shell.js';
 import { icon } from './icons.js';
 import { loadSessions } from '../telemetry.js';
 import { versionGroups, diffDesigns, versionStats } from '../compare.js';
@@ -198,7 +199,7 @@ export function createComparePanel({ owner, designerId, onClose, extraSessions =
 
   const onKey = (e) => e.key === 'Escape' && onClose();
   document.addEventListener('keydown', onKey);
-  addToOverlay(el, owner);
+  mountPanel(el, owner, onClose, 'cover'); // over the stage (desktop, tablet) or a bottom sheet (phone)
   render();
   return {
     el,
