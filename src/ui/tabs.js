@@ -23,6 +23,15 @@ export function appTabs(game, active) {
   return h('div', { class: 'app-tabs', role: 'tablist', 'aria-label': 'GGEdu' }, h('span', { class: 'brand-dot' }), tab('Edit', 'pencil', t('設計室')), tab('Platform', 'layout-grid', t('作品平台')));
 }
 
+/** The main action of a screen (UI v2, D-042): accent fill, cut corner, condensed type. At most one per screen. */
+export function goButton(label, onclick, ic, attrs = {}) {
+  return h(
+    'button',
+    { class: 'go', onclick, ...attrs },
+    h('b', {}, h('span', {}, ic ? h('span', { class: 'go-ico', html: icon(ic, 20) }) : null, label)),
+  );
+}
+
 /** 中文｜EN. Switching saves the designs and reloads the page, so main.js turns it off while a game is being played. */
 export function langSwitch() {
   const cur = currentLang();

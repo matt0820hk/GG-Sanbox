@@ -1,13 +1,15 @@
 // Result screen after a playthrough: the "Dynamics" evidence for the designer.
-// All of it is HTML in the overlay: the summary card and the map (src/ui/mapCanvas.js) with the route (one colour
-// per life), stops and deaths, plus a "播放路線" replay (v0.7).
+// All of it is HTML: the summary and the map (src/ui/mapCanvas.js) with the route (one colour per life), stops and
+// deaths, plus a "播放路線" replay (v0.7). UI v2 (D-042): printed like a receipt, in the page (no game on this screen).
 
 import Phaser from 'phaser';
 import { afterPlatformPlay, flushOutbox, COMMENT_MAX } from '../platform/store.js';
 import { state, restartRun, backToEdit } from '../state.js';
 import { DEFAULT_LEVELS } from '../levels.js';
 import { UI_BG, fmtTime } from './PlayScene.js';
-import { h, addToOverlay, clearOverlay } from '../ui/overlay.js';
+import { h, clearOverlay } from '../ui/overlay.js';
+import { mount } from '../ui/shell.js';
+import { goButton } from '../ui/tabs.js';
 import { icon } from '../ui/icons.js';
 import { STOP_SECONDS } from '../route.js';
 import { createMapCanvas, drawMap, runData } from '../ui/mapCanvas.js';
@@ -41,7 +43,9 @@ export class EndScene extends Phaser.Scene {
     const peer = s.mode === 'peer';
     this.cameras.main.setBackgroundColor(UI_BG);
     this.tower = s.gameMode === 'tower';
-    addToOverlay(this.tower ? this.towerCard(s) : this.platformCard(s), 'End');
+    // the receipt's hard shadow is on a wrapper: the receipt's torn bottom edge is a mask, which would cut it off
+    this.page = h('div', { class: 'report' }, h('div', { class: 'receipt-wrap' }, this.tower ? this.towerCard(s) : this.platformCard(s)));
+    mount('page', this.page, 'End');
     this.buildBar(s, peer);
   }
 
@@ -60,7 +64,7 @@ export class EndScene extends Phaser.Scene {
       .sort((a, b) => b[1] - a[1])
       .map(([c, n]) => `${CAUSE_LABELS[c] || c} ×${n}`)
       .join(t('、')) || '—';
-    const pill = (label, value) => h('span', { class: 'pill-badge' }, h('span', { class: 'muted' }, label), ' ', h('b', {}, value));
+    const pill = (label, value) => h('div', { class: 'rc-cell' }, h('span', {}, label), h('b', {}, value));
 
     this.timeLabel = h('span', { class: 'end-replay-time' });
     const tools = hasRoute
@@ -74,7 +78,8 @@ export class EndScene extends Phaser.Scene {
 
     const card = h(
       'div',
-      { class: 'end-card' },
+      { class: 'end-card receipt' },
+      this.receiptTop(s),
       h('div', { class: `end-title${clear ? ' clear' : ''}` }, clear ? 'STAGE CLEAR' : 'GAME OVER'),
       h('div', { class: 'end-sub' }, clear ? t('通關') : t('命數用完')),
       h(
@@ -90,8 +95,7 @@ export class EndScene extends Phaser.Scene {
         sum.furthestCol == null ? null : pill(t('最遠'), t('第 {0} 格', sum.furthestCol)),
       ),
       h('div', { class: 'end-causes' }, t('死因：{0}', causes)),
-      h('div', { class: 'end-map-label' }, hasRoute ? t('路線及死亡地圖') : t('死亡地圖')),
-      tools,
+      h('div', { class: 'end-map-head' }, h('span', { class: 'end-map-label' }, hasRoute ? t('路線及死亡地圖') : t('死亡地圖')), tools),
       this.mapCanvas,
       h(
         'div',
@@ -118,7 +122,7 @@ export class EndScene extends Phaser.Scene {
     this.mapOpts = n <= 5 ? { scale: 14, perRow: 5, gap: 10 } : { scale: 10, perRow: 5, gap: 8 };
     this.mapCanvas = createTowerCanvas(s.levels, this.mapOpts, 'tw-end-map');
     this.drawRoute(Infinity);
-    const pill = (label, value) => h('span', { class: 'pill-badge' }, h('span', { class: 'muted' }, label), ' ', h('b', {}, value));
+    const pill = (label, value) => h('div', { class: 'rc-cell' }, h('span', {}, label), h('b', {}, value));
     const hero = sum.hero;
     const refusedBy = Object.entries(sum.refusedBy || {})
       .map(([k, c]) => `${kindName(normalizeTowerConfig(s.config), k)} ×${c}`)
@@ -126,7 +130,8 @@ export class EndScene extends Phaser.Scene {
     this.timeLabel = h('span', { class: 'end-replay-time' });
     return h(
       'div',
-      { class: 'tw-end-card' },
+      { class: 'tw-end-card receipt' },
+      this.receiptTop(s),
       h('div', { class: `end-title${sum.outcome === 'clear' ? ' clear' : ' tw-quit'}` }, sum.outcome === 'clear' ? 'TOWER CLEAR' : t('試玩結束')),
       h('div', { class: 'end-sub' }, sum.outcome === 'clear' ? t('通關：{0}', goal) : t('未通關（通關條件：{0}）', goal)),
       h(
@@ -159,6 +164,20 @@ export class EndScene extends Phaser.Scene {
         h('span', { class: 'lg lg-stop' }), t('停留 {0} 秒以上 {1} 處', STOP_SECONDS, this.run.stops.length),
         h('span', { class: 'lg tw-lg-x' }, '×'), t('打不過'),
       ),
+    );
+  }
+
+  /** Receipt header: who played which version, and when. */
+  receiptTop(s) {
+    const peer = s.mode === 'peer';
+    const who = peer ? t('同學試玩・{0}', s.testerId) : t('自己試・{0}', s.designerId || '—');
+    const when = new Date(s.startedAt || Date.now());
+    const pad = (n) => String(n).padStart(2, '0');
+    return h(
+      'div',
+      { class: 'rc-top' },
+      h('span', {}, who),
+      h('span', {}, `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())}`),
     );
   }
 
@@ -206,14 +225,9 @@ export class EndScene extends Phaser.Scene {
       likeBtn,
       sawEl,
       suggestEl,
-      h(
-        'button',
-        { class: 'btn primary', onclick: leave },
-        h('span', { html: icon(platform ? 'layout-grid' : 'pencil', 16) }),
-        platform ? t('回到作品平台（E）') : peer ? t('試玩完畢，回到設計（E）') : t('回到設計（E）'),
-      ),
+      goButton(platform ? t('回到作品平台（E）') : peer ? t('試玩完畢，回到設計（E）') : t('回到設計（E）'), leave, platform ? 'layout-grid' : 'pencil'),
     );
-    addToOverlay(bar, 'End');
+    this.page.append(bar);
     this.events.once('shutdown', () => clearOverlay('End'));
 
     const keys = this.input.keyboard.addKeys({ r: 'R', space: 'SPACE', e: 'E' }, false);

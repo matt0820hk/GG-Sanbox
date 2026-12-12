@@ -221,7 +221,7 @@
 - 其他方案：保留淺色極簡（D-040）；還原 dark mode 藥丸形（D-025）。
 - 狀態：擁有人 2026-12-12 揀定，已發佈。
 
-**D-042（2026-12-12）外層介面 v2：真正的 Cyber Brutalism「DEV BUILD」，有電腦、iPad、手機版（方向已批，未實作）**（擁有人：「你只係改色就叫 Cyber Brutalism？你完全沒有以 Cyber Brutalism 的 UI 風格去設計。而且，我希望你對 UI/UX 作出手機和 iPad 版本的設計。用家是 Gen Alpha，要以佢地為中心設計。」；看過設計稿後：「啱，寫規格」）
+**D-042（2026-12-12）外層介面 v2：真正的 Cyber Brutalism「DEV BUILD」，有電腦、iPad、手機版（方向已批；階段 A 電腦版 2026-12-12 已實作）**（擁有人：「你只係改色就叫 Cyber Brutalism？你完全沒有以 Cyber Brutalism 的 UI 風格去設計。而且，我希望你對 UI/UX 作出手機和 iPad 版本的設計。用家是 Gen Alpha，要以佢地為中心設計。」；看過設計稿後：「啱，寫規格」）
 - 問題：D-041 只換了顏色，版面、字型、元件都和舊介面一樣；介面又困在 960×544 的畫布裏，iPad 和手機上字太小、沒有觸控掣、不能用。
 - 做法：整個工具像一部遊戲引擎的 debug 版本（「DEV BUILD」），學生是開發者。
   - 結構外露：巨型窄身模式字（BUILD／PLAY／REPORT／GAMES）、看得見的格網、粗框、實心陰影、斜切角主要按鈕、貼紙、選中物件的 debug 框和座標讀數、收據式結果。
@@ -232,8 +232,9 @@
 - 規格：`docs/UI_SPEC.md`；設計稿：`design/ui-v2/index.html`（8 個畫面 F1–F8，`#F1`…`#F8` 看單一畫面）。
 - 分階段：A 電腦 → B iPad → C 手機，每階段完成可以發佈；全部在 2027-03 專家審閱和試用之前完成並凍結。
 - 其他方案：只在 D-041 上加觸控掣（擁有人說只是改色，不接受）；手機只做試玩和作品平台（待擁有人決定，`UI_SPEC.md` §10）。
-- 待擁有人決定：手機上可否完整編輯；可否下載一隻 SIL OFL 授權的窄身字型；`UI_SPEC.md` §7 的「可以不做」項目。
-- 狀態：方向已批，未實作。實作完成之前，網站仍然用 D-041。
+- 擁有人決定（2026-12-12）：「手機上可完整編輯」（階段 C 做）；「可以下載一隻 SIL OFL 授權嘅窄身字型」→ 用 Barlow Condensed Bold（SIL OFL 1.1，`src/assets/fonts/`，授權全文在同一資料夾）。這是字型檔，不是 npm 套件。
+- 待擁有人決定：`UI_SPEC.md` §7 的「可以不做」項目（數字鍵換工具、游標座標讀數、顯示「已儲存」）；未同意不做。
+- 狀態：階段 A（電腦版）2026-12-12 已實作，取代 D-041 的樣式；做法、和規格不同的地方（保留 960×544 `Scale.FIT`）、已知限制寫在 `UI_SPEC.md` §9.1。階段 B（iPad）、C（手機）未做。
 
 **D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
 

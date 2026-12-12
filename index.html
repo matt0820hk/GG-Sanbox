@@ -7,16 +7,31 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <!-- UI v2 (D-042): the page around the game is real HTML; see src/ui/shell.js for the slots. -->
+    <header id="rail">
+      <div class="logo" aria-label="GG.SANDBOX">GG.SANDBOX<i aria-hidden="true"></i></div>
+      <div id="rail-slot" class="rail-slot"></div>
+      <span class="flex"></span>
+      <div id="rail-end" class="rail-end"></div>
+    </header>
     <aside id="panel" aria-label="設計面板"></aside>
+    <div id="spine" aria-hidden="true">
+      <div class="spine-t"><span class="spine-en">BUILD</span><span class="spine-zh">設計室</span></div>
+    </div>
     <main id="stage">
+      <h1 id="screen-name" class="sr-only">設計室</h1>
+      <div id="hud"></div>
       <div id="game"></div>
-      <div class="stage-foot">
-        <p class="controls-hint">
-          設計：點擊物件打開設定，滾輪或 ← → 捲動，Ctrl+Z 復原　｜　試玩：← → / A D 移動，↑ / W / 空白鍵 跳，J 或 X 攻擊，R 重新開始，E 回到設計
-        </p>
-      </div>
+      <div id="dock"></div>
+      <div id="page"></div>
+      <div id="toast-host"></div>
     </main>
     <aside id="ai" aria-label="GG 仔"></aside>
+    <footer id="strip">
+      <div id="strip-slot" class="strip-slot"></div>
+      <p class="controls-hint"></p>
+    </footer>
+    <div id="modal-host"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

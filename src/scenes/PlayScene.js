@@ -8,6 +8,7 @@ import { LEVEL_NAMES, TILE, parseLevel } from '../levels.js';
 import { createEnemy, updateEnemy } from '../enemies.js';
 import { RuleEngine, KIND_CODE } from '../rules/engine.js';
 import { h, addToOverlay, clearOverlay, toast } from '../ui/overlay.js';
+import { mount } from '../ui/shell.js';
 import { icon } from '../ui/icons.js';
 import { t } from '../i18n.js';
 
@@ -276,26 +277,27 @@ export class PlayScene extends Phaser.Scene {
   /** HUD is HTML (crisp text): hearts, lives, treasures, key, time. Updated only when a value changes. */
   buildHud() {
     this.hudEl = h('div', { class: 'hud', 'aria-live': 'off' });
-    addToOverlay(this.hudEl, 'Play');
     this.hudKey = '';
   }
 
-  /** HTML pills over the canvas: mode badge, restart (self-test only), back to the editor. */
+  /** The HUD bar above the game (UI v2, D-042): values, who is playing, restart (self-test only), back to the editor. */
   buildOverlay() {
     const peer = state.run.mode === 'peer';
     const bar = h(
       'div',
-      { class: 'play-bar' },
+      { class: 'hud-bar' },
+      this.hudEl,
+      h('span', { class: 'flex' }),
       h(
         'span',
-        { class: `pill-badge${peer ? ' peer' : ''}` },
+        { class: `stk${peer ? ' dk' : ''}` },
         state.run.platformEntry ? t('作品平台・{0} 的作品', this.telemetry.session.designerId) : peer ? t('同學試玩・{0}', state.testerId) : t('自己試'),
       ),
       // A peer playtest is a first impression: one attempt only, no restart.
-      peer ? null : h('button', { class: 'btn small', onclick: () => restartRun(this.game) }, t('重新開始（R）')),
-      h('button', { class: 'btn small primary', onclick: () => backToEdit(this.game) }, h('span', { html: icon('pencil', 14) }), peer ? t('結束試玩（E）') : t('回到設計（E）')),
+      peer ? null : h('button', { class: 'btn', onclick: () => restartRun(this.game) }, h('span', { html: icon('refresh', 18) }), t('重新開始（R）')),
+      h('button', { class: 'btn', onclick: () => backToEdit(this.game) }, h('span', { html: icon('pencil', 18) }), peer ? t('結束試玩（E）') : t('回到設計（E）')),
     );
-    addToOverlay(bar, 'Play');
+    mount('hud', bar, 'Play');
   }
 
   // ---------- frame loop ----------

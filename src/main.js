@@ -9,8 +9,9 @@ import { TowerEditScene } from './scenes/TowerEditScene.js';
 import { TowerPlayScene } from './scenes/TowerPlayScene.js';
 import { queueSession, flushOutbox } from './platform/store.js';
 import { initOverlay } from './ui/overlay.js';
+import { initShell, setScreen } from './ui/shell.js';
 import { buildTeacherPanel } from './ui/teacherPanel.js';
-import { state, startPlay, backToEdit, restartRun, currentGameMode } from './state.js';
+import { state, startPlay, backToEdit, restartRun } from './state.js';
 import * as levels from './levels.js';
 import * as design from './design/ops.js';
 import * as tower from './tower/ops.js';
@@ -34,33 +35,45 @@ function boot() {
     scene: [BootScene, LoginScene, EditScene, PlayScene, EndScene, PlatformScene, TowerEditScene, TowerPlayScene],
   });
 
+  initShell(game);
   initOverlay(game);
   document.title = t('GGEdu 測試室');
   document.getElementById('panel')?.setAttribute('aria-label', t('設計面板'));
-  // The controls line under the game follows the game being shown: 2D 平台 or 魔塔 (D-035).
+  // The controls line in the bottom strip follows the screen: 2D 平台 or 魔塔 (D-035), designing or playing.
   const HINT = {
-    platform: t('設計：點擊物件打開設定，滾輪或 ← → 捲動，Ctrl+Z 復原　｜　試玩：← → / A D 移動，↑ / W / 空白鍵 跳，滑鼠左鍵 向準星攻擊，R 重新開始，E 回到設計'),
-    tower: t('設計：把物件拖到地圖，點擊物件打開設定，Ctrl+Z 復原　｜　試玩：方向鍵或 W A S D 移動，碰到怪物自動戰鬥，R 重新開始，E 回到設計'),
+    Edit: t('滾輪或 ← → 捲動・Ctrl+Z 復原・Esc 取消'),
+    Play: t('← → / A D 移動・↑ / W / 空白鍵 跳・滑鼠左鍵 向準星攻擊・R 重新開始・E 回到設計'),
+    TowerEdit: t('把物件拖到地圖・Ctrl+Z 復原・Esc 取消'),
+    TowerPlay: t('方向鍵或 W A S D 移動・碰到怪物自動戰鬥・R 重新開始・E 回到設計'),
   };
   const hintEl = document.querySelector('.controls-hint');
-  const setHint = (mode) => hintEl && (hintEl.textContent = HINT[mode]);
-  // 中文｜EN under the game, on every screen; off while a game is being played (switching reloads the page).
+  // 中文｜EN at the right end of the top rail, on every screen; off while a game is being played (switching reloads).
   const lang = langSwitch();
-  hintEl?.before(lang);
+  document.getElementById('rail').append(lang);
   const PLAYING = new Set(['Play', 'TowerPlay']);
+  // The mode word of each screen (UI v2, D-042): English in both languages, decoration only; name = for screen readers.
+  const SCREEN = {
+    Edit: () => ({ word: 'BUILD', name: t('設計室') }),
+    TowerEdit: () => ({ word: 'BUILD', name: t('設計室') }),
+    Play: () => ({ word: 'PLAY', name: playName() }),
+    TowerPlay: () => ({ word: 'PLAY', name: playName() }),
+    End: () => ({ word: 'REPORT', name: t('結果'), game: false }),
+    Platform: () => ({ word: 'GAMES', name: t('作品平台'), game: false }),
+    Login: () => ({ word: 'LOGIN', name: t('登入'), game: false }),
+  };
+  const playName = () => (state.run && state.run.platformEntry ? t('作品平台') : state.run && state.run.mode === 'peer' ? t('同學試玩') : t('自己試'));
   // GG 仔 (D-038): the AI partner, in its own column right of the game.
   const ai = buildAiPanel(document.getElementById('ai'), game);
   game.events.once('ready', () => {
-    setHint(currentGameMode());
     for (const sc of game.scene.scenes) {
       sc.sys.events.on('start', () => {
         const k = sc.scene.key;
         ai.setScreen(k);
+        if (SCREEN[k]) setScreen(SCREEN[k]());
+        document.body.dataset.screen = k;
         lang.classList.toggle('off', PLAYING.has(k));
         for (const b of lang.querySelectorAll('button')) b.disabled = PLAYING.has(k);
-        if (k === 'TowerEdit' || k === 'TowerPlay') setHint('tower');
-        else if (k === 'Edit' || k === 'Play') setHint('platform');
-        else if (k === 'End') setHint(state.run && state.run.gameMode === 'tower' ? 'tower' : 'platform');
+        if (hintEl) hintEl.textContent = HINT[k] || '';
       });
     }
   });

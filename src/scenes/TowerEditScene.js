@@ -5,11 +5,13 @@
 //   * click the hero, a monster, a gem or a potion to open its settings bubble.
 // One floor (11 × 11) is shown at a time; floors are chosen on the right. Every change goes through src/tower/ops.js.
 //
-// Layout (game pixels): top bar 0–48 (HTML); palette x 8–256 (HTML); floor x 268–708, y 76–516 (Phaser camera,
-// 40 px per cell); side panel x 720–952 (HTML).
+// Layout (game pixels): palette x 8–256 (HTML); floor x 268–708, y 52–492 (Phaser camera, 40 px per cell); side
+// panel x 720–952 (HTML). UI v2 (D-042): the tabs are in the top rail, the actions in the dock under the game and the
+// version in the bottom strip (src/ui/shell.js).
 
 import Phaser from 'phaser';
-import { appTabs, modeSwitch } from '../ui/tabs.js';
+import { appTabs, modeSwitch, goButton } from '../ui/tabs.js';
+import { mount } from '../ui/shell.js';
 import { platformMode, fetchSessionsFor, listComments, entryModes, NICK_RE } from '../platform/store.js';
 import { state, saveUi, saveDesignSoon, startPlay } from '../state.js';
 import * as ops from '../tower/ops.js';
@@ -18,15 +20,19 @@ import { TOWER_BUBBLES, towerRowUi, monsterBubble, bubbleOf, fightText } from '.
 import { buildBubble } from '../ui/bubbles.js';
 import { createTowerComparePanel } from '../ui/towerComparePanel.js';
 import { TOWER_SPRITE, monsterSprite } from '../textures.js';
-import { h, addToOverlay, clearOverlay, toast, modal, clientToGame } from '../ui/overlay.js';
+import { h, addToOverlay, clearOverlay, toast, modal, clientToGame, overlayScale } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { BG_COLOR } from './PlayScene.js';
 import { t } from '../i18n.js';
 
-const BAR_TOP = 48;
+const TOP = 8; // top edge of the panels on the game
 const CELL = 32; // world px per cell
 const VIEW_CELL = 40; // game px per cell on screen
-const BOARD = { x: 268, y: 76, size: SIZE * VIEW_CELL };
+const BOARD = { x: 268, y: 52, size: SIZE * VIEW_CELL };
+// editor marks on the floor (UI v2 palette): hover = secondary, selected = accent, cannot place = red
+const HOVER = 0xdce7f0;
+const SELECTED = 0xffd21f;
+const BAD = 0xff5a4e;
 
 export const TOWER_TOOLS = {
   select: { label: t('選取'), icon: 'hand-finger' },
@@ -272,7 +278,7 @@ export class TowerEditScene extends Phaser.Scene {
   }
 
   drawCellHover(cell, good) {
-    this.hoverG.clear().lineStyle(2, good ? 0x4fd1c5 : 0xff4d4f, 1).strokeRect(cell.col * CELL + 1, cell.row * CELL + 1, CELL - 2, CELL - 2);
+    this.hoverG.clear().lineStyle(2, good ? HOVER : BAD, 1).strokeRect(cell.col * CELL + 1, cell.row * CELL + 1, CELL - 2, CELL - 2);
   }
 
   // ---------- drag & drop (document-level pointer events, so drags can cross the HTML panels) ----------
@@ -359,7 +365,7 @@ export class TowerEditScene extends Phaser.Scene {
       }
       if (!moved) return;
       const { gx, gy } = clientToGame(ev.clientX, ev.clientY);
-      const overPalette = gx < BOARD.x - 6 && gy > BAR_TOP;
+      const overPalette = gx < BOARD.x - 6 && gy > TOP;
       const floorBtn = ev.target && ev.target.closest ? ev.target.closest('[data-floor]') : null;
       this.paletteEl.classList.toggle('drop-delete', overPalette && obj.ch !== 'P');
       for (const b of this.sideEl.querySelectorAll('.tw-floor')) b.classList.toggle('drop', b === floorBtn);
@@ -517,8 +523,10 @@ export class TowerEditScene extends Phaser.Scene {
 
   positionBubble() {
     if (!this.bubble) return;
-    const w = this.bubble.offsetWidth || 310;
-    const hgt = this.bubble.offsetHeight || 220;
+    // the bubble keeps its CSS-pixel size (scaled back by --inv): its size in game pixels is offset size / scale
+    const k = 1 / overlayScale();
+    const w = (this.bubble.offsetWidth || 310) * k;
+    const hgt = (this.bubble.offsetHeight || 220) * k;
     let left;
     let top;
     if (this.bubbleAt === 'palette') {
@@ -531,23 +539,23 @@ export class TowerEditScene extends Phaser.Scene {
       top = sy - hgt / 2;
     } else {
       left = 720 - w - 8;
-      top = BAR_TOP + 12;
+      top = TOP + 4;
     }
     this.bubble.style.left = `${left}px`;
-    this.bubble.style.top = `${Math.min(Math.max(BAR_TOP + 6, top), 538 - hgt)}px`;
+    this.bubble.style.top = `${Math.max(TOP, Math.min(top, 538 - hgt))}px`;
   }
 
   drawSelection() {
     const g = this.selG.clear();
     if (!this.selectedPos) return;
     const { col, row } = this.selectedPos;
-    g.lineStyle(2, 0x4fd1c5, 1).strokeRect(col * CELL - 2, row * CELL - 2, CELL + 4, CELL + 4);
+    g.lineStyle(2, SELECTED, 1).strokeRect(col * CELL - 2, row * CELL - 2, CELL + 4, CELL + 4);
   }
 
   /** Game-pixel y of the monster part of the palette (bubbles opened from it sit beside it). */
   monTop() {
     const el = this.monToolsEl;
-    return el ? el.offsetTop + this.paletteEl.offsetTop - this.paletteEl.scrollTop - 20 : BAR_TOP + 12;
+    return el ? el.offsetTop + this.paletteEl.offsetTop - this.paletteEl.scrollTop - 20 : TOP + 4;
   }
 
   /** Bottom of a monster bubble: how many are on the map, and delete the kind. */
@@ -611,20 +619,20 @@ export class TowerEditScene extends Phaser.Scene {
   // ---------- HTML bars and panels ----------
 
   buildBars() {
-    this.versionEl = h('span', { class: 'pill-badge' });
-    const top = h(
+    // UI v2 (D-042): tabs in the top rail, actions in the dock under the game, version in the bottom strip
+    mount('rail', h('div', { class: 'rail-group' }, appTabs(this.game, 'Edit'), modeSwitch(this.game)), 'TowerEdit');
+    const acts = h(
       'div',
-      { class: 'ed-top' },
-      appTabs(this.game, 'Edit'),
-      modeSwitch(this.game),
-      this.versionEl,
-      h('span', { class: 'spacer' }),
-      h('button', { class: 'btn', title: t('比較兩個版本：改了甚麼、試玩數據'), onclick: () => this.toggleCompare() }, h('span', { html: icon('switch-horizontal', 16) }), t('比較版本')),
-      h('button', { class: 'btn', title: t('復原（Ctrl+Z）'), onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 16) }), t('復原')),
-      h('button', { class: 'btn', onclick: () => this.playSelf() }, h('span', { html: icon('player-play', 16) }), t('自己試')),
-      h('button', { class: 'btn primary', onclick: () => this.playPeer() }, h('span', { html: icon('users', 16) }), t('同學試玩')),
+      { class: 'ed-acts' },
+      h('button', { class: 'btn', title: t('復原（Ctrl+Z）'), onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 18) }), t('復原')),
+      h('button', { class: 'btn', title: t('比較兩個版本：改了甚麼、試玩數據'), onclick: () => this.toggleCompare() }, h('span', { html: icon('switch-horizontal', 18) }), t('比較版本')),
+      h('span', { class: 'flex' }),
+      h('button', { class: 'btn', onclick: () => this.playSelf() }, h('span', { html: icon('player-play', 18) }), t('自己試')),
+      goButton(t('同學試玩'), () => this.playPeer(), 'users'),
     );
-    addToOverlay(top, 'TowerEdit');
+    mount('dock', h('div', { class: 'ed-dock' }, acts), 'TowerEdit');
+    this.versionEl = h('span', { class: 'strip-item' });
+    mount('strip', h('div', { class: 'strip-group' }, this.versionEl, h('span', { class: 'strip-hint' }, t('拖到地圖放置・拖回物件欄刪除・拖到樓層搬到那一層'))), 'TowerEdit');
 
     const tools = Object.keys(TOWER_TOOLS).map((key) => this.toolButton(key));
     this.monToolsEl = h('div', { class: 'tw-tools tw-mon-tools' });
@@ -746,7 +754,7 @@ export class TowerEditScene extends Phaser.Scene {
         h('span', {}, h('b', {}, cfg.game.goal === 'boss' ? t('通關：打倒魔王') : t('通關：到出口')), h('span', { class: 'muted' }, t('預測傷害：{0}', cfg.game.predict ? t('顯示') : t('不顯示')))),
       ),
     );
-    if (this.versionEl) this.versionEl.textContent = t('魔塔 v{0}', tw.version);
+    if (this.versionEl) this.versionEl.textContent = `${t('魔塔')}・${t('設計 v{0}', tw.version)}`;
   }
 
   // ---------- compare ----------

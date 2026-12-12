@@ -11,9 +11,10 @@ import { towerPayload, floorCount } from '../tower/design.js';
 import * as towerOps from '../tower/ops.js';
 import { createTowerCanvas, drawTower } from '../tower/towerMap.js';
 import { UI_BG } from './PlayScene.js';
-import { h, addToOverlay, clearOverlay, toast, modal } from '../ui/overlay.js';
+import { h, clearOverlay, toast, modal } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { appTabs } from '../ui/tabs.js';
+import { mount } from '../ui/shell.js';
 import { createMapCanvas, drawMap } from '../ui/mapCanvas.js';
 import * as ops from '../design/ops.js';
 import {
@@ -67,17 +68,18 @@ export class PlatformScene extends Phaser.Scene {
     document.addEventListener('keydown', this.onKey);
     this.buildTop();
     this.main = h('div', { class: 'plat-body' });
-    addToOverlay(this.main, 'Platform');
+    mount('page', this.main, 'Platform');
     this.render();
     this.refresh();
   }
 
   buildTop() {
     const cloud = platformMode() === 'cloud';
+    // UI v2 (D-042): the tabs in the top rail; where the works are kept, who is signed in, refresh and sign out at its end
+    mount('rail', h('div', { class: 'rail-group' }, appTabs(this.game, 'Platform')), 'Platform');
     const top = h(
       'div',
-      { class: 'ed-top plat-top' },
-      appTabs(this.game, 'Platform'),
+      { class: 'rail-group' },
       h(
         'span',
         { class: `pill-badge${cloud ? ' peer' : ''}`, title: cloud ? t('作品、試玩數據和留言存在雲端，所有登入的人共用') : t('未連接雲端：作品和試玩數據只存在這部電腦') },
@@ -85,11 +87,10 @@ export class PlatformScene extends Phaser.Scene {
         cloud ? t(' 雲端') : t(' 本機示範'),
       ),
       cloud ? h('span', { class: 'pill-badge' }, `${me()}${isTeacher() ? t('・老師帳戶') : ''}`) : null,
-      h('span', { class: 'spacer' }),
       h('button', { class: 'btn', onclick: () => this.refresh() }, h('span', { html: icon('refresh', 16) }), t('重新整理')),
       cloud ? h('button', { class: 'btn', onclick: () => this.logout() }, h('span', { html: icon('logout', 16) }), t('登出')) : null,
     );
-    addToOverlay(top, 'Platform');
+    mount('railEnd', top, 'Platform');
   }
 
   async refresh() {
@@ -388,7 +389,7 @@ export class PlatformScene extends Phaser.Scene {
     const box = h('div', { class: 'modal-backdrop plat-detail-bg' }, panel);
     box.addEventListener('mousedown', (ev) => ev.target === box && this.closeDetail());
     if (d.el) d.el.replaceWith(box);
-    else addToOverlay(box, 'Platform');
+    else mount('modal', box, 'Platform');
     d.el = box;
     return null;
   }

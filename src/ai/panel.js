@@ -12,6 +12,15 @@ import { sendMessage, turnsOf, clearChat, onChatChange, undoTurn, buildAllowed, 
 
 const MAX_TEXT = 500;
 
+// GG 仔's face (UI v2, D-042): original 16 × 16 pixel art in the page's ink and secondary colours.
+const GG_FACE = (size) =>
+  `<svg class="gg-face" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">` +
+  '<rect x="7" y="0" width="2" height="3" fill="#12171d"/><rect x="6" y="0" width="4" height="1" fill="#dce7f0"/>' +
+  '<rect x="1" y="3" width="14" height="12" fill="#12171d"/><rect x="2" y="4" width="12" height="9" fill="#dce7f0"/>' +
+  '<rect x="4" y="6" width="2" height="3" fill="#12171d"/><rect x="10" y="6" width="2" height="3" fill="#12171d"/>' +
+  '<rect x="6" y="10" width="4" height="1" fill="#12171d"/><rect x="0" y="7" width="1" height="4" fill="#12171d"/>' +
+  '<rect x="15" y="7" width="1" height="4" fill="#12171d"/></svg>';
+
 const ERRORS = {
   off: () => t('GG 仔未接駁：這個網站未設定 AI。'),
   no_key: () => t('GG 仔未接駁 AI：老師要先設定 AI 的 key。'),
@@ -79,11 +88,11 @@ export function buildAiPanel(root, game) {
   const head = h(
     'header',
     { class: 'ai-head' },
-    h('span', { class: 'ai-title' }, h('span', { class: 'ai-ico', html: icon('robot', 20) }), 'GG 仔'),
+    h('span', { class: 'ai-title' }, h('span', { class: 'ai-ico', html: GG_FACE(30) }), 'GG 仔', h('span', { class: 'ai-tag', title: t('GG 仔是 AI') }, 'AI')),
     h('button', { class: 'ai-icon-btn', title: t('新對話'), 'aria-label': t('新對話'), html: icon('message-plus', 18), onclick: () => !busy && clearChat(currentGameMode()) }),
     h('button', { class: 'ai-icon-btn', title: t('收起'), 'aria-label': t('收起 GG 仔'), html: icon('layout-sidebar-right-collapse', 18), onclick: () => setOpen(false) }),
   );
-  const tab = h('button', { class: 'ai-tab', 'aria-label': t('打開 GG 仔'), onclick: () => setOpen(true) }, h('span', { class: 'ai-ico', html: icon('robot', 22) }), h('span', { class: 'ai-tab-text' }, 'GG 仔'));
+  const tab = h('button', { class: 'ai-tab', 'aria-label': t('打開 GG 仔'), onclick: () => setOpen(true) }, h('span', { class: 'ai-ico', html: GG_FACE(30) }), h('span', { class: 'ai-tab-text' }, 'GG 仔'));
   const body = h(
     'div',
     { class: 'ai-body' },

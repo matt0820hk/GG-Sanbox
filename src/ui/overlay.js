@@ -1,10 +1,16 @@
 // HTML overlay drawn on top of the Phaser canvas. It is a 960 x 544 box scaled with CSS to match the
 // canvas, so every overlay element is positioned in GAME pixels (same coordinates as the game).
 // Each element is tagged with the scene that owns it; a scene clears its own elements on shutdown.
+//
+// UI v2 (D-042): only things glued to the game world stay here (labels, bubbles, drag ghosts, in-game panels).
+// Labels and bubbles keep their CSS-pixel size: they are scaled back by --inv (1 / the game's scale), so text does
+// not shrink with the game. Bars, dialogs and messages are in the page around the game (src/ui/shell.js).
 
 import { t } from '../i18n.js';
+import { mount, clearShell } from './shell.js';
 
 let layer = null;
+let scale = 1;
 let toastTimer = null;
 
 export const GAME_W = 960;
@@ -22,9 +28,12 @@ export function initOverlay(game) {
     const hr = host.getBoundingClientRect();
     const cr = c.getBoundingClientRect();
     if (!cr.width) return;
+    scale = cr.width / GAME_W;
     layer.style.left = `${cr.left - hr.left}px`;
     layer.style.top = `${cr.top - hr.top}px`;
-    layer.style.transform = `scale(${cr.width / GAME_W})`;
+    layer.style.transform = `scale(${scale})`;
+    layer.style.setProperty('--s', String(scale));
+    layer.style.setProperty('--inv', String(1 / scale));
   };
   game.scale.on('resize', fit);
   window.addEventListener('resize', fit);
@@ -32,6 +41,11 @@ export function initOverlay(game) {
   game.events.once('ready', fit);
   setTimeout(fit, 50);
   return layer;
+}
+
+/** Game pixels per CSS pixel of the overlay (the canvas's display scale). */
+export function overlayScale() {
+  return scale || 1;
 }
 
 /** Convert a browser pointer position (clientX/Y) to game pixels (0–960, 0–544). */
@@ -66,21 +80,23 @@ export function addToOverlay(el, owner) {
   return el;
 }
 
+/** Remove a scene's elements from the overlay and from the page around the game. */
 export function clearOverlay(owner) {
-  if (!layer) return;
-  for (const c of [...layer.children]) if (!owner || c.dataset.owner === owner) c.remove();
+  if (layer) for (const c of [...layer.children]) if (!owner || c.dataset.owner === owner) c.remove();
+  clearShell(owner);
   // A message from the scene that is closing must not linger over the next scene.
-  const t = layer.querySelector('.toast');
-  if (t) t.classList.remove('show');
+  const el = document.querySelector('#toast-host .toast');
+  if (el) el.classList.remove('show');
   clearTimeout(toastTimer);
 }
 
-/** Short message at the top of the play area. */
+/** Short message at the top of the stage. */
 export function toast(text, ms = 1800) {
-  let el = layer.querySelector('.toast');
+  const host = document.getElementById('toast-host');
+  let el = host.querySelector('.toast');
   if (!el) {
     el = h('div', { class: 'toast', role: 'status' });
-    layer.appendChild(el);
+    host.appendChild(el); // not owned: it outlives scenes and is only hidden
   }
   el.textContent = text;
   el.classList.add('show');
@@ -113,7 +129,7 @@ export function modal({ owner, title, body, inputLabel, placeholder, value = '',
     { class: 'modal-backdrop' },
     h(
       'div',
-      { class: 'modal', role: 'dialog', 'aria-label': title },
+      { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
       h('h2', {}, title),
       body ? h('p', { class: 'modal-body' }, body) : null,
       input ? h('label', { class: 'modal-field' }, inputLabel, input) : null,
@@ -126,7 +142,7 @@ export function modal({ owner, title, body, inputLabel, placeholder, value = '',
       ),
     ),
   );
-  addToOverlay(box, owner);
+  mount('modal', box, owner);
   if (input) setTimeout(() => input.focus(), 30);
   return box;
 }

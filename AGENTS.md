@@ -24,7 +24,7 @@ game design = **MDA**; development = **ADDIE**.
 | `supabase/` | `schema.sql` (cloud tables, functions, row-level security — run by the owner); `functions/ggzai/index.ts` (GG 仔 Edge Function: sign-in, daily limit, teacher switch); `functions/_shared/ggzai.js` (GG 仔 system prompts, tool definitions, request checks, model call, fake AI — shared with the dev server). |
 | `src/` | **Playtest sandbox** (web app, Vite + Phaser 3). |
 | `archive/v0.3-learning-layer/` | Old in-app loop, rule-based coach, missions, boss. Not imported anywhere. Reference only. |
-| `docs/` | `DEVLOG.md` (log), `DECISIONS.md` (decision log), `DESIGN_SPEC.md` (sandbox variables + telemetry schema), `ROADMAP.md`, `UI_SPEC.md` (outer UI v2 for desktop / iPad / phone, D-042 — approved, not built yet). |
+| `docs/` | `DEVLOG.md` (log), `DECISIONS.md` (decision log), `DESIGN_SPEC.md` (sandbox variables + telemetry schema), `ROADMAP.md`, `UI_SPEC.md` (outer UI v2 for desktop / iPad / phone, D-042 — desktop built, iPad and phone not yet). |
 | `design/ui-v2/` | Static mockup for UI v2 (`index.html`, 8 frames F1–F8; open `#F1`…`#F8` for one frame). Reference only, not imported by the app. |
 
 ## Run the sandbox
@@ -112,8 +112,7 @@ is set in this repository's local git config (GitHub no-reply address); do not c
    sandbox list in `agents/gg-zai.md` §2 (so GG 仔 only suggests testable changes), and log it in `docs/DEVLOG.md`.
 5. **Enemy settings apply to the whole type** (D-011).
 6. **Telemetry is research data.** Additions OK; breaking changes need a `session.schema` bump + `docs/DESIGN_SPEC.md` §5 + `docs/DECISIONS.md`.
-7. **Visual style (D-025/026/027/041):** pixel art for the game canvas ("test chamber", not cute); the HTML UI is cyber brutalism, the test chamber's console (D-041: black, white frames, square corners, one signal colour = hazard yellow; replaced dark mode + pills). Use the CSS variables; keep yellow for the main action, focus and live states.
-   **Next: D-042** (approved 2026-12-12, not built): the real cyber-brutalist "DEV BUILD" UI with desktop, iPad and phone layouts and the owner's palette (base `#2c3540` ~70%, secondary `#dce7f0` ~25%, accent `#ffd21f` ~5%). Build it in the phases of `docs/UI_SPEC.md` §9; until then D-041 stays live.
+7. **Visual style (D-025/026/027/042):** pixel art for the game canvas ("test chamber", not cute); the HTML UI is the cyber-brutalist "DEV BUILD" of D-042 (`docs/UI_SPEC.md`; replaced D-041). Owner's palette: base `#2c3540` ~70%, secondary `#dce7f0` ~25%, accent `#ffd21f` ~5% (main action, selected, focus; text on it is always ink); red only for hearts and death marks. Use the CSS variables and the page slots of `src/ui/shell.js` (rail, dock, hud, strip, page, modal, toast); the canvas holds only the game. Phase A (desktop) is built; phases B (iPad) and C (phone) follow `docs/UI_SPEC.md` §9.
    Every character and item must animate (add frames to `FRAMES` + an entry in `ANIMS`).
    **All readable text is HTML** in the overlay (crisp, sans-serif) — not canvas text, not a pixel font.
    Keep sprites as pixel maps in `textures.js`; keep colours in `PAL` / CSS variables. Original art and names only.

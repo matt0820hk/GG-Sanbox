@@ -7,11 +7,13 @@
 //   * click a toolbar item (without dragging) to use it as a brush: click or drag on the stage to paint.
 // Every change goes through the design-operations layer (src/design/ops.js), never directly into state.
 //
-// Layout (game pixels): top bar 0–48 (HTML), stage view 48–488 (Phaser camera, zoomed out), toolbar 488–544 (HTML).
-// All text over the stage is HTML (crisp), positioned from world coordinates every frame (syncLabels).
+// Layout (UI v2, D-042): the canvas shows only the stage (960 × 544 game pixels, the level's full height). The tabs
+// are in the top rail, the tools and actions in the dock under the game, the version and hints in the bottom strip
+// (src/ui/shell.js). All text over the stage is HTML (crisp), positioned from world coordinates every frame (syncLabels).
 
 import Phaser from 'phaser';
-import { appTabs, modeSwitch } from '../ui/tabs.js';
+import { appTabs, modeSwitch, goButton } from '../ui/tabs.js';
+import { mount, pointIn } from '../ui/shell.js';
 import { platformMode, fetchSessionsFor, listComments, entryModes, NICK_RE } from '../platform/store.js';
 import { state, saveUi, saveDesignSoon, startPlay } from '../state.js';
 import { TILE, SKELETON, parseLevel, countChar } from '../levels.js';
@@ -19,15 +21,18 @@ import * as ops from '../design/ops.js';
 import { buildBubble } from '../ui/bubbles.js';
 import { createRulesPanel } from '../ui/rulesPanel.js';
 import { createComparePanel } from '../ui/comparePanel.js';
-import { h, addToOverlay, clearOverlay, toast, modal, clientToGame } from '../ui/overlay.js';
+import { h, addToOverlay, clearOverlay, toast, modal, clientToGame, overlayScale } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { BG_COLOR, drawChamber } from './PlayScene.js';
 import { t } from '../i18n.js';
 
-const BAR_TOP = 48;
-const BAR_BOTTOM = 56;
-const VIEW_H = 544 - BAR_TOP - BAR_BOTTOM;
+const VIEW_W = 960;
+const VIEW_H = 544;
 const LEVEL = 1;
+// editor marks on the stage (UI v2 palette): hover = secondary, selected = accent, cannot place = red
+const HOVER = 0xdce7f0;
+const SELECTED = 0xffd21f;
+const BAD = 0xff5a4e;
 
 export const TOOLS = {
   select: { label: t('選取'), icon: 'hand-finger' },
@@ -75,8 +80,8 @@ export class EditScene extends Phaser.Scene {
     this.ghost = null;
 
     const cam = this.cameras.main;
-    cam.setViewport(0, BAR_TOP, 960, VIEW_H);
-    cam.setZoom(VIEW_H / 544);
+    cam.setViewport(0, 0, VIEW_W, VIEW_H);
+    cam.setZoom(1);
     cam.setBackgroundColor(BG_COLOR);
 
     this.lvl = parseLevel(this.rows);
@@ -196,7 +201,7 @@ export class EditScene extends Phaser.Scene {
     for (const l of this.wLabels) {
       const sx = cam.x + (l.x - cam.worldView.x) * cam.zoom;
       const sy = cam.y + (l.y - cam.worldView.y) * cam.zoom;
-      const visible = sx > 0 && sx < 960 && sy > BAR_TOP + 10 && sy < BAR_TOP + VIEW_H;
+      const visible = sx > 0 && sx < VIEW_W && sy > 10 && sy < VIEW_H;
       l.el.style.display = visible ? '' : 'none';
       l.el.style.left = `${sx}px`;
       l.el.style.top = `${sy}px`;
@@ -326,7 +331,7 @@ export class EditScene extends Phaser.Scene {
 
   /** Stage cell under a game-pixel position, or null when outside the stage view. */
   cellAtGame(gx, gy) {
-    if (gy < BAR_TOP || gy > BAR_TOP + VIEW_H || gx < 0 || gx > 960) return null;
+    if (gy < 0 || gy > VIEW_H || gx < 0 || gx > VIEW_W) return null;
     const wp = this.cameras.main.getWorldPoint(gx, gy);
     const col = Math.floor(wp.x / TILE);
     const row = Math.floor(wp.y / TILE);
@@ -396,7 +401,7 @@ export class EditScene extends Phaser.Scene {
       const o = this.objectAt(cell.wx, cell.wy);
       if (o) {
         const b = o.sprite.getBounds();
-        g.lineStyle(2, 0x4fd1c5, 1).strokeRect(b.x - 4, b.y - 4, b.width + 8, b.height + 8);
+        g.lineStyle(2, HOVER, 1).strokeRect(b.x - 4, b.y - 4, b.width + 8, b.height + 8);
       }
       return;
     }
@@ -405,7 +410,7 @@ export class EditScene extends Phaser.Scene {
   }
 
   drawCellHover(cell, okToPlace) {
-    this.hoverG.clear().lineStyle(2, okToPlace ? 0x4fd1c5 : 0xff4d4f, 1).strokeRect(cell.col * TILE, cell.row * TILE, TILE, TILE);
+    this.hoverG.clear().lineStyle(2, okToPlace ? HOVER : BAD, 1).strokeRect(cell.col * TILE, cell.row * TILE, TILE, TILE);
   }
 
   // ---------- drag & drop (document-level pointer events, so drags can cross the HTML bars) ----------
@@ -418,7 +423,7 @@ export class EditScene extends Phaser.Scene {
     }
     if (this.ghost) this.ghost.remove();
     this.ghost = null;
-    if (this.bottomEl) this.bottomEl.classList.remove('drop-delete');
+    if (this.toolsEl) this.toolsEl.classList.remove('drop-delete');
     this.hoverG.clear();
   }
 
@@ -493,8 +498,8 @@ export class EditScene extends Phaser.Scene {
       }
       if (!moved) return;
       const { gx, gy } = clientToGame(ev.clientX, ev.clientY);
-      const overBin = gy > BAR_TOP + VIEW_H;
-      this.bottomEl.classList.toggle('drop-delete', overBin && deletable);
+      const overBin = pointIn(this.toolsEl, ev.clientX, ev.clientY); // the tool row under the game is the bin
+      this.toolsEl.classList.toggle('drop-delete', overBin && deletable);
       const cell = this.cellAtGame(gx, gy);
       if (cell) {
         target = cell;
@@ -528,7 +533,10 @@ export class EditScene extends Phaser.Scene {
   selectTool(key) {
     this.tool = key;
     this.closeBubble();
-    for (const b of this.bottomEl.querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.tool === key);
+    for (const b of this.toolsEl.querySelectorAll('.tool')) {
+      b.classList.toggle('on', b.dataset.tool === key);
+      b.setAttribute('aria-pressed', String(b.dataset.tool === key));
+    }
     if (key !== 'select') toast(key === 'erase' ? t('擦除：在畫面點擊或拖過要刪除的地方') : t('畫筆：在畫面點擊或拖曳，畫出{0}', TOOLS[key].label), 1600);
   }
 
@@ -575,13 +583,15 @@ export class EditScene extends Phaser.Scene {
     const s = this.selected.sprite;
     const sx = cam.x + (s.x - cam.worldView.x) * cam.zoom;
     const sy = cam.y + (s.y - cam.worldView.y) * cam.zoom;
-    const w = this.bubble.offsetWidth || 300;
-    const hgt = this.bubble.offsetHeight || 200;
-    const maxRight = this.rulesPanel ? 960 - 450 : 950; // keep clear of the rule-card drawer
+    // the bubble keeps its CSS-pixel size (scaled back by --inv), so its size in game pixels is offset size / scale
+    const k = 1 / overlayScale();
+    const w = (this.bubble.offsetWidth || 300) * k;
+    const hgt = (this.bubble.offsetHeight || 200) * k;
+    const maxRight = this.rulesPanel ? VIEW_W - 450 : VIEW_W - 10; // keep clear of the rule-card drawer
     const left = sx + 40 + w < maxRight ? sx + 40 : Math.max(8, sx - 40 - w);
-    const top = Math.min(Math.max(BAR_TOP + 6, sy - hgt / 2), BAR_TOP + VIEW_H - hgt - 6);
+    const top = Math.min(Math.max(6, sy - hgt / 2), VIEW_H - hgt - 6);
     this.bubble.style.left = `${left}px`;
-    this.bubble.style.top = `${Math.max(BAR_TOP + 6, top)}px`;
+    this.bubble.style.top = `${Math.max(6, top)}px`;
   }
 
   drawSelection() {
@@ -590,7 +600,7 @@ export class EditScene extends Phaser.Scene {
     if (!this.selected) return;
     const b = this.selected.sprite.getBounds();
     this.selRing = this.add.graphics().setDepth(29);
-    this.selRing.lineStyle(2, 0x4fd1c5, 1).strokeRect(b.x - 6, b.y - 6, b.width + 12, b.height + 12);
+    this.selRing.lineStyle(2, SELECTED, 1).strokeRect(b.x - 6, b.y - 6, b.width + 12, b.height + 12);
   }
 
   closeBubble() {
@@ -609,39 +619,23 @@ export class EditScene extends Phaser.Scene {
     if (targets.length > 1) this.tweens.add({ targets, alpha: 0.25, yoyo: true, duration: 140, repeat: 1 });
   }
 
-  // ---------- HTML bars ----------
+  // ---------- HTML around the game (UI v2, D-042): rail, dock, strip ----------
 
   buildBars() {
-    this.versionEl = h('span', { class: 'pill-badge' });
-    const top = h(
-      'div',
-      { class: 'ed-top' },
-      appTabs(this.game, 'Edit'),
-      modeSwitch(this.game),
-      this.versionEl,
-      h('span', { class: 'spacer' }),
-      (this.rulesBtn = h(
-        'button',
-        { class: 'btn', title: t('規則卡（進階）：如果…就…'), 'aria-pressed': 'false', onclick: () => this.toggleRules() },
-        h('span', { html: icon('list-details', 16) }),
-        t('規則卡'),
-        (this.rulesCount = h('span', { class: 'count' })),
-      )),
-      h('button', { class: 'btn', title: t('比較兩個版本：改了甚麼、試玩數據'), onclick: () => this.toggleCompare() }, h('span', { html: icon('switch-horizontal', 16) }), t('比較版本')),
-      h('button', { class: 'btn', title: t('復原（Ctrl+Z）'), onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 16) }), t('復原')),
-      h('button', { class: 'btn', onclick: () => this.playSelf() }, h('span', { html: icon('player-play', 16) }), t('自己試')),
-      h('button', { class: 'btn primary', onclick: () => this.playPeer() }, h('span', { html: icon('users', 16) }), t('同學試玩')),
-    );
-    addToOverlay(top, 'Edit');
+    // top rail: the two app tabs and the game type
+    mount('rail', h('div', { class: 'rail-group' }, appTabs(this.game, 'Edit'), modeSwitch(this.game)), 'Edit');
 
+    // dock under the game: the tool row (drag onto the stage; drop back here to delete), then the actions
     this.treasureBadge = h('span', { class: 'tool-badge' });
     const tools = Object.entries(TOOLS).map(([key, tool]) => {
-      const img = tool.tex ? h('img', { src: this.textures.getBase64(tool.tex), alt: '', draggable: 'false' }) : h('span', { html: icon(tool.icon, 20) });
+      const img = tool.tex ? h('img', { src: this.textures.getBase64(tool.tex), alt: '', draggable: 'false' }) : h('span', { html: icon(tool.icon, 24) });
       return h(
         'button',
         {
-          class: `tool${key === this.tool ? ' on' : ''}${tool.char && tool.char !== '.' ? ' draggable' : ''}`,
+          class: `tool${key === this.tool ? ' on' : ''}${tool.char && tool.char !== '.' ? ' draggable' : ''}${key === 'erase' ? ' erase' : ''}`,
           'data-tool': key,
+          'data-sel': t('選中'),
+          'aria-pressed': String(key === this.tool),
           title: tool.char && tool.char !== '.' ? t('{0}：拖到畫面放置，或按一下作畫筆', tool.label) : tool.label,
           onpointerdown: (e) => this.onToolPointerDown(e, key),
           onkeydown: (e) => (e.key === 'Enter' || e.key === ' ') && this.selectTool(key),
@@ -650,15 +644,35 @@ export class EditScene extends Phaser.Scene {
         h('span', { class: 'tool-label' }, tool.label),
       );
     });
-    this.statusEl = h('div', { class: 'ed-status' });
-    this.bottomEl = h(
+    this.toolsEl = h(
       'div',
-      { class: 'ed-bottom' },
-      h('div', { class: 'ed-tools' }, tools),
-      this.statusEl,
-      h('div', { class: 'drop-delete-hint', 'aria-hidden': 'true' }, h('span', { html: icon('eraser', 18) }), t('放開即刪除')),
+      { class: 'ed-tools', role: 'toolbar', 'aria-label': t('物件') },
+      tools,
+      h('div', { class: 'drop-delete-hint', 'aria-hidden': 'true' }, h('span', { html: icon('eraser', 22) }), t('放開即刪除')),
     );
-    addToOverlay(this.bottomEl, 'Edit');
+    this.rulesBtn = h(
+      'button',
+      { class: 'btn', title: t('規則卡（進階）：如果…就…'), 'aria-pressed': 'false', onclick: () => this.toggleRules() },
+      h('span', { html: icon('list-details', 18) }),
+      t('規則卡'),
+      (this.rulesCount = h('span', { class: 'count' })),
+    );
+    const acts = h(
+      'div',
+      { class: 'ed-acts' },
+      h('button', { class: 'btn', title: t('復原（Ctrl+Z）'), onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 18) }), t('復原')),
+      this.rulesBtn,
+      h('button', { class: 'btn', title: t('比較兩個版本：改了甚麼、試玩數據'), onclick: () => this.toggleCompare() }, h('span', { html: icon('switch-horizontal', 18) }), t('比較版本')),
+      h('span', { class: 'flex' }),
+      h('button', { class: 'btn', onclick: () => this.playSelf() }, h('span', { html: icon('player-play', 18) }), t('自己試')),
+      goButton(t('同學試玩'), () => this.playPeer(), 'users'),
+    );
+    mount('dock', h('div', { class: 'ed-dock' }, this.toolsEl, acts), 'Edit');
+
+    // bottom strip: game type and version, what to do
+    this.versionEl = h('span', { class: 'strip-item' });
+    this.statusEl = h('span', { class: 'strip-hint' });
+    mount('strip', h('div', { class: 'strip-group' }, this.versionEl, this.statusEl), 'Edit');
     this.refreshStatus();
   }
 
@@ -667,8 +681,8 @@ export class EditScene extends Phaser.Scene {
     const n = countChar(this.rows, 'T');
     this.treasureBadge.textContent = `${n}/8`;
     this.treasureBadge.classList.toggle('bad', n !== 8);
-    this.statusEl.replaceChildren(h('span', { class: 'ed-hint' }, t('拖到畫面放置・拖回這裏刪除・點擊主角或小怪改設定・每次只改一項')));
-    if (this.versionEl) this.versionEl.textContent = t('設計 v{0}', state.design.version);
+    this.statusEl.textContent = t('拖到畫面放置・拖回這裏刪除・點擊主角或小怪改設定・每次只改一項');
+    if (this.versionEl) this.versionEl.textContent = `${t('2D 平台')}・${t('設計 v{0}', state.design.version)}`;
     if (this.rulesCount) {
       const n = (state.design.rules || []).length;
       this.rulesCount.textContent = n ? String(n) : '';

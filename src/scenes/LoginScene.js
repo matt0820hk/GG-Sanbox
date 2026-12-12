@@ -5,7 +5,8 @@
 import Phaser from 'phaser';
 import { state, editorKey } from '../state.js';
 import { UI_BG } from './PlayScene.js';
-import { h, addToOverlay, clearOverlay } from '../ui/overlay.js';
+import { h, clearOverlay } from '../ui/overlay.js';
+import { mount } from '../ui/shell.js';
 import { icon } from '../ui/icons.js';
 import {
   initAuth,
@@ -32,7 +33,7 @@ export class LoginScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(UI_BG);
     this.events.once('shutdown', () => clearOverlay('Login'));
     this.box = h('div', { class: 'modal login-card', role: 'dialog', 'aria-label': t('登入') });
-    addToOverlay(h('div', { class: 'modal-backdrop' }, this.box), 'Login');
+    mount('page', h('div', { class: 'login-page' }, this.box), 'Login'); // UI v2: the sign-in card is the page
     this.show(h('p', { class: 'muted' }, t('載入中…')));
     this.begin();
   }

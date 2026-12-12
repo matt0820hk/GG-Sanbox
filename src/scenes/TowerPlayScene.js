@@ -13,6 +13,7 @@ import { SIZE, BOSS, DOORS, KEYS, ITEMS, COLOR_NAME, NAMES, fight, findAll, find
 import { fightText } from '../tower/ui.js';
 import { TOWER_SPRITE, monsterSprite } from '../textures.js';
 import { h, addToOverlay, clearOverlay, toast } from '../ui/overlay.js';
+import { mount } from '../ui/shell.js';
 import { icon } from '../ui/icons.js';
 import { BG_COLOR } from './PlayScene.js';
 import { t } from '../i18n.js';
@@ -165,18 +166,21 @@ export class TowerPlayScene extends Phaser.Scene {
     addToOverlay(this.infoEl, 'TowerPlay');
     addToOverlay(this.predEl, 'TowerPlay');
     const peer = this.run.mode === 'peer';
+    // the bar above the game (UI v2, D-042); the hero and monster panels stay on the game
     const bar = h(
       'div',
-      { class: 'play-bar' },
+      { class: 'hud-bar' },
+      h('span', { class: 'hud-title' }, t('魔塔')),
+      h('span', { class: 'flex' }),
       h(
         'span',
-        { class: `pill-badge${peer ? ' peer' : ''}` },
+        { class: `stk${peer ? ' dk' : ''}` },
         this.run.platformEntry ? t('作品平台・{0} 的作品', this.telemetry.session.designerId) : peer ? t('同學試玩・{0}', state.testerId) : t('自己試'),
       ),
-      peer ? null : h('button', { class: 'btn small', onclick: () => restartRun(this.game) }, t('重新開始（R）')),
-      h('button', { class: 'btn small primary', onclick: () => !this.ended && this.leave() }, h('span', { html: icon('pencil', 14) }), peer ? t('結束試玩（E）') : t('回到設計（E）')),
+      peer ? null : h('button', { class: 'btn', onclick: () => restartRun(this.game) }, h('span', { html: icon('refresh', 18) }), t('重新開始（R）')),
+      h('button', { class: 'btn', onclick: () => !this.ended && this.leave() }, h('span', { html: icon('pencil', 18) }), peer ? t('結束試玩（E）') : t('回到設計（E）')),
     );
-    addToOverlay(bar, 'TowerPlay');
+    mount('hud', bar, 'TowerPlay');
   }
 
   refreshPanels() {

@@ -13,6 +13,52 @@
 
 ---
 
+## 2026-12-12 — Claude：外層介面 v2 階段 A（電腦版）實作（D-042，發佈）
+
+**做了甚麼**
+- 擁有人決定：「手機上可完整編輯」；批准下載一隻 SIL OFL 窄身字型。
+- 字型：`src/assets/fonts/BarlowCondensed-Bold.ttf`（Barlow Condensed Bold，SIL OFL 1.1，由 google/fonts 下載）和授權全文 `OFL-BarlowCondensed.txt`。`src/style.css` 用 `@font-face` 載入。不是 npm 套件。
+- `index.html`：頁面格線——頂欄、教師面板、模式字欄、工作區（HUD／遊戲／動作列，或整頁內容）、GG 仔、狀態列；對話框和提示有自己的位置。
+- `src/ui/shell.js`（新）：`mount`／`clearShell`（跟 `clearOverlay` 一樣用擁有者清走）、`setScreen`（模式字 BUILD／PLAY／REPORT／GAMES／LOGIN、畫面名、沒有遊戲的畫面）、`layoutGame`（遊戲畫面保持 960:544，盡量大）。
+- `src/ui/overlay.js`：設定 `--s`／`--inv`；`modal` 放到 `#modal-host`，`toast` 放到 `#toast-host`；新 `overlayScale()`。
+- `src/main.js`：每個場景設定模式字和操作提示（狀態列右邊）。
+- `src/scenes/EditScene.js`：分頁和遊戲類型在頂欄；工具格和動作列在畫面下面（拖回工具格刪除照舊）；版本在狀態列；鏡頭用整個 960×544（拿走 `BAR_TOP`）；選中格用點綴色；泡泡用縮放後大小定位。
+- `src/scenes/TowerEditScene.js`：分頁在頂欄，動作列在畫面下面，版本在狀態列；地圖上下置中（y 52）；物件欄和側欄頂部 8。
+- `src/scenes/PlayScene.js`、`TowerPlayScene.js`：HUD 和重新開始／回到設計放在畫面上面的 HUD 列。
+- `src/scenes/EndScene.js`：結果變成收據（頂部是誰試玩、日期時間；數字格；地圖闊度跟收據），放在整頁；動作列貼底。
+- `src/scenes/PlatformScene.js`、`LoginScene.js`：內容放整頁；作品平台的雲端狀態、重新整理、登出在頂欄右邊。
+- `src/ai/panel.js`：GG 仔頭像改為原創像素臉，標題旁加虛線「AI」小牌。
+- `src/ui/tabs.js`：`goButton()`（切角主要按鈕）。
+- `src/style.css`：整份重寫為 v2 token 和元件；所有現有 class 都保留。
+- `src/i18n/en.js`：新文字的英文；刪走 3 條沒有用的舊提示。
+- 文件：UI_SPEC（狀態、§3.2 字型、§5.1 魔塔、§9.1 實作紀錄、§10 擁有人決定）、D-042、ROADMAP、AGENTS 規則 7。
+
+**為甚麼**
+- 擁有人要求開始做階段 A（電腦版）。介面搬出畫布之後，字是真正的 CSS px，不再跟遊戲一齊縮小。
+
+**怎樣測試**
+- `npm run build` 通過（只有 chunk 大小提示）；`npm run check:i18n` 沒有缺英文。
+- 瀏覽器 1280×800 和 1440×900（學生畫面）、1280×800（教師面板）：
+  - 設計室：工具格拖到地圖放置、寶物滿 8 個時提示、把地圖上的寶物拖回工具格刪除、點擊地面怪開泡泡（泡泡在畫面範圍內）、規則卡面板（加一張卡，可以捲動）、比較版本面板、GG 仔收起和打開；
+  - 自己試、同學試玩（輸入暱稱的對話框）、兩種結果收據（2D 和魔塔）；HUD 列沒有溢出；
+  - 魔塔設計室：拖物件到地圖、拖回物件欄刪除、點擊勇者開泡泡；魔塔試玩；
+  - 作品平台、登入畫面、英文版（工具格的字一行放得下）。
+- AGENTS「Testing」的 2D 冒煙測試（通關，寶物 8）和魔塔測試（果凍怪扣 50 HP、石像兵打不過、黃門鎖住、通關）都通過；試玩記錄 schema 5、欄位不變。
+- 文字對比：最低是次要字在底色上 4.85，全部 ≥ 4.5。
+- 測試後還原了這部電腦的本機數據。
+
+**已知問題**
+- 比較版本面板、魔塔的物件欄和側欄、魔塔試玩的資料欄仍然在畫布入面，跟遊戲一齊縮放（1280×800 時約 0.8 倍）。
+- 教師面板打開時，1280 闊的螢幕上「同學試玩」擠到第二行（只有老師看到）。
+- 字型是 TTF（約 110 KB），未轉 woff2。
+- 作品平台的作品卡（大家的作品）未有資料可以看到，只檢查了 CSS。
+
+**下一步**
+- 擁有人決定 `UI_SPEC.md` §7 的「可以不做」項目。
+- 階段 B（iPad）：平板版面、GG 仔抽屜、觸控掣、`input`／`layout` 欄位，真 iPad 測試。
+
+---
+
 ## 2026-12-12 — Claude：外層介面 v2 的設計稿和規格（D-042，未實作）
 
 **做了甚麼**
