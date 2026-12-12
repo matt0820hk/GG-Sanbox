@@ -455,6 +455,30 @@ body[data-layout="phone"]:is([data-screen="Play"], [data-screen="TowerPlay"]) #t
 .modal-error:not(:empty) { padding-left: 12px; background: var(--hazard) left top / 6px 100% no-repeat; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 14px; }
 
+/* ---------- predictions (D-044): before a new version's first playtest; 「比較」; the result screen ---------- */
+.pred-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pred-prev { display: grid; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border: 3px solid var(--ink); background: var(--sec-l); font: 14px/1.5 var(--cjk); }
+.pred-prev p { margin: 0; }
+.pred-ai { display: flex; align-items: flex-start; gap: 8px; width: 100%; margin: 0 0 8px; padding: 8px 10px; border: 2px dashed var(--ink); background: var(--sec-l); color: var(--ink); font: 14px/1.5 var(--cjk); text-align: left; cursor: pointer; }
+.pred-ai:hover { background: var(--sec-d); }
+.pred-text { width: 100%; box-sizing: border-box; padding: 10px 14px; border: 3px solid var(--ink); background: var(--sec-l); color: var(--ink); font: 16px/1.5 var(--cjk); resize: vertical; }
+.pred-verdict { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pred-verdict .muted { color: var(--ink-2); font: 700 12px var(--cjk); }
+.pred-verdict .pill-toggle { min-height: 30px; }
+.pred-view { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 2px 0 6px; font: 13px/1.45 var(--cjk); color: var(--ink); }
+.pred-view.none { color: var(--ink-2); }
+.pred-k { font-weight: 700; }
+.pred-q { display: inline-flex; align-items: center; gap: 6px; }
+.pred-q .ai-tag, .pred-ai .ai-tag { flex: none; }
+.end-feel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 0; }
+.end-feel-q { font: 700 15px var(--cjk); }
+.end-feel-btns { display: flex; gap: 8px; }
+.feel-btn { min-height: 44px; padding: 0 18px; border: 3px solid var(--ink); background: var(--sec-l); color: var(--ink); font: 700 16px var(--cjk); cursor: pointer; }
+.feel-btn:hover { background: var(--sec-d); }
+.feel-btn.on { background: var(--ink); color: var(--sec); }
+.end-pred { display: grid; gap: 4px; margin: 12px 0 0; padding: 10px 12px; border: 3px solid var(--ink); font: 14px/1.5 var(--cjk); }
+.end-pred .muted { color: var(--ink-2); font-size: 12.5px; }
+
 /* ---------- play: HUD bar above the game ---------- */
 .hud-bar { display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 8px 14px 8px 10px; background: var(--base-d); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); color: var(--sec); }
 .hud-bar .btn { background: var(--base-d); color: var(--sec); border-color: var(--sec); }

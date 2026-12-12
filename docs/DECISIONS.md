@@ -245,6 +245,15 @@
 - 不改：程式內部名稱（雲端函數 `ggzai` 和 `/api/ggzai`、本機鍵 `ggedu.ai*`、表 `ai_log`／`ai_usage`、`GG_FACE`、檔名 `agents/gg-zai.md`），以免舊資料和雲端設定失效；DEVLOG 和 DECISIONS 的舊記錄保留原名。
 - 雲端：系統指令在 Edge Function 裏，要重新部署 `ggzai` 網上版才會自稱 G-Bot（可以和 D-039 一齊部署）；本機 `npm run dev` 即時生效。
 
+**D-044（2026-12-12）預測卡和「玩起來覺得」：把假設和證據連起來（擁有人揀 A、B）**（擁有人問：「作為老師或者學生，要分析遊戲機制，可以收集到多少遊玩數據？呢點影響工具實際成效。」Claude 列出現況和限制，提出 A–E；擁有人：「Build A and B」）
+- 問題：學生的預測寫在紙上，G-Bot 的「要驗證的假設」在 AI 記錄，試玩數據在另一處，畫面上沒有一處把「我預計 → 實際」放在一起；數據只有玩家做了甚麼，沒有玩家的感受（MDA 的 Aesthetics）。
+- A 預測：新版本第一次試玩前寫一句預測（可略過；可用 G-Bot 的假設）；自己試的結果畫面和「比較」並排顯示；設計者判斷「一樣／部分一樣／不一樣」。
+- B 玩起來覺得：每個結果畫面問試玩的人「太難／剛好／太易」。
+- 做法和資料：`DESIGN_SPEC.md` §1.4、§5。預測存在設計裏，每次試玩複製一份入 session，因為老師在雲端讀不到學生的草稿（`drafts` 只限本人），而 session 會匯出；不用改 `supabase/schema.sql`。
+- 雲端的 session 送出後不可以改，所以有結果畫面的試玩等離開結果畫面才上載（`src/platform/store.js` `queueSession({ hold })`、`releaseSession`）。
+- 其他方案（未做，等擁有人決定）：C. G-Bot 看得到版本比較的統計和死亡位置；D. 老師全班總覽和 CSV；E. 試玩摘要一鍵複製（ROADMAP 本來已有）。
+- 已知限制：最後一個版本的判斷要到下一次試玩才會複製入 session（雲端匯出）；本機模式在匯出的 `currentDesign` 也有。課程 v2 的設計紀錄仍寫在紙上，要不要改用網站內的預測由擁有人決定。
+
 **D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
 
 ## 技術

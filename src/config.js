@@ -6,6 +6,7 @@
 
 import { DEFAULT_LEVELS } from './levels.js';
 import { validateRule, migrateRule } from './rules/vocab.js';
+import { cleanPredictions } from './predictions.js';
 
 export const DEFAULT_CONFIG = {
   player: {
@@ -89,6 +90,7 @@ export function normalizeDesign(s) {
     levels: validLevels(s.levels) ? onlyLevel1(s.levels) : clone(DEFAULT_LEVELS),
     rules: Array.isArray(s.rules) ? s.rules.map(migrateRule).filter((r) => !validateRule(r)) : [], // v1 cards are converted (D-031)
     lastPlayed: s.lastPlayed ?? null,
+    predictions: cleanPredictions(s.predictions), // D-044: the designer's prediction for each version (src/ui/predict.js)
     savedAt: s.savedAt || null, // v0.11: when it was last saved (decides between this browser and the cloud draft)
   };
 }

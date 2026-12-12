@@ -936,7 +936,7 @@ export class PlayScene extends Phaser.Scene {
     }
     this.telemetry.end(outcome);
     const session = this.telemetry.session;
-    this.game.events.emit('run-ended', session);
+    this.game.events.emit('run-ended', session, { toResult: true });
     this.physics.pause();
     this.time.delayedCall(250, () => this.scene.start('End', { session }));
   }

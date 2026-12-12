@@ -29,6 +29,7 @@ import { h, addToOverlay, clearOverlay, toast, modal, clientToGame, overlayScale
 import { icon } from '../ui/icons.js';
 import { BG_COLOR, drawChamber } from './PlayScene.js';
 import { t } from '../i18n.js';
+import { askPrediction } from '../ui/predict.js';
 
 const VIEW_W = 960;
 const VIEW_H = 544;
@@ -1082,13 +1083,20 @@ export class EditScene extends Phaser.Scene {
   playSelf() {
     const issues = ops.validate();
     if (issues.length) return toast(issues[0], 2600);
-    startPlay(this.game, 'self');
+    this.closeBubble();
+    // D-044: a new version's first playtest starts with the designer's prediction
+    askPrediction({ gameMode: 'platform', owner: 'Edit', then: () => startPlay(this.game, 'self') });
   }
 
   playPeer() {
     const issues = ops.validate();
     if (issues.length) return toast(issues[0], 2600);
     this.closeBubble();
+    askPrediction({ gameMode: 'platform', owner: 'Edit', then: () => this.askTester() });
+  }
+
+  /** 同學試玩: the classmate types their nickname, then plays once. */
+  askTester() {
     modal({
       owner: 'Edit',
       title: t('同學試玩'),

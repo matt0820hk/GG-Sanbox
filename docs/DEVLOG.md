@@ -13,6 +13,31 @@
 
 ---
 
+## 2026-12-12 — Claude：預測卡和「玩起來覺得」（D-044）
+
+**做了甚麼**
+- 擁有人問可以收集到多少遊玩數據；Claude 列出現況、限制和 A–E 五個做法，擁有人揀 A（預測）和 B（玩起來覺得）。
+- 新 `src/ui/predict.js`、`src/predictions.js`：新版本第一次試玩（自己試或同學試玩）前的預測框（可略過；上一次試玩後 G-Bot 寫過「要驗證的假設」就可以一按填入；較早版本的預測未判斷就先問）；「比較」每個版本的預測和「一樣／部分一樣／不一樣」。
+- `src/config.js`、`src/tower/design.js`：設計保留 `predictions`（不屬於設計快照，寫預測不會令版本 +1）。
+- `src/state.js`、`src/telemetry.js`：設計者自己的遊戲，每次試玩把整份 `predictions` 複製入 session；`updateSession`。
+- `src/scenes/EndScene.js`：每個結果畫面問「玩起來覺得：太難／剛好／太易」（同學試玩時加暱稱）；自己試時顯示這一版的預測。
+- `src/platform/store.js`、`src/main.js`、兩個 PlayScene：有結果畫面的試玩，雲端上載等到離開結果畫面（`queueSession({ hold })`、`updateQueuedSession`、`releaseSession`），因為雲端的 session 送出後不可以改。
+- `src/compare.js`、`src/tower/compare.js`、兩個比較面板：統計加「玩起來覺得」；版本標籤下面顯示預測和判斷；只有一個版本時也顯示。
+- `src/scenes/EditScene.js`、`TowerEditScene.js`：「自己試」「同學試玩」先經預測框；同學試玩的暱稱框搬到 `askTester()`。
+- 樣式、英文；DESIGN_SPEC §1.2、§1.4、§5、§8.5；DECISIONS D-044；ROADMAP；AGENTS 檔案表。
+
+**怎樣測試**
+- 電腦（1280×800）：2D 改設計 → 自己試 → 預測框（有「用 G-Bot 的假設」）→ 用 G-Bot 的假設 → 試玩 → 結果畫面有預測和「玩起來覺得」，按「太難」存入 session；再改 → 同學試玩 → 預測框先問第 1 版（按「部分一樣」）→ 寫第 2 版預測 → 同學暱稱 → 結果畫面寫「跳跳虎，你玩起來覺得」、沒有預測 → 「剛好」；第 2 版的 session 帶着第 1 版的判斷；「比較」兩版都有預測、判斷和「玩起來覺得」，按「不一樣」存入設計。
+- 魔塔：自己試 → 預測框（魔塔例子）→ 略過 → 結果畫面只有「玩起來覺得」；「比較」只有一版時顯示「第 2 版沒有寫預測」；同一版再試不會再問。
+- 手機（375×812）：預測框和結果畫面版面正常；觸控時不自動彈出鍵盤。
+- `npm run build`、`npm run check:i18n`。測試後還原本機資料。
+
+**已知問題**
+- 雲端（等離開結果畫面才上載）未在真的 Supabase 測試。
+- 最後一個版本的判斷要到下一次試玩才會複製入 session（雲端匯出）。
+
+---
+
 ## 2026-12-12 — Claude：GG 仔改名為 G-Bot（D-043）
 
 **做了甚麼**

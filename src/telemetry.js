@@ -21,7 +21,7 @@ function makeId() {
 }
 
 export class Telemetry {
-  constructor({ gameMode, designVersion, designerId, testerId, mode, startLevel, config, levels, rules, platformEntry, layout }) {
+  constructor({ gameMode, designVersion, designerId, testerId, mode, startLevel, config, levels, rules, platformEntry, layout, predictions }) {
     this.session = {
       // v2 (2026-11-28): mode, startLevel, levels, outcome 'quit'. v3 (2026-11-29): rules in card format v2 (D-031).
       // v4 (2026-12-05): gameMode. 'tower' (魔塔, D-035): config = tower settings, levels = floors {1..n}, no rules,
@@ -55,6 +55,10 @@ export class Telemetry {
       layout: layout || 'desktop',
       input: 'keyboard',
     };
+    // Added 2026-12-12 (D-044; additions only, still schema 5). predictions = the designer's predictions when this run
+    // started ({ [version]: { text, source, at, skipped?, verdict?, verdictAt? } }; src/ui/predict.js), own game only.
+    // feel = the player's answer on the result screen: 'hard' | 'ok' | 'easy' (太難 / 剛好 / 太易); absent = not answered.
+    if (predictions) this.session.predictions = clone(predictions);
     this.t0 = performance.now();
     this.ended = false;
     this.routeSeg = null;
@@ -238,6 +242,19 @@ export function loadSessions() {
     return JSON.parse(localStorage.getItem(SESSIONS_KEY)) || [];
   } catch {
     return [];
+  }
+}
+
+/** Change a stored session (the result screen's 「玩起來覺得」 answer, D-044). */
+export function updateSession(id, patch) {
+  const all = loadSessions();
+  const s = all.find((x) => x.id === id);
+  if (!s) return;
+  Object.assign(s, patch);
+  try {
+    localStorage.setItem(SESSIONS_KEY, JSON.stringify(all));
+  } catch {
+    // storage full: the answer is still in the cloud upload (cloud mode)
   }
 }
 

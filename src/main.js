@@ -114,8 +114,10 @@ function boot() {
   });
   // Cloud mode (D-033): every finished playthrough is queued and sent to the cloud, so the 「比較版本」 works on any
   // computer the student signs in to (local mode: no-op). Left-over uploads are sent after sign-in (LoginScene).
-  game.events.on('run-ended', (session) => {
-    queueSession(session);
+  // A run that ends on the result screen (opts.toResult) waits there before upload: the player may still answer
+  // 「玩起來覺得」 (D-044; released by EndScene).
+  game.events.on('run-ended', (session, opts) => {
+    queueSession(session, { hold: !!(opts && opts.toResult) });
     flushOutbox();
   });
   // Re-fit the canvas whenever its container changes size (window resize, teacher panel or G-Bot toggle, zoom).

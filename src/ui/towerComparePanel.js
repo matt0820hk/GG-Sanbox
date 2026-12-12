@@ -13,6 +13,7 @@ import { createTowerCanvas, drawTower, towerRunData } from '../tower/towerMap.js
 import { STOP_SECONDS } from '../route.js';
 import { fmtTime } from '../scenes/PlayScene.js';
 import { t } from '../i18n.js';
+import { predictionView } from './predict.js';
 
 const COLOR_A = '#b48cff';
 const COLOR_B = '#4fd1c5';
@@ -38,6 +39,7 @@ function statsBlock(st, base, notes, onNotes) {
     [t('平均停留'), t('{0} 處', fmt1(st.stops)), d('stops', '')],
     [t('通關時 HP'), st.endHp == null ? '—' : String(Math.round(st.endHp)), d('endHp', '', Math.round)],
     [t('最常打不過'), st.topRefused ? `${st.topRefused[0]} ×${st.topRefused[1]}` : '—', null],
+    [t('玩起來覺得'), st.feel.n ? t('太難 {0}・剛好 {1}・太易 {2}', st.feel.hard, st.feel.ok, st.feel.easy) : '—', null], // D-044
   ];
   if (notes.length) rows.push([t('同學留言'), h('button', { class: 'pill-toggle', onclick: () => onNotes(notes) }, t('看 {0} 則', notes.length)), null]);
   return h('div', { class: 'cmp-stats' }, rows.map(([k, v, dd]) => [h('span', { class: 'k' }, k), h('span', {}, typeof v === 'string' ? h('b', {}, v) : v, dd)]));
@@ -115,6 +117,7 @@ export function createTowerComparePanel({ owner, designerId, onClose, extraSessi
         'div',
         {},
         h('div', { class: 'cmp-vlabel' }, h('span', { class: 'cmp-swatch', style: { background: color } }), h('b', {}, title), h('span', { class: 'muted' }, t('{0}・中途離開 {1} 次', who, st.runs - clears))),
+        predictionView('tower', g.version), // D-044: what the designer predicted, and whether it matched
         canvas,
       ),
       statsBlock(st, base, notesFor(g.version, st), (list) => showNotes(title, list)),
@@ -143,6 +146,7 @@ export function createTowerComparePanel({ owner, designerId, onClose, extraSessi
           h('p', {}, h('b', {}, t('要有兩個版本的試玩，才可以比較。'))),
           h('ol', {}, h('li', {}, t('試玩現在的魔塔，玩到通關（同學試玩中途結束也計算）。')), h('li', {}, t('回到設計，只改一項。')), h('li', {}, t('再試玩：魔塔版本會自動 +1。')), h('li', {}, t('回來這裏比較兩個版本。'))),
           h('p', { class: 'muted' }, groups.length ? t('現在只有第 {0} 版有試玩記錄（{1} 次）。', groups[0].version, groups[0].sessions.length) : t('現在未有完成的試玩記錄。')),
+          groups.length ? predictionView('tower', groups[0].version) : null, // D-044
         ),
       );
       return;

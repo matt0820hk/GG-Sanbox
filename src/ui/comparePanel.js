@@ -13,6 +13,7 @@ import { STOP_SECONDS } from '../route.js';
 import { CAUSE_LABELS } from '../scenes/EndScene.js';
 import { fmtTime } from '../scenes/PlayScene.js';
 import { t } from '../i18n.js';
+import { predictionView } from './predict.js';
 
 const SCALE = 8; // 80 × 17 tiles → 640 × 136
 const COLOR_A = '#b48cff';
@@ -40,6 +41,7 @@ function statsBlock(st, base, notes, onNotes) {
     [t('平均停留'), st.stops == null ? '—' : t('{0} 處', fmt1(st.stops)), d('stops', '')],
     [t('平均寶物'), `${fmt1(st.treasures)}/8`, d('treasures', '')],
     [t('最常死因'), st.topCause ? `${CAUSE_LABELS[st.topCause[0]] || st.topCause[0]} ×${st.topCause[1]}` : '—', null],
+    [t('玩起來覺得'), st.feel.n ? t('太難 {0}・剛好 {1}・太易 {2}', st.feel.hard, st.feel.ok, st.feel.easy) : '—', null], // D-044
   ];
   if (notes.length) {
     rows.push([t('同學留言'), h('button', { class: 'pill-toggle', onclick: () => onNotes(notes) }, t('看 {0} 則', notes.length)), null]);
@@ -99,6 +101,7 @@ export function createComparePanel({ owner, designerId, onClose, extraSessions =
         'div',
         {},
         h('div', { class: 'cmp-vlabel' }, h('span', { class: 'cmp-swatch', style: { background: color } }), h('b', {}, title), h('span', { class: 'muted' }, who)),
+        predictionView('platform', g.version), // D-044: what the designer predicted, and whether it matched
         canvas,
       ),
       statsBlock(st, base, notesFor(g.version, st), (list) => showNotes(title, list)),
@@ -159,6 +162,7 @@ export function createComparePanel({ owner, designerId, onClose, extraSessions =
           h('p', {}, h('b', {}, t('要有兩個版本的試玩，才可以比較。'))),
           h('ol', {}, h('li', {}, t('試玩現在的設計（自己試或同學試玩），玩到通關或 GAME OVER。')), h('li', {}, t('回到設計，只改一項。')), h('li', {}, t('再試玩：設計版本會自動 +1。')), h('li', {}, t('回來這裏比較兩個版本。'))),
           h('p', { class: 'muted' }, groups.length ? t('現在只有第 {0} 版有試玩記錄（{1} 次）。', groups[0].version, groups[0].sessions.length) : t('現在未有完成的試玩記錄。')),
+          groups.length ? predictionView('platform', groups[0].version) : null, // D-044
         ),
       );
       return;

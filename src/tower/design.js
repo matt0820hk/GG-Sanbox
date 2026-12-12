@@ -8,6 +8,7 @@
 
 import { clone, getPath, setPath } from '../config.js';
 import { t } from '../i18n.js';
+import { cleanPredictions } from '../predictions.js';
 
 export const SIZE = 11;
 export const MAX_FLOORS = 10;
@@ -260,6 +261,7 @@ export function normalizeTower(s) {
     config,
     levels: dropUnknownMonsters(validFloors(s.levels) ? clone(s.levels) : clone(DEFAULT_TOWER_LEVELS), config),
     lastPlayed: s.lastPlayed ?? null,
+    predictions: cleanPredictions(s.predictions), // D-044 (src/ui/predict.js)
     savedAt: s.savedAt || null,
   };
 }

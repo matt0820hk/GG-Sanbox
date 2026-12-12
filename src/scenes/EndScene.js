@@ -3,7 +3,8 @@
 // deaths, plus a "播放路線" replay (v0.7). UI v2 (D-042): printed like a receipt, in the page (no game on this screen).
 
 import Phaser from 'phaser';
-import { afterPlatformPlay, flushOutbox, COMMENT_MAX } from '../platform/store.js';
+import { afterPlatformPlay, flushOutbox, COMMENT_MAX, updateQueuedSession, releaseSession } from '../platform/store.js';
+import { updateSession } from '../telemetry.js';
 import { state, restartRun, backToEdit } from '../state.js';
 import { DEFAULT_LEVELS } from '../levels.js';
 import { UI_BG, fmtTime } from './PlayScene.js';
@@ -95,6 +96,8 @@ export class EndScene extends Phaser.Scene {
         sum.furthestCol == null ? null : pill(t('最遠'), t('第 {0} 格', sum.furthestCol)),
       ),
       h('div', { class: 'end-causes' }, t('死因：{0}', causes)),
+      this.feelRow(s),
+      this.predictionNote(s),
       h('div', { class: 'end-map-head' }, h('span', { class: 'end-map-label' }, hasRoute ? t('路線及死亡地圖') : t('死亡地圖')), tools),
       this.mapCanvas,
       h(
@@ -148,6 +151,8 @@ export class EndScene extends Phaser.Scene {
         hero ? pill(t('最後'), t('HP {0}・攻 {1}・防 {2}', hero.hp, hero.atk, hero.def)) : null,
       ),
       h('div', { class: 'end-causes' }, refusedBy ? t('打不過的怪物：{0}', refusedBy) : t('沒有碰到打不過的怪物')),
+      this.feelRow(s),
+      this.predictionNote(s),
       h(
         'div',
         { class: 'tw-end-tools' },
@@ -164,6 +169,53 @@ export class EndScene extends Phaser.Scene {
         h('span', { class: 'lg lg-stop' }), t('停留 {0} 秒以上 {1} 處', STOP_SECONDS, this.run.stops.length),
         h('span', { class: 'lg tw-lg-x' }, '×'), t('打不過'),
       ),
+    );
+  }
+
+  /**
+   * 「玩起來覺得」 (D-044, B): the player's own feeling — the Aesthetics the numbers cannot show. One tap, can be
+   * changed, can be left out. Saved in the session at once; the cloud upload waits until this screen closes.
+   */
+  feelRow(s) {
+    const peer = s.mode === 'peer';
+    const opts = [
+      ['hard', t('太難')],
+      ['ok', t('剛好')],
+      ['easy', t('太易')],
+    ];
+    const btns = opts.map(([v, label]) => h('button', { class: 'feel-btn', type: 'button', 'data-v': v, onclick: () => pick(v) }, label));
+    const paint = () => {
+      for (const b of btns) {
+        const on = b.dataset.v === s.feel;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      }
+    };
+    const pick = (v) => {
+      s.feel = v;
+      updateSession(s.id, { feel: v });
+      updateQueuedSession(s.id, { feel: v });
+      paint();
+    };
+    paint();
+    const label = peer ? t('{0}，你玩起來覺得：', s.testerId) : t('玩起來覺得：');
+    return h('div', { class: 'end-feel', role: 'group', 'aria-label': label }, h('span', { class: 'end-feel-q' }, label), h('div', { class: 'end-feel-btns' }, btns));
+  }
+
+  /**
+   * After 自己試: the designer's prediction for this version, next to the numbers (D-044, A). Not shown to a classmate
+   * who just played (it could change their answer above); 「比較」 has every version's prediction and the verdict.
+   */
+  predictionNote(s) {
+    if (s.mode === 'peer' || s.platformEntry) return null;
+    const p = s.predictions && s.predictions[s.designVersion];
+    if (!p || !p.text) return null;
+    return h(
+      'div',
+      { class: 'end-pred' },
+      h('b', {}, t('你對第 {0} 版的預測', s.designVersion)),
+      h('span', {}, p.text),
+      h('span', { class: 'muted' }, t('同學試玩後，在「比較」對照數據，再判斷預測對不對。')),
     );
   }
 
@@ -228,7 +280,10 @@ export class EndScene extends Phaser.Scene {
       goButton(platform ? t('回到作品平台（E）') : peer ? t('試玩完畢，回到設計（E）') : t('回到設計（E）'), leave, platform ? 'layout-grid' : 'pencil'),
     );
     this.page.append(bar);
-    this.events.once('shutdown', () => clearOverlay('End'));
+    this.events.once('shutdown', () => {
+      clearOverlay('End');
+      releaseSession(s.id); // D-044: now the session (with the 「玩起來覺得」 answer) can go to the cloud
+    });
 
     const keys = this.input.keyboard.addKeys({ r: 'R', space: 'SPACE', e: 'E' }, false);
     if (!peer) {

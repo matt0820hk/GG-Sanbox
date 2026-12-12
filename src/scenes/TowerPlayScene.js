@@ -543,7 +543,7 @@ export class TowerPlayScene extends Phaser.Scene {
     this.telemetry.sample(this.heroX(), this.heroY(), true);
     this.telemetry.end(outcome);
     const session = this.telemetry.session;
-    this.game.events.emit('run-ended', session);
+    this.game.events.emit('run-ended', session, { toResult: true });
     if (outcome === 'clear') toast(t('通關！'), 900);
     this.time.delayedCall(450, () => this.scene.start('End', { session }));
   }

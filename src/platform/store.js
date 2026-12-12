@@ -381,10 +381,33 @@ export function queueAi(record) {
   enqueue({ kind: 'ai', record });
 }
 
-/** Every finished playthrough (cloud mode): own tests, seat-swap playtests and 作品平台 playtests. */
-export function queueSession(session) {
+// Runs that end on the result screen wait there before upload (D-044): the player may still answer 「玩起來覺得」,
+// and a session cannot be changed in the cloud once sent. The wait ends when the result screen closes
+// (releaseSession) or the page is reloaded (this set is in memory only; the outbox itself is kept).
+const held = new Set();
+
+/** Every finished playthrough (cloud mode): own tests, seat-swap playtests and 作品平台 playtests. hold: see above. */
+export function queueSession(session, { hold = false } = {}) {
   if (!cloud() || !session.designerId || !session.testerId) return;
+  held.clear(); // an older result screen has closed by now
+  if (hold) held.add(session.id);
   enqueue({ kind: 'session', session });
+}
+
+/** Change a session that is still waiting in the outbox (cloud mode). */
+export function updateQueuedSession(id, patch) {
+  const k = outboxKey();
+  if (!k) return;
+  const box = read(k, []);
+  const item = box.find((x) => x.kind === 'session' && x.session.id === id);
+  if (!item) return;
+  Object.assign(item.session, patch);
+  write(k, box);
+}
+
+/** The result screen closed: upload the session (and anything queued after it). */
+export function releaseSession(id) {
+  if (held.delete(id)) flushOutbox();
 }
 
 /**
@@ -447,6 +470,7 @@ export function flushOutbox() {
       const box = read(k, []);
       if (!box.length) break;
       const item = box[0].kind ? box[0] : { kind: 'session', session: box[0] };
+      if (item.kind === 'session' && held.has(item.session.id)) break; // still on the result screen
       try {
         await sendItem(s, item);
         sent += 1;

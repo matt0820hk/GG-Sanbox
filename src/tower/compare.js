@@ -5,6 +5,7 @@
 import { DEFAULT_TOWER_CONFIG, OBJECT_CHARS, LOOK_NAME, colorName, monsterChars, monsterOf, monsterName, nameOf, kindName, normalizeTowerConfig } from './design.js';
 import { TOWER_ROW_UI } from './ui.js';
 import { t } from '../i18n.js';
+import { feelCounts } from '../compare.js';
 
 const WHO = { hero: t('勇者'), item: '', game: '' };
 
@@ -149,6 +150,7 @@ export function towerStats(sessions) {
     refused: mean(sessions.map((s) => s.summary.refused || 0)),
     stops: mean(sessions.map((s) => s.summary.stops || 0)),
     endHp: mean(clears.filter((s) => s.summary.hero).map((s) => s.summary.hero.hp)),
+    feel: feelCounts(sessions), // D-044
     topRefused: top ? [kindName(normalizeTowerConfig((sessions.find((s) => (s.summary.refusedBy || {})[top[0]]) || sessions[0]).config), top[0]), top[1]] : null,
     feedback: sessions.filter((s) => s.feedback).map((s) => ({ tester: s.testerId, text: s.feedback })),
   };

@@ -168,6 +168,17 @@ export function diffDesigns(a, b) {
 
 // ---------- playtest data ----------
 
+/** 「玩起來覺得」 answers of these runs (D-044): { hard, ok, easy, n }. */
+export function feelCounts(sessions) {
+  const c = { hard: 0, ok: 0, easy: 0, n: 0 };
+  for (const s of sessions) {
+    if (!['hard', 'ok', 'easy'].includes(s.feel)) continue;
+    c[s.feel] += 1;
+    c.n += 1;
+  }
+  return c;
+}
+
 const mean = (xs) => (xs.length ? xs.reduce((p, x) => p + x, 0) / xs.length : null);
 
 /** Aggregate finished sessions of one version. Route fields are averaged over sessions that have them (v0.7+). */
@@ -186,6 +197,7 @@ export function versionStats(sessions) {
     furthest: mean(withRoute.map((s) => s.summary.furthestCol)),
     stops: mean(withRoute.map((s) => s.summary.stops)),
     topCause: top, // [cause, count] | null
+    feel: feelCounts(sessions), // D-044
     feedback: sessions.filter((s) => s.feedback).map((s) => ({ tester: s.testerId, text: s.feedback })), // 作品平台 (v0.10)
   };
 }

@@ -139,6 +139,8 @@ function newRun(mode, entry = null, gameMode = currentGameMode()) {
     // UI v2 (D-042): the screen layout at the start of the run; the play scenes set input to 'touch' when the
     // on-screen controls (or a tap on the game) are used
     layout: (typeof document !== 'undefined' && document.body.dataset.layout) || 'desktop',
+    // D-044: the designer's predictions (every version, with verdicts so far) — own game only, not 作品平台 plays
+    predictions: entry ? null : own.predictions || {},
   });
   state.telemetry.log('run_start', { mode });
 }

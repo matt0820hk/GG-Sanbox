@@ -26,6 +26,7 @@ import { h, addToOverlay, clearOverlay, toast, modal, clientToGame, gameToClient
 import { icon } from '../ui/icons.js';
 import { BG_COLOR } from './PlayScene.js';
 import { t } from '../i18n.js';
+import { askPrediction } from '../ui/predict.js';
 
 const CELL = 32; // world px per cell
 const VIEW_CELL = 32; // game px per cell (the canvas is the floor; CSS scales it)
@@ -838,7 +839,9 @@ export class TowerEditScene extends Phaser.Scene {
   playSelf() {
     const issues = ops.validate();
     if (issues.length) return toast(issues[0], 2600);
-    startPlay(this.game, 'self', 'tower');
+    this.closeBubble();
+    // D-044: a new version's first playtest starts with the designer's prediction
+    askPrediction({ gameMode: 'tower', owner: 'TowerEdit', then: () => startPlay(this.game, 'self', 'tower') });
     return null;
   }
 
@@ -846,6 +849,12 @@ export class TowerEditScene extends Phaser.Scene {
     const issues = ops.validate();
     if (issues.length) return toast(issues[0], 2600);
     this.closeBubble();
+    askPrediction({ gameMode: 'tower', owner: 'TowerEdit', then: () => this.askTester() });
+    return null;
+  }
+
+  /** 同學試玩: the classmate types their nickname, then plays once. */
+  askTester() {
     modal({
       owner: 'TowerEdit',
       title: t('同學試玩（魔塔）'),
