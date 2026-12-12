@@ -10,18 +10,12 @@ import { layout, setAiOpen, onAiOpen } from '../ui/shell.js';
 import { icon } from '../ui/icons.js';
 import { t } from '../i18n.js';
 import { sendMessage, turnsOf, clearChat, onChatChange, undoTurn, buildAllowed, refreshAiSettings, aiAvailable } from './client.js';
-import { createBot } from './bot.js';
+import { createBot, botFace } from './bot.js';
 
 const MAX_TEXT = 500;
 
-// G-Bot's face (UI v2, D-042): original 16 × 16 pixel art in the page's ink and secondary colours.
-export const GG_FACE = (size) =>
-  `<svg class="gg-face" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">` +
-  '<rect x="7" y="0" width="2" height="3" fill="#12171d"/><rect x="6" y="0" width="4" height="1" fill="#dce7f0"/>' +
-  '<rect x="1" y="3" width="14" height="12" fill="#12171d"/><rect x="2" y="4" width="12" height="9" fill="#dce7f0"/>' +
-  '<rect x="4" y="6" width="2" height="3" fill="#12171d"/><rect x="10" y="6" width="2" height="3" fill="#12171d"/>' +
-  '<rect x="6" y="10" width="4" height="1" fill="#12171d"/><rect x="0" y="7" width="1" height="4" fill="#12171d"/>' +
-  '<rect x="15" y="7" width="1" height="4" fill="#12171d"/></svg>';
+// G-Bot's face: the small head of its body (bot.js; 32-bit look D-049, was a flat 16 × 16 face from D-042).
+export const GG_FACE = (size) => botFace(size);
 
 const ERRORS = {
   off: () => t('G-Bot 未接駁：這個網站未設定 AI。'),
@@ -106,12 +100,12 @@ export function buildAiPanel(root, game) {
   const head = h(
     'header',
     { class: 'ai-head' },
-    h('span', { class: 'ai-title' }, h('span', { class: 'ai-ico', html: GG_FACE(30) }), 'G-Bot', h('span', { class: 'ai-tag', title: t('G-Bot 是 AI') }, 'AI')),
+    h('span', { class: 'ai-title' }, h('span', { class: 'ai-ico', html: GG_FACE(32) }), 'G-Bot', h('span', { class: 'ai-tag', title: t('G-Bot 是 AI') }, 'AI')),
     h('button', { class: 'ai-icon-btn', title: t('新對話'), 'aria-label': t('新對話'), html: icon('message-plus', 18), onclick: () => !busy && (clearChat(currentGameMode()), bot.react('wave', 1200)) }),
     (ctx = h('span', { class: 'stk ai-ctx' })), // which game and version G-Bot is talking about (phone, UI_SPEC §5.3)
     h('button', { class: 'ai-icon-btn', title: t('收起'), 'aria-label': t('收起 G-Bot'), html: `<span class="ico-desk">${icon('layout-sidebar-right-collapse', 18)}</span><span class="ico-x">${icon('x', 22)}</span>`, onclick: () => setOpen(false) }),
   );
-  const tab = h('button', { class: 'ai-tab', 'aria-label': t('打開 G-Bot'), onclick: () => setOpen(true) }, h('span', { class: 'ai-ico', html: GG_FACE(30) }), h('span', { class: 'ai-tab-text' }, 'G-Bot'));
+  const tab = h('button', { class: 'ai-tab', 'aria-label': t('打開 G-Bot'), onclick: () => setOpen(true) }, h('span', { class: 'ai-ico', html: GG_FACE(32) }), h('span', { class: 'ai-tab-text' }, 'G-Bot'));
   const body = h(
     'div',
     { class: 'ai-body' },

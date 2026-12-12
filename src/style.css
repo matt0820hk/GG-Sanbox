@@ -833,6 +833,7 @@ body[data-layout="phone"] .ed-tools .sw-wrap { flex: 0 0 70px; }
 #tabbar { grid-area: tabbar; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom); background: var(--base-d); border-top: 3px solid var(--ink); }
 #tabbar .tab { position: relative; display: grid; place-items: center; align-content: center; gap: 4px; height: 60px; padding: 0; border: 0; background: none; color: var(--muted); font: 700 12px/1 var(--cjk); cursor: pointer; }
 #tabbar .tab.on { color: var(--sec); }
+#tabbar .tab .gg-face { margin: -3px 0; } /* 32px pixel head (2 × 16) in the space of a 26px icon, labels stay level */
 #tabbar .tab.on::before { content: ""; position: absolute; top: -3px; left: 22%; right: 22%; height: 4px; background: var(--acc); }
 .tab-ico { display: inline-flex; }
 .ai-ctx { display: none; transform: rotate(-3deg); font-size: 15px; }

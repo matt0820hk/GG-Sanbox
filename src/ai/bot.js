@@ -216,6 +216,46 @@ const MOODS = {
   sleep: { look: { eyes: 'shut', mouth: 'flat', tip: 'metal', led: 'off', extra: 'zzz' }, ms: 650, frames: [{}, { dy: 1, f: 1 }, { dy: 1, f: 2 }, { f: 2 }] },
 };
 
+// G-Bot's small head (D-049): the same robot as a 16 × 16 icon for the top bar, tabs and panel header, hand-placed
+// pixels in the same colours (light from the top left, shine on the head, dark eyes with blue at the bottom, gold antenna).
+const ICON = [
+  '.......oo.......',
+  '......oYGo......',
+  '......oGgo......',
+  '.......oo.......',
+  '.......Mn.......',
+  '...kkkkkkkkkk...',
+  '..kWWWlllllmmk..',
+  '.klWlllllmmmmsk.',
+  'xklleemmmmeemskx',
+  'GklleemmmmeemskG',
+  'gklmiimmmmiimskg',
+  'xkmbbmemmembbskx',
+  '.kmmmmmeemmmsdk.',
+  '.ksmmmmmmmmssdk.',
+  '..kssssssssddk..',
+  '...kkkkkkkkkk...',
+];
+const ICON_COLOR = {
+  o: RAMP.gold.line, Y: RAMP.gold.hi, G: RAMP.gold.mid, g: RAMP.gold.shadow, x: RAMP.metal.line,
+  k: RAMP.shell.line, W: RAMP.shell.hi, l: RAMP.shell.light, m: RAMP.shell.mid, s: RAMP.shell.shadow, d: RAMP.shell.deep,
+  M: RAMP.metal.mid, n: RAMP.metal.shadow, e: FACE['#'], i: FACE.i, b: FACE.b,
+};
+let iconRects = '';
+/** G-Bot's head as an SVG string (size in px; 32 = 2 × each pixel). */
+export function botFace(size) {
+  if (!iconRects)
+    ICON.forEach((row, y) => {
+      for (let x = 0; x < row.length; ) {
+        let w = 1;
+        while (row[x + w] === row[x]) w++;
+        if (ICON_COLOR[row[x]]) iconRects += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${ICON_COLOR[row[x]]}"/>`;
+        x += w;
+      }
+    });
+  return `<svg class="gg-face" width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${iconRects}</svg>`;
+}
+
 export function createBot() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = N;

@@ -68,7 +68,7 @@ function boot() {
   // G-Bot (D-038): the AI partner, in its own column right of the game (desktop), a drawer opened from the top rail
   // (tablet) or a page of its own from the tab bar (phone).
   const ai = buildAiPanel(document.getElementById('ai'), game);
-  const aiBtn = h('button', { class: 'gg-btn', 'aria-label': t('打開 G-Bot'), onclick: () => setAiOpen(true) }, h('span', { class: 'ai-ico', html: GG_FACE(30) }), 'G-Bot');
+  const aiBtn = h('button', { class: 'gg-btn', 'aria-label': t('打開 G-Bot'), onclick: () => setAiOpen(true) }, h('span', { class: 'ai-ico', html: GG_FACE(32) }), 'G-Bot');
   document.getElementById('rail').append(aiBtn);
   // phone tab bar (UI_SPEC §5.3): 設計 / 作品 / G-Bot; hidden while playing
   const tab = (key, ic, label, onclick) => h('button', { class: 'tab', 'data-tab': key, onclick }, h('span', { class: 'tab-ico', html: ic }), h('span', {}, label));
@@ -85,7 +85,7 @@ function boot() {
   tabbar.append(
     tab('Edit', icon('pencil', 26), t('設計'), () => goTab('Edit')),
     tab('Platform', icon('layout-grid', 26), t('作品'), () => goTab('Platform')),
-    tab('ai', GG_FACE(26), 'G-Bot', () => setAiOpen(!document.body.classList.contains('ai-open'))),
+    tab('ai', GG_FACE(32), 'G-Bot', () => setAiOpen(!document.body.classList.contains('ai-open'))),
   );
   const markTab = () => {
     const k = document.body.dataset.screen;
