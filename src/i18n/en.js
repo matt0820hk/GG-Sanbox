@@ -881,4 +881,18 @@ export default {
   '哪裏太容易？': 'Where was it too easy?',
   '{0}在下面的地圖點一下（最多 {1} 處，再點一下取消，可以不點）{2}': '{0} Tap the map below (up to {1} places; tap again to take one back; you can skip this){2}',
   '：已點 {0} 處': ': {0} marked',
+  // D-046: 反應物 and 「接觸」
+  '紅色反應物': 'Red trigger',
+  '藍色反應物': 'Blue trigger',
+  '黃色反應物': 'Yellow trigger',
+  '補血包': 'Health pack',
+  '接觸（碰到）': 'Touch',
+  '碰到': 'touches',
+  '{0}接觸{1}': '{0} touches {1}',
+  '反應物：紅 {0} 個；藍 {1} 個；黃 {2} 個': 'Triggers: red {0}; blue {1}; yellow {2}',
+  '反應物': 'Trigger',
+  '紅色': 'red',
+  '藍色': 'blue',
+  '黃色': 'yellow',
+  '換顏色（現在：{0}）': 'Change colour (now: {0})',
 };

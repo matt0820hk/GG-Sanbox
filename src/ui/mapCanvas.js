@@ -7,6 +7,7 @@ import { routeSegments, findStops } from '../route.js';
 
 export const LIFE_COLORS = ['#4fd1c5', '#b48cff', '#ff9f43', '#7ee081', '#ff6fb5']; // one per life, cycling
 const DPR = 2;
+const SWITCH_FILL = { R: '#e5484d', B: '#4c8dff', Y: '#f2c14e' }; // 反應物, as in src/textures.js PAL
 
 /** Cells the player pointed at on the result screen (「哪裏最難？」, D-045): session.feelSpots, at most FEEL_SPOTS_MAX. */
 export const FEEL_SPOTS_MAX = 3;
@@ -82,6 +83,7 @@ export function drawMap(canvas, { rows, scale, runs = [], tMax = Infinity, highl
       else if (t === '^') (ctx.fillStyle = '#f2c14e'), ctx.fillRect(X, Y + scale / 2, scale, scale / 2);
       else if (t === 'T') (ctx.fillStyle = '#f2c14e'), ctx.fillRect(X + 2, Y + 2, scale - 4, scale - 4);
       else if (t === 'D') (ctx.fillStyle = '#3ccf91'), ctx.fillRect(X, Y - scale, scale, scale * 2);
+      else if (SWITCH_FILL[t]) (ctx.fillStyle = SWITCH_FILL[t]), ctx.fillRect(X + 1, Y + scale / 2, scale - 2, scale / 2); // 反應物 (D-046)
     }
   }
   ctx.strokeStyle = '#26324a';

@@ -153,6 +153,31 @@ const CHECKPOINT_OFF = [
 ];
 const CHECKPOINT_ON = CHECKPOINT_OFF.map((r, i) => (i >= 2 && i <= 3 ? r.replace(/d/g, 'g') : r));
 
+// 反應物 (D-046): a round button on a plate, in the bottom half of its cell. x = colour, X = dark colour.
+// Pressed (something is touching it): the dome sinks and lights up.
+const SWITCH = [
+  '.....kkkkkk.....',
+  '...kkxxxxxxkk...',
+  '..kxwwxxxxxxXk..',
+  '..kxxxxxxxxxXk..',
+  '.kkkkkkkkkkkkkk.',
+  'kllllllllllllllk',
+  'kmmmmmmmmmmmmmmk',
+  'kkkkkkkkkkkkkkkk',
+];
+const SWITCH_ON = [
+  '................',
+  '................',
+  '...kkkkkkkkkk...',
+  '..kwwwwwwwwwwk..',
+  '.kkkkkkkkkkkkkk.',
+  'kllllllllllllllk',
+  'kxxxxxxxxxxxxxxk',
+  'kkkkkkkkkkkkkkkk',
+];
+/** Map character → the two palette letters of its colour (R red, B blue, Y yellow). */
+export const SWITCH_COLORS = { R: 'rR', B: 'bB', Y: 'yY' };
+
 const SPIKES = [
   '...w.......w....',
   '..klk.....klk...',
@@ -670,6 +695,10 @@ export function makeTextures(scene) {
   pixel(scene, 'checkpointOff', CHECKPOINT_OFF);
   pixel(scene, 'checkpointOn', CHECKPOINT_ON);
   pixel(scene, 'spikes', SPIKES);
+  for (const [ch, to] of Object.entries(SWITCH_COLORS)) {
+    pixel(scene, `switch${ch}`, recolor(SWITCH, 'xX', to));
+    pixel(scene, `switch${ch}On`, recolor(SWITCH_ON, 'xX', to));
+  }
   pixel(scene, 'playerBullet', PLAYER_BULLET);
   pixel(scene, 'enemyBullet', ENEMY_BULLET);
   pixel(scene, 'slash', SLASH);

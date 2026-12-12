@@ -98,7 +98,7 @@ export const TOOLS = {
     fn(
       'place',
       'Put a tile or an object on the map. Tiles (ground, platform, spikes) may replace each other; objects need an empty cell. length = how many cells to the right (tiles only). At most 8 treasures. The start and the exit door can only be moved.',
-      { kind: { type: 'string', enum: ['ground', 'platform', 'spikes', 'treasure', 'checkpoint', 'heal', 'flying_enemy', 'walking_enemy'] }, col: num('column, 0 = left'), row: num('row, 0 = top'), length: num('cells to the right, default 1') },
+      { kind: { type: 'string', enum: ['ground', 'platform', 'spikes', 'treasure', 'checkpoint', 'heal', 'flying_enemy', 'walking_enemy', 'red_switch', 'blue_switch', 'yellow_switch'] }, col: num('column, 0 = left'), row: num('row, 0 = top'), length: num('cells to the right, default 1') },
       ['kind', 'col', 'row'],
     ),
     fn('erase', 'Make cells empty (not the start or the exit door). length = how many cells to the right.', { col: num('column'), row: num('row'), length: num('cells to the right, default 1') }, ['col', 'row']),

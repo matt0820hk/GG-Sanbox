@@ -41,6 +41,23 @@ const KEYS = [['jump', t('跳躍鍵')], ['attack', t('攻擊鍵')], ['down', t('
 const LEVELS = range(1, 5).map((n) => [n, t('{0} 級', n)]);
 const ATTACKS = [['stomp', t('踩頭')], ['melee', t('近戰')], ['shoot', t('射擊')], ['none', t('不攻擊')]];
 const HURT_BY = [['any', t('任何原因')], ['spikes', t('尖刺')], ['F', t('飛行怪')], ['W', t('地面怪')]];
+// 「接觸」 (D-046): one thing touches another. Only things that move can do the touching (a treasure never moves onto
+// anything); what is touched can be any object on the map, including the 反應物 (R / B / Y) and the hero.
+export const TOUCH_WHO = [['player', t('主角')], ['enemy', t('任何小怪')], ['F', t('飛行怪')], ['W', t('地面怪')]];
+export const TOUCH_WHAT = [
+  ['R', t('紅色反應物')],
+  ['B', t('藍色反應物')],
+  ['Y', t('黃色反應物')],
+  ['T', t('寶物')],
+  ['H', t('補血包')],
+  ['C', t('檢查點')],
+  ['^', t('尖刺')],
+  ['D', t('出口門')],
+  ['player', t('主角')],
+  ['enemy', t('任何小怪')],
+  ['F', t('飛行怪')],
+  ['W', t('地面怪')],
+];
 
 /** Options may be plain values or [value, label] pairs. */
 export function normOptions(options) {
@@ -58,6 +75,13 @@ const col = (def, extra = {}) => ({ key: 'col', kind: 'number', min: 1, max: 79,
 export const CONDITIONS = [
   // ---- moments: 發生的一刻 ----
   { id: 'start', kind: 'moment', label: t('遊戲開始'), text: () => t('遊戲開始') },
+  {
+    id: 'touch',
+    kind: 'moment',
+    label: t('接觸（碰到）'),
+    params: [sel('who', TOUCH_WHO, 'player'), sel('what', TOUCH_WHAT, 'R', { prefix: t('碰到') })],
+    text: (p) => t('{0}接觸{1}', L(TOUCH_WHO, p.who), L(TOUCH_WHAT, p.what)),
+  },
   { id: 'treasure', kind: 'moment', label: t('收集到寶物'), text: () => t('收集到寶物') },
   { id: 'key', kind: 'moment', label: t('取得 KEY'), text: () => t('取得 KEY') },
   { id: 'heart', kind: 'moment', label: t('拾起補血包'), text: () => t('拾起補血包') },
@@ -171,7 +195,7 @@ export function defaultRule() {
     enabled: true,
     once: true,
     match: 'all',
-    if: [condFor('treasure'), condFor('treasures')],
+    if: [condFor('treasure')], // one condition: 「和／或」 shows only after 「＋ 加條件」 (owner 2026-12-12, D-046)
     then: [effectFor('hint')],
   };
 }

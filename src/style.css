@@ -244,7 +244,7 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 5px 1px; border: 2px 
 /* ---------- editor: tools and actions ---------- */
 .ed-acts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .tool-strip { position: relative; }
-.ed-tools { position: relative; display: grid; grid-template-columns: repeat(10, minmax(0, 78px)); gap: 10px; padding-top: 14px; }
+.ed-tools { position: relative; display: grid; grid-template-columns: repeat(11, minmax(0, 78px)); gap: 8px; padding-top: 14px; }
 .tool {
   position: relative; aspect-ratio: 1; min-width: 0; padding: 6px 2px 6px;
   display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center;
@@ -794,6 +794,9 @@ body.touch .b-dot { width: 26px; height: 26px; }
 body.touch .b-num-btn { min-height: 36px; min-width: 44px; }
 body.touch .b-close { padding: 8px; }
 body.touch .tool-edit { width: 28px; height: 28px; }
+body[data-layout="phone"] .ed-tools .sw-wrap { flex: 0 0 70px; }
+.sw-dot { border-radius: 50%; } /* 反應物 colour (D-046): background set in EditScene.switchTool */
+.sw-dot:hover, .sw-dot:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 
 /* ---------- bottom sheets (phone): settings, rule cards, version comparison ---------- */
 #sheet-host { position: fixed; inset: 0; z-index: 55; background: rgba(18, 23, 29, 0.6); }

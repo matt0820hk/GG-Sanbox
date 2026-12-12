@@ -31,7 +31,7 @@
 
 ### 工具（只在「幫我改」）
 
-- 2D 平台：`place`（物件、地形、長度）、`erase`、`move`、`set_setting`（只接受介面上的檔位）、`add_rule`、`remove_rule`、`set_rule_on`。
+- 2D 平台：`place`（物件、地形、長度；2026-12-12 起包括紅／藍／黃反應物，D-046）、`erase`、`move`、`set_setting`（只接受介面上的檔位）、`add_rule`、`remove_rule`、`set_rule_on`。
 - 魔塔：`place`、`erase`、`move`（可以跨層）、`set_setting`、`add_monster`、`remove_monster`、`add_floor`、`remove_floor`。
 - 每個工具經操作層，和學生自己改一樣檢查（例如 2D 寶物最多 8 個）；失敗時 AI 收到原因。一次對話最多 6 輪工具呼叫，整次改動一步復原。
 

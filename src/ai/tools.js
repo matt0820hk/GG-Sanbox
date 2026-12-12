@@ -72,7 +72,7 @@ function tileRuns(rows) {
 }
 
 function objectList(rows) {
-  const names = { P: t('起點'), D: t('出口門'), T: t('寶物'), C: t('檢查點'), H: t('補血'), F: t('飛行怪'), W: t('地面怪') };
+  const names = { P: t('起點'), D: t('出口門'), T: t('寶物'), C: t('檢查點'), H: t('補血'), F: t('飛行怪'), W: t('地面怪'), R: t('紅色反應物'), B: t('藍色反應物'), Y: t('黃色反應物') };
   const at = {};
   rows.forEach((line, row) => [...line].forEach((ch, col) => names[ch] && (at[ch] ??= []).push(`(${col},${row})`)));
   return Object.entries(names)
@@ -138,7 +138,7 @@ function platformContext(mode) {
   return [
     'GAME: 2D platformer, one level. Goal: collect all 8 treasures → the KEY appears → reach the exit door.',
     `MAP: ${rows[0].length} columns (0 = left) × ${rows.length} rows (0 = top). Ground is rows 15–16; the player stands on row 14. "=" platforms can be jumped up through. A jump reaches about 3–4 rows up.`,
-    'Legend: . empty | # ground | = platform | ^ spikes | P start | D exit door | T treasure | C checkpoint | H heal | F flying enemy | W walking enemy',
+    'Legend: . empty | # ground | = platform | ^ spikes | P start | D exit door | T treasure | C checkpoint | H heal | F flying enemy | W walking enemy | R / B / Y red / blue / yellow 反應物 (a button: does nothing by itself; rule cards with 「接觸」 react when something touches it; not solid)',
     'Objects (col,row):',
     ...objectList(rows),
     'Tiles by row:',
@@ -216,7 +216,7 @@ export function context(game, mode) {
 
 // ---------- 「幫我改」tools ----------
 
-const PLATFORM_KINDS = { ground: '#', platform: '=', spikes: '^', treasure: 'T', checkpoint: 'C', heal: 'H', flying_enemy: 'F', walking_enemy: 'W' };
+const PLATFORM_KINDS = { ground: '#', platform: '=', spikes: '^', treasure: 'T', checkpoint: 'C', heal: 'H', flying_enemy: 'F', walking_enemy: 'W', red_switch: 'R', blue_switch: 'B', yellow_switch: 'Y' };
 const int = (v) => (typeof v === 'number' ? Math.round(v) : typeof v === 'string' && v.trim() !== '' ? Math.round(Number(v)) : NaN);
 const bad = (reason) => ({ ok: false, reason });
 

@@ -6,6 +6,7 @@
 //   P  player start     T  treasure (level 1 must have exactly 8)
 //   F  flying enemy     W  walking enemy         ^  spikes (hazard)
 //   C  checkpoint       H  health pickup         D  exit door (needs the key; reaching it = stage clear)
+//   R B Y  反應物 (red / blue / yellow trigger, D-046): does nothing by itself; rule cards react when something touches it
 
 import { t } from './i18n.js';
 

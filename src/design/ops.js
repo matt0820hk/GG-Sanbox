@@ -18,8 +18,8 @@ import { t } from '../i18n.js';
 
 export const MAX_TREASURES = 8;
 export const TILE_CHARS = new Set(['#', '=', '^']); // can replace each other
-export const OBJECT_CHARS = new Set(['T', 'C', 'H', 'F', 'W']); // need an empty cell
-export const NAMES = { '#': t('地面'), '=': t('平台'), '^': t('尖刺'), T: t('寶物'), C: t('檢查點'), H: t('補血'), F: t('飛行怪'), W: t('地面怪'), P: t('起點'), D: t('出口門'), '.': t('空格') };
+export const OBJECT_CHARS = new Set(['T', 'C', 'H', 'F', 'W', 'R', 'B', 'Y']); // need an empty cell (R B Y: 反應物, D-046)
+export const NAMES = { '#': t('地面'), '=': t('平台'), '^': t('尖刺'), T: t('寶物'), C: t('檢查點'), H: t('補血'), F: t('飛行怪'), W: t('地面怪'), P: t('起點'), D: t('出口門'), R: t('紅色反應物'), B: t('藍色反應物'), Y: t('黃色反應物'), '.': t('空格') };
 
 const listeners = new Set();
 const undoStack = [];
@@ -379,6 +379,7 @@ export function describe() {
     enemy('flying', 'F', t('飛行怪')),
     enemy('walking', 'W', t('地面怪')),
     t('地圖：寶物 {0} 個；尖刺 {1} 格；檢查點 {2} 個；補血 {3} 個；起點在第 {4} 格；出口門在第 {5} 格', countChar(r, 'T'), countChar(r, '^'), countChar(r, 'C'), countChar(r, 'H'), start ? start.col : '?', door ? door.col : '?'),
+    t('反應物：紅 {0} 個；藍 {1} 個；黃 {2} 個', countChar(r, 'R'), countChar(r, 'B'), countChar(r, 'Y')),
     ...rules().map((x, i) => t('規則 {0}{1}：{2}', i + 1, x.enabled ? '' : t('（停用）'), ruleToText(x))),
   ].join('\n');
 }

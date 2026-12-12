@@ -94,6 +94,8 @@ export class PlayScene extends Phaser.Scene {
     this.buildTiles();
     this.buildObjects();
     this.buildPlayer();
+    // before buildColliders: the engine's 「接觸」 overlaps must run before a pickup disables what was touched
+    this.rules = new RuleEngine(this, state.run.design.rules);
     this.buildColliders();
     this.buildHud();
     this.keys = this.input.keyboard.addKeys(
@@ -115,7 +117,6 @@ export class PlayScene extends Phaser.Scene {
     this.levelStartedAt = this.telemetry.now();
     this.telemetry.log('level_start', { level: this.level });
     this.telemetry.routeStart('start', this.player.x, this.player.y);
-    this.rules = new RuleEngine(this, state.run.design.rules);
     this.rules.start();
     this.cameras.main.fadeIn(250);
     this.flashMessage(t('{0}　TEST START', LEVEL_NAMES[this.level]), 1300);
@@ -145,6 +146,7 @@ export class PlayScene extends Phaser.Scene {
     this.spikes = this.physics.add.staticGroup();
     this.hearts = this.physics.add.staticGroup();
     this.checkpoints = this.physics.add.staticGroup();
+    this.switches = this.physics.add.staticGroup(); // 反應物 (D-046)
     this.enemies = this.physics.add.group();
     this.enemyBullets = this.physics.add.group({ allowGravity: false });
     this.playerBullets = this.physics.add.group({ allowGravity: false });
@@ -190,6 +192,15 @@ export class PlayScene extends Phaser.Scene {
         case 'W':
           createEnemy(this, o.ch, x, y);
           break;
+        case 'R':
+        case 'B':
+        case 'Y': {
+          // 反應物 (D-046): not solid, attacks pass; it does nothing itself — rule cards react to 「接觸」 (src/rules/engine.js)
+          const sw = this.switches.create(x, o.row * TILE + 24, `switch${o.ch}`);
+          sw.switchColor = o.ch;
+          sw.pressedAt = -1e9;
+          break;
+        }
         default:
           break;
       }
@@ -250,6 +261,18 @@ export class PlayScene extends Phaser.Scene {
       this.damageEnemy(enemy, this.cfg.player.attackPower, 'shoot');
     }, free);
     if (this.door) this.physics.add.overlap(this.player, this.door, () => this.tryDoor());
+    // 反應物 press down while the hero or an enemy is on them (only a look: the rule engine does the rest)
+    const press = (a, b) => ((a.switchColor ? a : b).pressedAt = this.time.now);
+    this.physics.add.overlap(this.player, this.switches, press);
+    this.physics.add.overlap(this.enemies, this.switches, press);
+  }
+
+  /** 反應物 look pressed for a moment after something touched them. */
+  updateSwitches() {
+    for (const sw of this.switches.getChildren()) {
+      const tex = this.time.now - sw.pressedAt < 150 ? `switch${sw.switchColor}On` : `switch${sw.switchColor}`;
+      if (sw.texture.key !== tex) sw.setTexture(tex);
+    }
   }
 
   /** Objects (besides walls, characters and bullets) that stop an attack. Pickups (treasures, hearts) let attacks pass (owner 2026-12-08). */
@@ -374,6 +397,7 @@ export class PlayScene extends Phaser.Scene {
     // R / E may have stopped this scene inside updatePlayer (scene.stop is immediate): touch nothing else.
     if (this.ended || !this.sys.isActive()) return;
     for (const e of this.enemies.getChildren().slice()) updateEnemy(this, e, time, delta);
+    this.updateSwitches();
     this.rules.update(time);
     if (this.ended || !this.sys.isActive()) return;
     for (const grp of [this.enemyBullets, this.playerBullets]) {

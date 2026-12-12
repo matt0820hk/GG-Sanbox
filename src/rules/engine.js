@@ -21,6 +21,36 @@ const MAX_SPAWNED = 8; // safety cap for enemies created by rules in one playthr
 const MAX_DEPTH = 3; // a rule's effects may trigger other rules (e.g. 主角死亡 → 「如果主角死亡」), but not endlessly
 const COUNTER_MAX = 99;
 
+// 「接觸」 (D-046): which physics object or group holds each kind, and whether an object is of that kind.
+const TOUCH_GROUP = {
+  player: (s) => s.player,
+  enemy: (s) => s.enemies,
+  F: (s) => s.enemies,
+  W: (s) => s.enemies,
+  R: (s) => s.switches,
+  B: (s) => s.switches,
+  Y: (s) => s.switches,
+  T: (s) => s.treasures,
+  H: (s) => s.hearts,
+  C: (s) => s.checkpoints,
+  '^': (s) => s.spikes,
+  D: (s) => s.door,
+};
+const TOUCH_IS = {
+  player: (s, o) => o === s.player,
+  enemy: (s, o) => !!o.kind && s.enemies.contains(o),
+  F: (s, o) => o.kind === 'flying' && s.enemies.contains(o),
+  W: (s, o) => o.kind === 'walking' && s.enemies.contains(o),
+  R: (s, o) => o.switchColor === 'R',
+  B: (s, o) => o.switchColor === 'B',
+  Y: (s, o) => o.switchColor === 'Y',
+  T: (s, o) => s.treasures.contains(o),
+  H: (s, o) => s.hearts.contains(o),
+  C: (s, o) => s.checkpoints.contains(o),
+  '^': (s, o) => s.spikes.contains(o),
+  D: (s, o) => o === s.door,
+};
+
 /** Scale a sprite (and its physics body) while keeping its feet where they are. */
 export function resizeKeepFeet(obj, scale) {
   const bottom = obj.body.bottom;
@@ -48,6 +78,51 @@ export class RuleEngine {
     this.every = new Map(conds('every').map((c) => [c.seconds, 0])); // seconds → next time (ms)
     this.keys = new Set(conds('press').map((c) => c.key));
     this.usesCounters = this.items.some((x) => x.r.if.some((c) => c.id === 'counter') || x.r.then.some((e) => e.id === 'counter'));
+    this.watchTouches(conds('touch'));
+  }
+
+  /**
+   * 「接觸」: a physics overlap for each touch the rules ask about. The moment is when a mover STARTS touching that kind
+   * (walking along a row of spikes is one touch; stepping off and on again is a new one). Overlaps are collected over
+   * one physics step and compared at its end. PlayScene creates the engine before its own colliders, so a treasure or
+   * heart is seen in the step it is picked up.
+   */
+  watchTouches(list) {
+    const s = this.scene;
+    const sigs = [...new Map(list.map((c) => [`${c.who}>${c.what}`, c])).entries()];
+    if (!sigs.length) return;
+    const ids = new WeakMap();
+    let next = 1;
+    const idOf = (o) => {
+      if (!ids.has(o)) ids.set(o, next++);
+      return ids.get(o);
+    };
+    let now = new Set();
+    let prev = new Set();
+    for (const [sig, c] of sigs) {
+      const a = TOUCH_GROUP[c.who] && TOUCH_GROUP[c.who](s);
+      const b = TOUCH_GROUP[c.what] && TOUCH_GROUP[c.what](s);
+      if (!a || !b) continue; // e.g. no exit door
+      const isWho = (o) => TOUCH_IS[c.who](s, o);
+      const isWhat = (o) => TOUCH_IS[c.what](s, o);
+      s.physics.add.overlap(a, b, (x, y) => {
+        const [mover, thing] = isWho(x) && isWhat(y) ? [x, y] : [y, x];
+        if (mover === thing || !isWho(mover) || !isWhat(thing)) return;
+        now.add(`${sig}|${idOf(mover)}`);
+      });
+    }
+    const onStep = () => {
+      const started = new Set();
+      for (const k of now) if (!prev.has(k)) started.add(k.slice(0, k.lastIndexOf('|')));
+      prev = now;
+      now = new Set();
+      for (const sig of started) this.fire('touch', { sig });
+    };
+    // keep the world itself: at shutdown Phaser's physics plugin has already set s.physics.world to null, and a throw
+    // here would stop the scene's other shutdown handlers (its HUD would stay on screen)
+    const world = s.physics.world;
+    world.on('worldstep', onStep);
+    s.events.once('shutdown', () => world.off('worldstep', onStep));
   }
 
   get active() {
@@ -89,7 +164,7 @@ export class RuleEngine {
     }
   }
 
-  /** A moment happened. info: { cause } for hurt, { what } for defeat, { col } / { seconds } / { key } for frame moments. */
+  /** A moment happened. info: { cause } for hurt, { what } for defeat, { col } / { seconds } / { key } for frame moments, { sig } for touch. */
   fire(id, info = {}) {
     if (!this.active || this.scene.ended) return;
     if (id === 'death') this.deaths += 1;
@@ -125,6 +200,8 @@ export class RuleEngine {
           return m.col === c.col;
         case 'every':
           return m.seconds === c.seconds;
+        case 'touch':
+          return m.sig === `${c.who}>${c.what}`;
         default:
           return true;
       }

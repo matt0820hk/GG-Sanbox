@@ -13,6 +13,36 @@
 
 ---
 
+## 2026-12-12 — Claude：反應物、規則卡「接觸」條件；新規則卡只有一個條件（D-046）
+
+**做了甚麼**
+- 擁有人要一個「反應物」（機關）和規則卡條件「接觸」；新卡不要預設有「和」。擁有人揀：分顏色、任何物件碰任何物件、碰過留在原位、改地圖效果遲些。
+- `src/textures.js`：反應物圖像（圓按鈕，按下時樣子），紅／藍／黃。`src/levels.js` 說明、`src/design/ops.js`（`R` `B` `Y` 可放置、名稱、設計摘要）、`src/compare.js`（比較版本算一項）、`src/ui/mapCanvas.js`（小地圖）。
+- `src/scenes/EditScene.js`：工具列加一個「反應物」，右上角圓點換顏色（`switchTool`）；數字鍵只給原本十個工具（`HOTKEYS`）；手機的畫筆卡寫出顏色。`style.css`：工具列 11 格。
+- `src/scenes/PlayScene.js`：建立反應物（不是實心、攻擊穿過），有人站着時按下去；規則引擎改在 `buildColliders` 之前建立。
+- `src/rules/vocab.js`：條件「接觸（碰到）」（`touch`：`who`、`what`）；`defaultRule` 只有一個條件。`src/rules/engine.js`：`watchTouches`（每個「接觸」一個 physics overlap，每個 physics step 比較，開始碰到就觸發）。
+- G-Bot：`src/ai/tools.js` 地圖說明和 `place` 加三種反應物；`supabase/functions/_shared/ggzai.js` `place` 的 `kind` 加 `red_switch` 等。
+- 英文；DESIGN_SPEC §3、§4.1、§4.3；DECISIONS D-046；ROADMAP；AGENTS；`agents/gg-zai.md`。
+
+**怎樣測試**（本機，1280×800 和手機 375×812）
+- 工具列：電腦版一行 11 格；按圓點紅 → 藍；手機的畫筆卡「藍色反應物」。
+- 規則卡：「新增規則卡」只有一個條件、沒有「和」；改成「如果〔接觸（碰到）〕〔主角〕碰到〔紅色反應物〕」，句子「如果主角接觸紅色反應物，就……」。
+- 試玩（三張卡）：主角碰紅色 → 提示；地面怪碰藍色 → 震動；主角碰寶物 → 分數 +1（同一步拾起寶物也算到）；按鈕有按下的樣子。站在紅色上 60 格畫面只觸發一次；離開再回來再觸發；第二次試玩也正常。
+- G-Bot「幫我改」（DeepSeek，本機）：「喺第 25 格地面加一個黃色反應物，主角踩到就彈起」→ 放了黃色反應物、加了「如果主角接觸黃色反應物，就主角彈起（中）」；試玩時主角走過彈高 78 像素。第一次呼叫 DeepSeek 失敗（「fetch failed」，網絡），再試成功。
+- `npm run build`、`npm run check:i18n` 通過；測試後還原本機資料。
+
+**測試時發現並修正**
+- 第一版在場景關閉時讀 `s.physics.world`，那時 Phaser 已把它設為 null，出錯令試玩畫面的其他關閉步驟沒有執行，試玩的 HUD 留在設計畫面（手機最明顯）。改為記住 world 本身。
+
+**已知問題**
+- 網上版要重新部署 `ggzai`，G-Bot 才可以放反應物（ROADMAP）。
+- 未在真手機、真 iPad 測試（瀏覽器模擬：iPad 橫放兩欄 6 行、直放一行 11 格，都放得下）。
+
+**下一步**
+- 擁有人：改地圖的效果（令反應物可以開路、開門）何時做。
+
+---
+
 ## 2026-12-12 — Claude：雲端重新部署 G-Bot（ggzai）
 
 **做了甚麼**

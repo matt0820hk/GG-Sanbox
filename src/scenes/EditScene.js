@@ -53,6 +53,9 @@ export const TOOLS = {
   heart: { label: t('補血'), char: 'H', tex: 'heart' },
   flying: { label: t('飛行怪'), char: 'F', tex: 'flyer' },
   walking: { label: t('地面怪'), char: 'W', tex: 'walker' },
+  // 反應物 (D-046): a button that rule cards react to (「接觸」). One tool; the dot in its corner picks the colour
+  // (red / blue / yellow), so different buttons can do different things. char and tex follow the colour (setSwitchColor).
+  switch: { label: t('反應物'), char: 'R', tex: 'switchR' },
   erase: { label: t('擦除'), char: '.', icon: 'eraser' },
 };
 
@@ -68,7 +71,19 @@ const SPRITE = {
   F: ['flyer', 'flyer-fly', 16],
   W: ['walker', 'walker-walk', 20],
   P: ['player', 'player-idle', 17],
+  R: ['switchR', null, 24],
+  B: ['switchB', null, 24],
+  Y: ['switchY', null, 24],
 };
+// number keys 1–9, 0 (UI v2 §7): the first nine tools and 擦除; the 反應物 have no key
+const HOTKEYS = ['select', 'ground', 'platform', 'spikes', 'treasure', 'checkpoint', 'heart', 'flying', 'walking', 'erase'];
+const SWITCH_ORDER = ['R', 'B', 'Y'];
+const SWITCH_DOT = { R: '#e5484d', B: '#4c8dff', Y: '#f2c14e' };
+function setSwitchColor(ch) {
+  TOOLS.switch.char = ch;
+  TOOLS.switch.tex = `switch${ch}`;
+}
+const hotkey = (key) => (HOTKEYS.includes(key) ? String((HOTKEYS.indexOf(key) + 1) % 10) : null);
 
 export class EditScene extends Phaser.Scene {
   constructor() {
@@ -337,12 +352,11 @@ export class EditScene extends Phaser.Scene {
     });
     this.keys = this.input.keyboard.addKeys({ left: 'LEFT', right: 'RIGHT', a: 'A', d: 'D' }, false);
     this.input.keyboard.on('keydown-Z', (e) => (e.ctrlKey || e.metaKey) && this.undo());
-    // number keys 1–9, 0: the ten tools, left to right (UI v2 §7)
-    const order = Object.keys(TOOLS);
+    // number keys 1–9, 0 (UI v2 §7, HOTKEYS)
     this.input.keyboard.on('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const i = '1234567890'.indexOf(e.key);
-      if (i >= 0 && order[i]) this.selectTool(order[i]);
+      if (i >= 0 && HOTKEYS[i]) this.selectTool(HOTKEYS[i]);
     });
     this.input.keyboard.on('keydown-ESC', () => {
       this.closeBubble();
@@ -832,24 +846,25 @@ export class EditScene extends Phaser.Scene {
 
     // the tools: drag onto the stage; drop an object back here to delete it; click = brush; keys 1–9, 0 (desktop)
     this.treasureBadge = h('span', { class: 'tool-badge' });
-    const tools = Object.entries(TOOLS).map(([key, tool], i) => {
+    const tools = Object.entries(TOOLS).map(([key, tool]) => {
       const img = tool.tex ? h('img', { src: this.textures.getBase64(tool.tex), alt: '', draggable: 'false' }) : h('span', { html: icon(tool.icon, 24) });
-      return h(
+      const btn = h(
         'button',
         {
           class: `tool${key === this.tool ? ' on' : ''}${tool.char && tool.char !== '.' ? ' draggable' : ''}${key === 'erase' ? ' erase' : ''}`,
           'data-tool': key,
           'data-sel': t('選中'),
           'aria-pressed': String(key === this.tool),
-          'aria-keyshortcuts': String((i + 1) % 10),
+          'aria-keyshortcuts': hotkey(key),
           title: tool.char && tool.char !== '.' ? t('{0}：拖到畫面放置，或按一下作畫筆', tool.label) : tool.label,
           onpointerdown: (e) => this.onToolPointerDown(e, key),
           onkeydown: (e) => (e.key === 'Enter' || e.key === ' ') && this.selectTool(key),
         },
-        h('kbd', { class: 'hk', 'aria-hidden': 'true' }, String((i + 1) % 10)),
+        hotkey(key) ? h('kbd', { class: 'hk', 'aria-hidden': 'true' }, hotkey(key)) : null,
         h('span', { class: 'tool-img' }, img, key === 'treasure' ? this.treasureBadge : null),
         h('span', { class: 'tool-label' }, tool.label),
       );
+      return key === 'switch' ? this.switchTool(btn, img) : btn;
     });
     this.toolsEl = h('div', { class: 'ed-tools', role: 'toolbar', 'aria-label': t('物件') }, tools);
     const undoBtn = () => h('button', { class: 'btn', title: t('復原（Ctrl+Z）'), onclick: () => this.undo() }, h('span', { html: icon('arrow-back-up', 18) }), h('span', { class: 'btn-label' }, t('復原')));
@@ -925,6 +940,28 @@ export class EditScene extends Phaser.Scene {
   }
 
   /** Phone context card: the selected object (picture, name, two main settings, 設定 ▸), or what to do. */
+  /** The 反應物 tool with a colour dot in its corner: tap the dot = next colour (紅 → 藍 → 黃). */
+  switchTool(btn, img) {
+    const names = { R: t('紅色'), B: t('藍色'), Y: t('黃色') };
+    const dot = h('button', { class: 'tool-edit sw-dot', type: 'button' });
+    const paint = () => {
+      const ch = TOOLS.switch.char;
+      img.src = this.textures.getBase64(TOOLS.switch.tex);
+      dot.style.background = SWITCH_DOT[ch];
+      const label = t('換顏色（現在：{0}）', names[ch]);
+      dot.title = label;
+      dot.setAttribute('aria-label', label);
+      btn.title = t('{0}：拖到畫面放置，或按一下作畫筆', ops.NAMES[ch]);
+    };
+    dot.addEventListener('click', () => {
+      setSwitchColor(SWITCH_ORDER[(SWITCH_ORDER.indexOf(TOOLS.switch.char) + 1) % SWITCH_ORDER.length]);
+      paint();
+      if (this.tool === 'switch') this.renderCtx();
+    });
+    paint();
+    return h('div', { class: 'tool-wrap sw-wrap' }, btn, dot);
+  }
+
   renderCtx() {
     const el = this.ctxEl;
     if (!el) return;
@@ -935,7 +972,7 @@ export class EditScene extends Phaser.Scene {
       const tool = TOOLS[this.tool];
       el.replaceChildren(
         h('span', { class: 'ctx-ico' }, tool.tex ? h('img', { src: this.textures.getBase64(tool.tex), alt: '' }) : h('span', { html: icon(tool.icon, 24) })),
-        h('span', { class: 'ctx-text' }, h('b', {}, tool.label), h('span', {}, this.tool === 'erase' ? t('點畫面或拖過＝刪除') : t('點畫面＝放置・拖過＝連續放'))),
+        h('span', { class: 'ctx-text' }, h('b', {}, this.tool === 'switch' ? ops.NAMES[tool.char] : tool.label), h('span', {}, this.tool === 'erase' ? t('點畫面或拖過＝刪除') : t('點畫面＝放置・拖過＝連續放'))),
         h('button', { class: 'btn small', onclick: () => this.selectTool('select') }, t('完成')),
       );
       return;

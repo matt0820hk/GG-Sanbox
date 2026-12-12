@@ -12,7 +12,7 @@ import { ruleToText, migrateRule } from './rules/vocab.js';
 import { t } from './i18n.js';
 
 const WHO = { player: t('主角'), flying: t('飛行怪'), walking: t('地面怪') };
-const OBJECT_CHARS = ['P', 'D', 'T', 'C', 'H', 'F', 'W'];
+const OBJECT_CHARS = ['P', 'D', 'T', 'C', 'H', 'F', 'W', 'R', 'B', 'Y'];
 const TILE_CHARS = new Set(['#', '=', '^']);
 export const FINISHED = new Set(['clear', 'gameover']);
 
