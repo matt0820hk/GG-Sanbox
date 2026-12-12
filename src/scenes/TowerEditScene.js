@@ -22,7 +22,7 @@ import { TOWER_BUBBLES, towerRowUi, monsterBubble, bubbleOf, fightText } from '.
 import { buildBubble } from '../ui/bubbles.js';
 import { createTowerComparePanel } from '../ui/towerComparePanel.js';
 import { TOWER_SPRITE, monsterSprite } from '../textures.js';
-import { h, addToOverlay, clearOverlay, toast, modal, clientToGame, gameToClient, placeBubble } from '../ui/overlay.js';
+import { h, addToOverlay, clearOverlay, toast, modal, clientToGame, gameToClient, placeBubble, pointerClient } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { BG_COLOR } from './PlayScene.js';
 import { t } from '../i18n.js';
@@ -237,7 +237,7 @@ export class TowerEditScene extends Phaser.Scene {
     if (!cell) return;
     if (this.tool === 'select') {
       const hit = this.objectAt(cell);
-      if (hit) this.beginObjectDrag(hit, p.event);
+      if (hit) this.beginObjectDrag(hit, pointerClient(p));
       else this.closeBubble();
       return;
     }
@@ -374,8 +374,8 @@ export class TowerEditScene extends Phaser.Scene {
   }
 
   /** Pointer down on an object: drag → move (palette = delete, floor button = that floor); plain click → settings. */
-  beginObjectDrag(obj, startEv) {
-    const start = { x: startEv.clientX, y: startEv.clientY };
+  beginObjectDrag(obj, start) {
+    // start: browser pixels (pointerClient); a touch's Phaser event has no clientX
     const from = { floor: this.floor, col: obj.col, row: obj.row };
     let moved = false;
     let target = null;
@@ -686,6 +686,8 @@ export class TowerEditScene extends Phaser.Scene {
     );
     // phone: 復原 stays at the left of the scrolling palette row
     mount('tools', h('div', { class: `tool-strip tw-strip${phone ? ' has-undo' : ''}` }, phone ? undoBtn() : null, this.paletteEl), 'TowerEdit');
+    // phone: the palette's own hint is hidden (the palette is one scrolling row); say how to place and move here
+    if (phone) mount('tools', h('p', { class: 'tool-hint' }, t('放置：把物件向上拖到地圖・移動：按住地圖上的物件拖動・拖回物件列＝刪除・點一下＝設定')), 'TowerEdit');
 
     this.sideEl = h('div', { class: 'tw-side' });
     mount('side', this.sideEl, 'TowerEdit');

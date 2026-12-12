@@ -25,7 +25,7 @@ import * as ops from '../design/ops.js';
 import { buildBubble, rowSummary } from '../ui/bubbles.js';
 import { createRulesPanel } from '../ui/rulesPanel.js';
 import { createComparePanel } from '../ui/comparePanel.js';
-import { h, addToOverlay, clearOverlay, toast, modal, clientToGame, overlayScale } from '../ui/overlay.js';
+import { h, addToOverlay, clearOverlay, toast, modal, clientToGame, overlayScale, pointerClient } from '../ui/overlay.js';
 import { icon } from '../ui/icons.js';
 import { BG_COLOR, drawChamber } from './PlayScene.js';
 import { t } from '../i18n.js';
@@ -351,6 +351,7 @@ export class EditScene extends Phaser.Scene {
   }
 
   update(time, delta) {
+    this.edgePan(time, delta);
     const k = this.keys;
     const sp = 0.7 * delta;
     if (k.left.isDown || k.a.isDown) this.scrollBy(-sp);
@@ -453,7 +454,7 @@ export class EditScene extends Phaser.Scene {
     if (!cell) return null;
     if (this.tool === 'select') {
       const hit = this.objectAt(cell.wx, cell.wy);
-      if (hit) this.beginObjectDrag(hit, p.event);
+      if (hit) this.beginObjectDrag(hit, pointerClient(p));
       else {
         // an empty spot: drag moves the view (one finger, or the mouse)
         this.closeBubble();
@@ -540,6 +541,44 @@ export class EditScene extends Phaser.Scene {
     this.ghost = null;
     if (this.binEl) this.binEl.classList.remove('drop-delete');
     this.hoverG.clear();
+    this.edge = null;
+  }
+
+  /** The last drag point, so update() can move the view when it rests near the edge of the game (edgePan). */
+  noteDrag(ev, move) {
+    if (!this.edge) this.edge = { since: 0 };
+    this.edge.ev = ev;
+    this.edge.move = move;
+  }
+
+  /**
+   * While dragging (a tool or an object), a finger or the mouse resting near an edge of the game moves the view that
+   * way, so things can be moved further than the view (the phone shows about 7 × 4 cells). Passing through the edge
+   * quickly (e.g. coming up from the tool row) does not scroll.
+   */
+  edgePan(time, delta) {
+    const e = this.edge;
+    if (!this.docDrag || !e || !e.ev) return;
+    const r = this.game.canvas.getBoundingClientRect();
+    const x = e.ev.clientX;
+    const y = e.ev.clientY;
+    const band = Math.min(44, r.width * 0.12, r.height * 0.2);
+    const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    const near = (v, lo, hi) => (v < lo + band ? -(1 - (v - lo) / band) : v > hi - band ? 1 - (hi - v) / band : 0);
+    const vx = inside ? near(x, r.left, r.right) : 0;
+    const vy = inside ? near(y, r.top, r.bottom) : 0;
+    if (!vx && !vy) {
+      e.since = 0;
+      return;
+    }
+    if (!e.since) e.since = time;
+    if (time - e.since < 250) return;
+    const cam = this.cameras.main;
+    const sp = (0.6 * delta) / cam.zoom;
+    const sx = cam.scrollX;
+    const sy = cam.scrollY;
+    cam.setScroll(cam.clampX(sx + vx * sp), cam.clampY(sy + vy * sp)); // stays inside the level
+    if (cam.scrollX !== sx || cam.scrollY !== sy) e.move(e.ev); // the dragged thing follows the view
   }
 
   /** cancel: the browser took the pointer (e.g. the phone's tool row started scrolling): drop the drag. */
@@ -569,6 +608,7 @@ export class EditScene extends Phaser.Scene {
         this.ghost = addToOverlay(ghost, 'Edit');
       }
       if (!dragging) return;
+      this.noteDrag(ev, move);
       const { gx, gy } = clientToGame(ev.clientX, ev.clientY);
       this.ghost.style.left = `${gx}px`;
       this.ghost.style.top = `${gy}px`;
@@ -603,8 +643,8 @@ export class EditScene extends Phaser.Scene {
   }
 
   /** Pointer down on a stage object: drag → move (or drop on the toolbar to delete); plain click → settings. */
-  beginObjectDrag(obj, startEv) {
-    const start = { x: startEv.clientX, y: startEv.clientY };
+  beginObjectDrag(obj, start) {
+    // start: browser pixels (pointerClient); a touch's Phaser event has no clientX
     let moved = false;
     let target = null;
     const deletable = !SKELETON.has(obj.ch);
@@ -615,6 +655,7 @@ export class EditScene extends Phaser.Scene {
         obj.sprite.setAlpha(0.75).setDepth(40);
       }
       if (!moved) return;
+      this.noteDrag(ev, move);
       const { gx, gy } = clientToGame(ev.clientX, ev.clientY);
       const overBin = pointIn(this.binEl, ev.clientX, ev.clientY); // the tool row (or column) is the bin
       this.binEl.classList.toggle('drop-delete', overBin && deletable);
@@ -661,7 +702,8 @@ export class EditScene extends Phaser.Scene {
       b.classList.toggle('on', b.dataset.tool === key);
       b.setAttribute('aria-pressed', String(b.dataset.tool === key));
     }
-    if (key !== 'select') toast(key === 'erase' ? t('擦除：在畫面點擊或拖過要刪除的地方') : t('畫筆：在畫面點擊或拖曳，畫出{0}', TOOLS[key].label), 1600);
+    if (key !== 'select' && layout() !== 'phone') toast(key === 'erase' ? t('擦除：在畫面點擊或拖過要刪除的地方') : t('畫筆：在畫面點擊或拖曳，畫出{0}', TOOLS[key].label), 1600);
+    this.renderCtx();
   }
 
   undo() {
@@ -887,8 +929,25 @@ export class EditScene extends Phaser.Scene {
     if (!el) return;
     const o = this.selected && this.objects.includes(this.selected) ? this.selected : null;
     el.classList.toggle('on', !!o);
+    if (!o && this.tool !== 'select') {
+      // a brush: say what a tap does, and how to get back to moving things
+      const tool = TOOLS[this.tool];
+      el.replaceChildren(
+        h('span', { class: 'ctx-ico' }, tool.tex ? h('img', { src: this.textures.getBase64(tool.tex), alt: '' }) : h('span', { html: icon(tool.icon, 24) })),
+        h('span', { class: 'ctx-text' }, h('b', {}, tool.label), h('span', {}, this.tool === 'erase' ? t('點畫面或拖過＝刪除') : t('點畫面＝放置・拖過＝連續放'))),
+        h('button', { class: 'btn small', onclick: () => this.selectTool('select') }, t('完成')),
+      );
+      return;
+    }
     if (!o) {
-      el.replaceChildren(h('span', { class: 'ctx-hint' }, t('點物件改設定・拖工具放到畫面')));
+      el.replaceChildren(
+        h(
+          'span',
+          { class: 'ctx-hint' },
+          h('span', {}, t('放置：把工具向上拖到畫面，或點工具再點畫面')),
+          h('span', {}, t('移動：按住物件拖動・拖回工具列＝刪除')),
+        ),
+      );
       return;
     }
     const type = TYPE_OF[o.ch];

@@ -61,6 +61,20 @@ export function clientToGame(clientX, clientY) {
 }
 
 /** Convert game pixels to a browser position (clientX/Y). */
+/**
+ * Where a Phaser pointer is, in browser pixels. On touch screens Phaser's event is a TouchEvent (no clientX): use the
+ * pointer's own touch. Drags compare this with later pointer events, so it must be in the same (client) pixels.
+ */
+export function pointerClient(p) {
+  const e = p.event;
+  if (e && e.changedTouches && e.changedTouches.length) {
+    const touch = [...e.changedTouches].find((tc) => tc.identifier === p.identifier) || e.changedTouches[0];
+    return { x: touch.clientX, y: touch.clientY };
+  }
+  if (e && typeof e.clientX === 'number') return { x: e.clientX, y: e.clientY };
+  return gameToClient(p.x, p.y);
+}
+
 export function gameToClient(gx, gy) {
   const r = layer.getBoundingClientRect();
   const s = r.width / gameW() || 1;
