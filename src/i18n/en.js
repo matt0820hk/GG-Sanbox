@@ -895,4 +895,6 @@ export default {
   '藍色': 'blue',
   '黃色': 'yellow',
   '換顏色（現在：{0}）': 'Change colour (now: {0})',
+  // D-047 G-Bot's body
+  '改好了！記得自己試玩，看看是不是你想要的效果。': 'Done! Remember to play it yourself and see if it feels the way you wanted.',
 };

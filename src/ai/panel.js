@@ -10,6 +10,7 @@ import { layout, setAiOpen, onAiOpen } from '../ui/shell.js';
 import { icon } from '../ui/icons.js';
 import { t } from '../i18n.js';
 import { sendMessage, turnsOf, clearChat, onChatChange, undoTurn, buildAllowed, refreshAiSettings, aiAvailable } from './client.js';
+import { createBot } from './bot.js';
 
 const MAX_TEXT = 500;
 
@@ -59,7 +60,9 @@ export function buildAiPanel(root, game) {
   if (state.ui.aiOpen === undefined) state.ui.aiOpen = !narrow;
   let mode = state.ui.aiMode === 'build' ? 'build' : 'ask';
   let screen = { talk: false, note: '' };
-  let busy = null; // { controller, status }
+  let busy = null; // { controller, text, status, mode }
+  let cheer = { text: '', until: 0 }; // what G-Bot says for a while after it changed the game
+  const bot = createBot(); // G-Bot's body beside the chat (D-047)
 
   const setOpen = (open) => {
     // tablet / phone (UI v2, D-042): G-Bot is a drawer / a page of its own; 收起 closes it
@@ -71,23 +74,26 @@ export function buildAiPanel(root, game) {
     saveUi();
     root.classList.toggle('collapsed', !open);
     render();
+    if (open && !input.disabled) bot.react('wave', 1200);
   };
   onAiOpen((open) => {
     if (!open) return;
     render();
+    if (!input.disabled) bot.react('wave', 1200);
     if (!input.disabled && layout() === 'tablet') input.focus();
   });
 
   const modeBtns = Object.entries(MODES).map(([k, m]) =>
     h('button', { class: 'ai-mode', role: 'tab', 'data-mode': k, onclick: () => setMode(k) }, h('span', { class: 'ai-ico', html: icon(m.icon, 16) }), m.label()),
   );
-  const hint = h('p', { class: 'ai-hint' });
+  const hint = h('p', { class: 'ai-say', 'aria-live': 'polite' }); // G-Bot's speech bubble: the mode hint, what it is doing, why it cannot talk here
   const log = h('div', { class: 'ai-log', role: 'log', 'aria-live': 'polite' });
   const input = h('textarea', { class: 'ai-text', rows: 2, maxlength: MAX_TEXT, 'aria-label': t('給 G-Bot 的訊息') });
   const sendBtn = h('button', { class: 'ai-send', type: 'submit', 'aria-label': t('傳送'), html: icon('send', 18) });
   const note = h('p', { class: 'ai-note' });
   const form = h('form', { class: 'ai-form', onsubmit: (e) => (e.preventDefault(), busy ? stop() : send()) }, input, sendBtn);
 
+  input.addEventListener('input', () => bot.listen());
   input.addEventListener('keydown', (e) => {
     e.stopPropagation(); // typing must not reach the game's keys
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
@@ -101,7 +107,7 @@ export function buildAiPanel(root, game) {
     'header',
     { class: 'ai-head' },
     h('span', { class: 'ai-title' }, h('span', { class: 'ai-ico', html: GG_FACE(30) }), 'G-Bot', h('span', { class: 'ai-tag', title: t('G-Bot 是 AI') }, 'AI')),
-    h('button', { class: 'ai-icon-btn', title: t('新對話'), 'aria-label': t('新對話'), html: icon('message-plus', 18), onclick: () => !busy && clearChat(currentGameMode()) }),
+    h('button', { class: 'ai-icon-btn', title: t('新對話'), 'aria-label': t('新對話'), html: icon('message-plus', 18), onclick: () => !busy && (clearChat(currentGameMode()), bot.react('wave', 1200)) }),
     (ctx = h('span', { class: 'stk ai-ctx' })), // which game and version G-Bot is talking about (phone, UI_SPEC §5.3)
     h('button', { class: 'ai-icon-btn', title: t('收起'), 'aria-label': t('收起 G-Bot'), html: `<span class="ico-desk">${icon('layout-sidebar-right-collapse', 18)}</span><span class="ico-x">${icon('x', 22)}</span>`, onclick: () => setOpen(false) }),
   );
@@ -111,7 +117,7 @@ export function buildAiPanel(root, game) {
     { class: 'ai-body' },
     head,
     h('div', { class: 'ai-modes', role: 'tablist', 'aria-label': t('G-Bot 模式') }, modeBtns),
-    hint,
+    h('div', { class: 'ai-stage' }, bot.el, hint),
     log,
     note,
     form,
@@ -127,6 +133,7 @@ export function buildAiPanel(root, game) {
     state.ui.aiMode = k;
     saveUi();
     render();
+    bot.react('wave', 800);
     input.focus();
   }
 
@@ -138,7 +145,7 @@ export function buildAiPanel(root, game) {
     const text = input.value.trim().slice(0, MAX_TEXT);
     if (!text || busy || !screen.talk) return;
     const controller = new AbortController();
-    busy = { controller, text, status: mode === 'build' ? t('G-Bot 在改…') : t('G-Bot 在想…') };
+    busy = { controller, text, mode, status: mode === 'build' ? t('G-Bot 在改…') : t('G-Bot 在想…') };
     input.value = '';
     render();
     const turn = await sendMessage(text, mode, {
@@ -149,6 +156,12 @@ export function buildAiPanel(root, game) {
       },
     });
     busy = null;
+    if (turn.error && turn.error !== 'stopped') bot.react('oops', 1800);
+    else if (turn.changes.length) {
+      bot.react('happy', 1500);
+      cheer = { text: t('改好了！記得自己試玩，看看是不是你想要的效果。'), until: Date.now() + 6000 };
+      setTimeout(render, 6100);
+    } else if (turn.reply) bot.react('talk', Math.min(3000, 800 + turn.reply.length * 20));
     if (turn.error && !turn.reply && !turn.changes.length && turn.error !== 'stopped') input.value = text; // let them send it again
     render();
     if (turn.changes.length && !turn.undone) highlight(turn.changes.flatMap((c) => c.cells));
@@ -213,13 +226,12 @@ export function buildAiPanel(root, game) {
       b.disabled = !!busy || (k === 'build' && !allowBuild);
       b.title = k === 'build' && !buildAllowed() ? t('老師暫時關閉了「幫我改」') : '';
     }
-    hint.textContent = MODES[mode].hint();
     const turns = turnsOf(currentGameMode());
     const items = [h('div', { class: 'ai-msg gg intro' }, INTRO[mode]())];
     for (const turn of turns) items.push(...turnView(turn));
     if (busy) {
       items.push(h('div', { class: 'ai-msg me' }, busy.text));
-      items.push(h('div', { class: 'ai-msg gg waiting' }, h('span', { class: 'ai-dots' }, h('i'), h('i'), h('i')), busy.status));
+      items.push(h('div', { class: 'ai-msg gg waiting', title: busy.status }, h('span', { class: 'ai-dots' }, h('i'), h('i'), h('i')))); // the words are in G-Bot's bubble
     }
     log.replaceChildren(...items);
     log.scrollTop = log.scrollHeight;
@@ -231,8 +243,12 @@ export function buildAiPanel(root, game) {
     sendBtn.innerHTML = icon(busy ? 'player-stop' : 'send', 18);
     sendBtn.setAttribute('aria-label', busy ? t('停止') : t('傳送'));
     sendBtn.disabled = !busy && !can;
-    note.textContent = !available ? ERRORS.off() : screen.talk ? (screen.build === false && buildAllowed() ? t('結果畫面只可以用「問我」。') : '') : screen.note || '';
+    const why = !available ? ERRORS.off() : screen.talk ? (screen.build === false && buildAllowed() ? t('結果畫面只可以用「問我」。') : '') : screen.note || '';
+    hint.textContent = busy ? busy.status : !can ? why : Date.now() < cheer.until ? cheer.text : MODES[mode].hint();
+    note.textContent = can ? why : ''; // when G-Bot cannot talk, it says why itself (asleep)
     note.hidden = !note.textContent;
+    bot.rest(can ? 'idle' : 'sleep');
+    bot.busy(busy ? (busy.mode === 'build' ? 'build' : 'think') : null);
   }
 
   onChatChange(render);
@@ -243,8 +259,10 @@ export function buildAiPanel(root, game) {
   return {
     /** The scene that just started (main.js): where G-Bot can talk. */
     setScreen(key) {
+      const was = screen.talk;
       screen = screenState(key);
       render();
+      if (!was && screen.talk && !input.disabled) bot.react('wave', 1200); // wakes up and waves (back from play)
     },
   };
 }
