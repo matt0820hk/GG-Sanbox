@@ -1,5 +1,6 @@
 // G-Bot side panel (D-038), right of the game, on every screen. Two modes the student chooses:
-//   問我 (ask)     — Socratic: G-Bot only asks questions, never gives the design answer;
+//   問我 (ask)     — a coach (D-050): helps the student think it through, offers what it can help with and teaches how
+//                    to change things themselves; it never changes the game;
 //   幫我改 (build) — the student says what to change in their own words; G-Bot changes the design with tools, the
 //                    changes are listed under the reply (click one to see it on the map) with one button to undo them.
 // Talking is possible in the editors (both modes) and on the result screen (問我 only); not while playing.
@@ -32,12 +33,12 @@ const ERRORS = {
 };
 
 const MODES = {
-  ask: { label: () => t('問我'), icon: 'bulb', hint: () => t('G-Bot 只會問你問題，幫你想清楚你想要的玩法，不會直接給答案。') },
+  ask: { label: () => t('問我'), icon: 'bulb', hint: () => t('G-Bot 幫你想清楚想要的玩法，也可以教你自己怎樣改。它不會動你的遊戲，由你決定。') },
   build: { label: () => t('幫我改'), icon: 'wand', hint: () => t('用你自己的話說想改甚麼，G-Bot 會直接改你的遊戲，並列出改了甚麼，可以一按復原。') },
 };
 
 const INTRO = {
-  ask: () => t('我是 G-Bot。在「問我」模式，我不會直接給你答案，而是問你問題，幫你想清楚你想玩家有甚麼感受、要用甚麼機制。你想從哪裏開始？'),
+  ask: () => t('我是 G-Bot。在「問我」模式，我陪你想清楚：你想玩家有甚麼感受、用甚麼機制做到。我可以解釋機制、提出可以試的做法，或者教你自己怎樣改（例如規則卡怎樣寫）。我不會動你的遊戲，由你決定和試玩。你想從哪裏開始？'),
   build: () => t('在「幫我改」模式，告訴我你想改甚麼，我會直接改你的遊戲，改完列出改了甚麼。改完記得自己試玩，看看是不是你想要的效果。'),
 };
 
