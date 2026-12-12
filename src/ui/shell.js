@@ -1,12 +1,12 @@
 // The page around the game (UI v2, D-042): real CSS-pixel HTML, not scaled with the game.
 //
 //   ┌ rail ─────────────────────────────────────────────────────────┐  logo, tabs, mode switch, language
-//   │ panel │ spine │ stage                                 │ GG 仔  │  panel = teacher (hidden from students)
+//   │ panel │ spine │ stage                                 │ G-Bot  │  panel = teacher (hidden from students)
 //   │       │       │  mode row / hud                       │        │  spine = the screen's mode word (desktop)
 //   │       │       │  tools │ game (canvas) │ side         │        │
 //   │       │       │  controls (touch) / dock              │        │
 //   └ strip ────────────────────────────────────────────────────────┘  status and controls (desktop)
-//     tab bar (phone) · scrim + GG 仔 drawer (tablet) · bottom sheets (phone) · dialogs
+//     tab bar (phone) · scrim + G-Bot drawer (tablet) · bottom sheets (phone) · dialogs
 //
 // Three layouts (UI_SPEC §5): body[data-layout] = 'desktop' (≥ 1200 px wide), 'tablet' (760–1199) or 'phone' (< 760, or
 // a phone turned sideways: less than 520 px high). body[data-orient] = 'landscape' | 'portrait'. body.touch = the
@@ -116,7 +116,7 @@ export function initShell(g) {
     },
     true,
   );
-  // GG 仔 drawer (tablet) / page (phone): the scrim and Esc close it
+  // G-Bot drawer (tablet) / page (phone): the scrim and Esc close it
   document.getElementById('scrim').addEventListener('click', () => setAiOpen(false));
   window.addEventListener('keydown', (e) => e.key === 'Escape' && document.body.classList.contains('ai-open') && setAiOpen(false));
   // bottom sheets: a tap on the dark part closes the top sheet
@@ -181,7 +181,7 @@ export function mountPanel(node, owner, onClose, slot = 'over') {
   return mount(slot, node, owner);
 }
 
-/** GG 仔 on the tablet (drawer from the right) and the phone (a page of its own). Not used on the desktop. */
+/** G-Bot on the tablet (drawer from the right) and the phone (a page of its own). Not used on the desktop. */
 export function setAiOpen(open) {
   document.body.classList.toggle('ai-open', !!open);
   for (const fn of [...aiListeners]) fn(!!open);

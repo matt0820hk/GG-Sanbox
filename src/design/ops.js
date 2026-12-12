@@ -47,7 +47,7 @@ function snapshot() {
   return JSON.stringify({ config: state.design.config, levels: state.design.levels, rules: state.design.rules || [] });
 }
 
-// Undo entries: { snap, group }. A group (beginGroup … endGroup, e.g. one GG 仔「幫我改」turn) is ONE undo step.
+// Undo entries: { snap, group }. A group (beginGroup … endGroup, e.g. one G-Bot「幫我改」turn) is ONE undo step.
 let group = null;
 
 function pushUndo() {
@@ -221,7 +221,7 @@ export function addRule(source = 'student') {
 }
 
 /**
- * Add a whole rule card in one step (GG 仔「幫我改」): spec = { match, once, enabled, if: [{ id, ...params }], then: [...] }.
+ * Add a whole rule card in one step (G-Bot「幫我改」): spec = { match, once, enabled, if: [{ id, ...params }], then: [...] }.
  * Missing parameters take their defaults; the card is validated like any other.
  */
 export function createRule(spec, source = 'student') {
@@ -362,7 +362,7 @@ function optionLabel(key, value) {
   return String(value);
 }
 
-/** Plain-language summary of the design (for GG 仔 context, the design record and a future MCP `describe_design`). */
+/** Plain-language summary of the design (for G-Bot context, the design record and a future MCP `describe_design`). */
 export function describe() {
   const c = state.design.config;
   const r = rows();

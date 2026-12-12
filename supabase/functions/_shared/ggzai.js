@@ -1,4 +1,4 @@
-// GG 仔 (D-038) — the server half, shared by the Supabase Edge Function (supabase/functions/ggzai/index.ts) and the
+// G-Bot (D-038) — the server half, shared by the Supabase Edge Function (supabase/functions/ggzai/index.ts) and the
 // local development server (vite.config.js, `npm run dev`). Plain JavaScript with fetch only, so it runs in Deno and Node.
 //
 // The browser sends { mode, game, lang, context, messages }; this file adds the system prompt (the student cannot
@@ -21,7 +21,7 @@ const LANG = {
   en: 'Reply in English (the student uses the English interface). Keep it simple: the student is about 15 and English may be a second language.',
 };
 
-const COMMON = (game, lang) => `你是「GG 仔」，GGEdu 裏面陪香港中學生（約 15–16 歲）設計遊戲機制的 AI 夥伴。學生正在設計${GAME[game]}。
+const COMMON = (game, lang) => `你是「G-Bot」，GGEdu 裏面陪香港中學生（約 15–16 歲）設計遊戲機制的 AI 夥伴。學生正在設計${GAME[game]}。
 這個工作坊不是要做出完美的遊戲，而是讓學生練習和 AI 合作：先有自己的目標和預測，再用試玩證據自己決定（AI 素養：Engage / Create / Manage AI）。
 ${LANG[lang]}
 - 每次回覆要短：最多 3 句，中文約 80 字以內（英文約 60 words）。不要用標題、表格或長列表。
@@ -37,7 +37,7 @@ const ASK = `現在是「問我」模式：你只可以提問，幫學生自己�
    - 預測：例如「如果改了這一項，你估玩家會怎樣做？」
    - 一次只改一項：例如「這幾個想法，你想先試哪一個？」
    用設計和試玩數據提問，讓學生自己發現問題。
-3. 學生說「直接話我知」或卡住了：先肯定他已想到的，然後可以給兩個相反的方向讓他選（例如「你想玩家慢慢觀察，還是要快速反應？」），仍然不要給完整答案。可以提醒他：想 GG 仔直接改，可以轉去「幫我改」模式，由他自己決定。
+3. 學生說「直接話我知」或卡住了：先肯定他已想到的，然後可以給兩個相反的方向讓他選（例如「你想玩家慢慢觀察，還是要快速反應？」），仍然不要給完整答案。可以提醒他：想 G-Bot 直接改，可以轉去「幫我改」模式，由他自己決定。
 4. 問「工具怎樣用」（例如怎樣放物件、規則卡在哪裏）不是設計問題，可以按【介面】直接簡短回答。
 5. 你在這個模式不能改遊戲，不要說你改了甚麼。
 6. 學生想到做法時，請他先講預測，再去試玩驗證。`;
@@ -53,7 +53,7 @@ const BUILD = `現在是「幫我改」模式：學生請你直接修改他的�
 8. 回覆要和工具結果一致：工具結果的 from / to 就是改之前和改之後的值。真的要講數字，就照抄 from / to，不要自己計。`;
 
 // After a 「幫我改」 change: the course's two weeks (課程 v2 §5, agents/gg-zai.md). The teacher picks one in the teacher
-// panel (app setting ai_scaffold). 示範 = GG 仔 writes the assumption behind its prediction; 撤架 = it asks the student.
+// panel (app setting ai_scaffold). 示範 = G-Bot writes the assumption behind its prediction; 撤架 = it asks the student.
 const KINDS = '玩家「睇得到」（看得見那件東西或規律）、「明白」（明白規則或意思）、「做得到」（操作上做得到，例如跳得上、避得開、打得過）、「想去做」（覺得值得冒險或去做）';
 const SCAFFOLD = {
   demo: `9. 【示範】只在你真的改了遊戲之後：回覆最後另起一行，寫「【要驗證的假設】」（學生用廣東話就寫「【要驗證嘅假設】」；英文寫 "[Assumption to test]"），用一句指出你的預測假設了玩家甚麼——四種之一：${KINDS}——以及試玩時看甚麼行為就知道對不對。這一行不計入 3 句的限制。`,
@@ -285,7 +285,7 @@ function fakeModel(req) {
 // ---------- one request ----------
 
 /**
- * Handle one GG 仔 request. cfg = { apiKey, baseUrl, model, params, fake }.
+ * Handle one G-Bot request. cfg = { apiKey, baseUrl, model, params, fake }.
  * Returns { status, body }: body = { message, model, fake? } or { error, detail? }.
  * error: 'bad_request' | 'no_key' | 'provider' | 'busy'.
  */

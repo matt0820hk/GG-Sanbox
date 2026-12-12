@@ -1,4 +1,4 @@
-// GG 仔 conversation (D-038): one student message → the server (src/platform/store.js aiEndpoint) → the model's reply.
+// G-Bot conversation (D-038): one student message → the server (src/platform/store.js aiEndpoint) → the model's reply.
 // 「幫我改」: the model may ask for tool calls; they run here (src/ai/tools.js) on the student's design and the results go
 // back to the model, up to MAX_ROUNDS times. The whole turn is ONE undo step (ops.beginGroup / endGroup), and the
 // changes are listed under the reply in the words of 「比較版本」.
@@ -68,7 +68,7 @@ function logRecord(record) {
   flushOutbox();
 }
 
-/** Every GG 仔 record in this browser (teacher export). */
+/** Every G-Bot record in this browser (teacher export). */
 export const loadAiLog = () => read(LOG_KEY, []);
 
 const designOf = (game) => (game === 'tower' ? state.tower : state.design);
@@ -99,7 +99,7 @@ let buildOn = true;
 let scaffold = 'demo';
 /** Is 「幫我改」 allowed? (teacher switch, D-038) */
 export const buildAllowed = () => buildOn;
-/** After a 「幫我改」 change GG 仔 writes the assumption to test ('demo', week 1) or asks the student for it ('fade', week 2). */
+/** After a 「幫我改」 change G-Bot writes the assumption to test ('demo', week 1) or asks the student for it ('fade', week 2). */
 export const scaffoldMode = () => scaffold;
 export async function refreshAiSettings() {
   buildOn = (await getAppSetting('ai_build', true)) !== false;
@@ -193,7 +193,7 @@ export async function sendMessage(text, mode, { signal, onProgress } = {}) {
         messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
       }
       if (onProgress) onProgress({ round, tools: tools.length });
-      if (round === MAX_ROUNDS - 1) turn.reply = t('（GG 仔改了很多步，先停在這裏。看看下面改了甚麼。）');
+      if (round === MAX_ROUNDS - 1) turn.reply = t('（G-Bot 改了很多步，先停在這裏。看看下面改了甚麼。）');
     }
   } catch (err) {
     turn.error = err.code || 'network';

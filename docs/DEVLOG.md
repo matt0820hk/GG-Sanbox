@@ -13,6 +13,22 @@
 
 ---
 
+## 2026-12-12 — Claude：GG 仔改名為 G-Bot（D-043）
+
+**做了甚麼**
+- 擁有人：「GG 仔要改名，叫G-Bot。」
+- 介面上顯示的名字全部改為 G-Bot（`src/ai/panel.js`、`src/main.js` 的按鈕和手機分頁、`src/ui/teacherPanel.js`、`src/ai/client.js`、`index.html`），連 `src/i18n/en.js` 的中文鍵和英文；AI 系統指令（`supabase/functions/_shared/ggzai.js`）改為「你是「G-Bot」」；程式註解和現行文件（AGENTS、README、UI_SPEC、DESIGN_SPEC、PLATFORM_SETUP、ROADMAP、`agents/gg-zai.md`、課程 v2、`design/ui-v2/index.html`、`.env.example`、`supabase/schema.sql` 註解）一併改。
+- 內部名稱不改（`ggzai`、`ggedu.ai*`、`ai_log`、`GG_FACE`、`agents/gg-zai.md` 檔名）；舊 DEVLOG／DECISIONS 記錄保留原名。
+- ROADMAP：擁有人在真手機試過，暫時未見問題。
+
+**怎樣測試**
+- `npm run build`、`npm run check:i18n`（沒有缺英文）；瀏覽器手機版：對話頁標題、底部分頁、提示和註腳都顯示 G-Bot，畫面上沒有「GG 仔」。
+
+**已知問題**
+- 網上版要重新部署 `ggzai` 才會自稱 G-Bot（ROADMAP）。
+
+---
+
 ## 2026-12-12 — Claude：手機／平板上拖動地圖上的物件（修正）和手機的操作提示
 
 **做了甚麼**

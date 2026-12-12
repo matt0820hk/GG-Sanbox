@@ -238,6 +238,12 @@
   - 和規格不同：仍然用 `Scale.FIT`（手機直放的 2D 遊戲畫面約 205 高，不是設計稿的 270；靠縮放和小地圖補足）；魔塔畫布只畫地圖，物件欄、側欄、資料欄全部改為 HTML；比較版本和規則卡面板改為 HTML。
   - 理由：`FIT` 不用重寫四個場景的鏡頭和座標，研究前風險較低；面板改 HTML 後字在所有版面都保持原本大小。
   - 只在瀏覽器模擬（含合成觸控事件）測試；真 iPad、真手機測試未做（`ROADMAP.md`）。
+  - 擁有人在真手機試過（2026-12-12）：先報「唔知點去拖動東西」（觸控拖動地圖上的物件沒有反應，已修正，DEVLOG 2026-12-12），之後「暫時未試到有問題」。
+
+**D-043（2026-12-12）AI 夥伴改名：GG 仔 → G-Bot**（擁有人：「GG 仔要改名，叫G-Bot。」）
+- 改了：介面上顯示的名字（中文、英文都叫 G-Bot）、AI 的系統指令（「你是「G-Bot」」）、現行文件（AGENTS、README、UI_SPEC、DESIGN_SPEC、PLATFORM_SETUP、ROADMAP、`agents/gg-zai.md`、課程 v2、設計稿）。中文句子裏 G-Bot 前後留空格（「和 G-Bot 傾談」）。
+- 不改：程式內部名稱（雲端函數 `ggzai` 和 `/api/ggzai`、本機鍵 `ggedu.ai*`、表 `ai_log`／`ai_usage`、`GG_FACE`、檔名 `agents/gg-zai.md`），以免舊資料和雲端設定失效；DEVLOG 和 DECISIONS 的舊記錄保留原名。
+- 雲端：系統指令在 Edge Function 裏，要重新部署 `ggzai` 網上版才會自稱 G-Bot（可以和 D-039 一齊部署）；本機 `npm run dev` 即時生效。
 
 **D-020 補充（2026-11-29）**：課程 v2 §14 的英文題目為 *Design, Development and Evaluation of an AI Literacy Workshop with a Game-Mechanics Playtest Sandbox for Senior Secondary Applied Learning Students*。
 

@@ -375,7 +375,7 @@ function enqueue(item) {
   write(k, box);
 }
 
-/** GG 仔 research log (D-038, cloud mode): one record per conversation turn or undo (src/ai/client.js). */
+/** G-Bot research log (D-038, cloud mode): one record per conversation turn or undo (src/ai/client.js). */
 export function queueAi(record) {
   if (!cloud() || !record.designerId) return;
   enqueue({ kind: 'ai', record });
@@ -607,10 +607,10 @@ export async function exportPlatform() {
   return { exportedAt: new Date().toISOString(), app: 'GGEdu', profiles, designs, sessions, likes, comments, aiLog, aiUsage, settings };
 }
 
-// ---------- GG 仔 (D-038) ----------
+// ---------- G-Bot (D-038) ----------
 
 /**
- * Where GG 仔's requests go: the development server during `npm run dev` (vite.config.js; the AI key stays in
+ * Where G-Bot's requests go: the development server during `npm run dev` (vite.config.js; the AI key stays in
  * .env.local), otherwise the Supabase Edge Function 'ggzai' with the student's sign-in (the key is a Supabase secret).
  * Returns { url, headers }, or null when this site has no AI (a build without Supabase).
  * Development: localStorage ggedu.dev.ai = "cloud" sends requests to the Edge Function instead.
@@ -625,7 +625,7 @@ export async function aiEndpoint() {
   return { url: `${c.url}/functions/v1/ggzai`, headers: { apikey: c.key, ...(token ? { authorization: `Bearer ${token}` } : {}) } };
 }
 
-/** Does this site have GG 仔 at all? (development server, or cloud mode) */
+/** Does this site have G-Bot at all? (development server, or cloud mode) */
 export const aiAvailable = () => !!import.meta.env.DEV || cloud();
 
 const LOCAL_SETTINGS = 'ggedu.settings'; // local mode: the teacher's switches, this browser only

@@ -59,7 +59,7 @@ function emit(op) {
 
 const snapshot = () => JSON.stringify({ config: T().config, levels: T().levels });
 
-// Undo entries: { snap, group }. A group (beginGroup … endGroup, e.g. one GG 仔「幫我改」turn) is ONE undo step.
+// Undo entries: { snap, group }. A group (beginGroup … endGroup, e.g. one G-Bot「幫我改」turn) is ONE undo step.
 let group = null;
 
 function pushUndo() {

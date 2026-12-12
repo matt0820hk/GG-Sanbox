@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { handleGgzai } from './supabase/functions/_shared/ggzai.js';
 
 /**
- * GG 仔 during `npm run dev` (D-038): POST /api/ggzai on the development server, so the AI key stays on this computer.
+ * G-Bot during `npm run dev` (D-038): POST /api/ggzai on the development server, so the AI key stays on this computer.
  * Put AI_API_KEY, AI_BASE_URL and AI_MODEL in .env.local (never committed; see .env.example). Without AI_API_KEY (or
  * with AI_FAKE=1) a fake model answers, for testing the panel and the tools. The cloud version uses the Supabase Edge
  * Function supabase/functions/ggzai instead (docs/PLATFORM_SETUP.md).

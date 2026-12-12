@@ -82,7 +82,7 @@ import plus from '@tabler/icons/outline/plus.svg?raw';
 import settings from '@tabler/icons/outline/settings.svg?raw';
 import stairs from '@tabler/icons/outline/stairs.svg?raw';
 import alertTriangle from '@tabler/icons/outline/alert-triangle.svg?raw';
-// GG 仔 panel (D-038)
+// G-Bot panel (D-038)
 import robot from '@tabler/icons/outline/robot.svg?raw';
 import wand from '@tabler/icons/outline/wand.svg?raw';
 import messagePlus from '@tabler/icons/outline/message-plus.svg?raw';

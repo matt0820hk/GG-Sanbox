@@ -1,7 +1,7 @@
 /* GGEdu outer UI v2: cyber brutalist "DEV BUILD" (D-042; replaces D-041). Spec: docs/UI_SPEC.md.
    The whole tool is the debug build of a game engine and the student is the developer: the structure is shown
    (huge mode word, grid, thick frames, hard offset shadows, stickers, debug readouts, a receipt for results).
-   Owner's palette (2026-12-12): base #2c3540 ~70% (the machine), secondary #dce7f0 ~25% (things you handle, GG 仔),
+   Owner's palette (2026-12-12): base #2c3540 ~70% (the machine), secondary #dce7f0 ~25% (things you handle, G-Bot),
    accent #ffd21f ~5% (main action, selected, focus). Red only for hearts and death marks. Game art is unchanged.
    This file is the desktop layout (phase A); iPad and phone come in phases B and C. */
 
@@ -17,7 +17,7 @@
   --base: #2c3540;    /* 底色: page, spine, stage */
   --base-d: #222932;  /* darker base: rail, strip, HUD, teacher panel */
   --base-l: #3a4654;  /* lighter base: grid lines, dividers on base */
-  --sec: #dce7f0;     /* 副色: tools, buttons, cards, receipt, panels, GG 仔; text on base */
+  --sec: #dce7f0;     /* 副色: tools, buttons, cards, receipt, panels, G-Bot; text on base */
   --sec-l: #eef3f8;   /* lighter secondary: inputs and hover on light panels */
   --sec-d: #b9c7d4;   /* darker secondary: dividers and quiet fills on light panels */
   --muted: #93a4b3;   /* less important text on base */
@@ -641,7 +641,7 @@ html[lang="en"] .tw-tools .tool-label { font-size: 13px; }
 .tw-float.tw-tally:empty { display: none; }
 .tw-float.tw-tally.done { animation: tw-rise 0.8s ease-out 0.15s forwards; }
 
-/* ---------- GG 仔 (D-038): the light panel; AI content = dashed frame + AI tag ---------- */
+/* ---------- G-Bot (D-038): the light panel; AI content = dashed frame + AI tag ---------- */
 #ai { grid-area: ai; width: clamp(300px, 26vw, 400px); min-height: 0; display: flex; background: var(--sec); color: var(--ink); border-left: 3px solid var(--ink); font-size: 15px; }
 #ai.collapsed { width: 56px; }
 .ai-tab { display: none; }
@@ -788,7 +788,7 @@ body.touch .tool-edit { width: 28px; height: 28px; }
 .mode-slot { flex: 1; padding-bottom: 2px; }
 .mode-items .save-state { margin-left: auto; }
 
-/* ---------- GG 仔 button (tablet top bar) and tab bar (phone) ---------- */
+/* ---------- G-Bot button (tablet top bar) and tab bar (phone) ---------- */
 .gg-btn { align-self: stretch; align-items: center; gap: 10px; margin: 0 -16px 0 0; padding: 0 22px 0 16px; border: 0; border-left: 3px solid var(--ink); background: var(--sec); color: var(--ink); font: 900 17px var(--cjk); cursor: pointer; }
 .gg-btn:hover { background: var(--sec-l); }
 #tabbar { grid-area: tabbar; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom); background: var(--base-d); border-top: 3px solid var(--ink); }
@@ -840,7 +840,7 @@ body[data-layout="tablet"][data-orient="portrait"]:is([data-screen="TowerEdit"],
 /* upright tablet 魔塔 play: the D-pad right of the floor (the floor stays big), the panels below */
 body[data-layout="tablet"][data-orient="portrait"][data-screen="TowerPlay"] #stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "hud hud hud" "game game ctl" "tools side side"; grid-template-rows: auto minmax(0, 1fr) auto; }
 body[data-layout="tablet"][data-orient="portrait"][data-screen="TowerPlay"] #controls { width: auto; align-self: end; margin: 0 0 0 var(--gap); }
-/* GG 仔: a drawer from the right (420 px, dark edge); the rest is dimmed and cannot be used while it is open */
+/* G-Bot: a drawer from the right (420 px, dark edge); the rest is dimmed and cannot be used while it is open */
 body:not([data-layout="desktop"]) #ai .ai-body { display: flex; }
 body:not([data-layout="desktop"]) #ai .ai-tab { display: none; }
 body:not([data-layout="desktop"]) .ai-icon-btn .ico-desk { display: none; }
@@ -960,7 +960,7 @@ body[data-layout="phone"][data-orient="landscape"][data-screen="TowerPlay"] .tw-
 body[data-layout="phone"][data-orient="landscape"][data-screen="TowerPlay"] .tw-hint { display: none; }
 body[data-layout="phone"] .dpad { grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); }
 body[data-layout="phone"] .dpad .pad { width: 64px; height: 64px; }
-/* phone GG 仔: a page of its own (tab bar), with a sticker saying which game and version */
+/* phone G-Bot: a page of its own (tab bar), with a sticker saying which game and version */
 body[data-layout="phone"] #ai { position: fixed; left: 0; right: 0; top: 0; bottom: calc(63px + env(safe-area-inset-bottom)); width: auto; z-index: 50; display: none; border-left: 0; padding-top: env(safe-area-inset-top); }
 body[data-layout="phone"].ai-open #ai { display: flex; }
 body[data-layout="phone"] .ai-ctx { display: inline-block; }

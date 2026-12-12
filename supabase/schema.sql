@@ -1,4 +1,4 @@
--- GGEdu 作品平台, v0.11 (D-032, D-033, D-034); GG 仔 v0.14 (D-038). Run once in Supabase → SQL Editor → New query → Run.
+-- GGEdu 作品平台, v0.11 (D-032, D-033, D-034); G-Bot v0.14 (D-038). Run once in Supabase → SQL Editor → New query → Run.
 -- Safe to run again after changes (tables are kept; functions, policies and grants are replaced).
 --
 -- One open platform, no classes (D-034): everyone who has signed in with Google and chosen a nickname sees every
@@ -14,9 +14,9 @@
 --   sessions  finished playthroughs (own tests, seat-swap playtests and 作品平台 playtests)
 --   likes     one like per account per designer's work
 --   comments  guided comments「我玩到… / 我建議…」; a teacher can hide them
---   ai_log    GG 仔 research log: every conversation turn (mode, the student's text, the reply, tool calls, changes)
+--   ai_log    G-Bot research log: every conversation turn (mode, the student's text, the reply, tool calls, changes)
 --             and every undo of an AI turn (D-038). The messages also go to the AI provider (supabase/functions/ggzai).
---   ai_usage  GG 仔 requests per account per day (the Edge Function refuses past AI_DAILY_LIMIT)
+--   ai_usage  G-Bot requests per account per day (the Edge Function refuses past AI_DAILY_LIMIT)
 --   app_settings  teacher switches for everyone, e.g. ai_build = false turns 「幫我改」 off; ai_scaffold = "demo" / "fade" (D-039)
 --
 -- Access from the browser (signed-in users with a nickname only):
@@ -102,7 +102,7 @@ create table if not exists public.comments (
 );
 create index if not exists comments_designer_idx on public.comments (designer_id);
 
--- GG 仔 (D-038)
+-- G-Bot (D-038)
 create table if not exists public.ai_log (
   id text primary key check (char_length(id) <= 40),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
@@ -200,7 +200,7 @@ $$;
 revoke all on function public.my_nickname(), public.is_teacher(), public.has_played(text), public.set_nickname(text), public.rename_nickname(text, text) from public, anon;
 grant execute on function public.my_nickname(), public.is_teacher(), public.has_played(text), public.set_nickname(text), public.rename_nickname(text, text) to authenticated;
 
--- GG 仔 (D-038): called by the Edge Function with the student's own sign-in before every AI request. Counts the
+-- G-Bot (D-038): called by the Edge Function with the student's own sign-in before every AI request. Counts the
 -- request for today and refuses past p_limit (error ai_quota) or without a nickname (error not_signed_in).
 -- Returns { "build": whether 「幫我改」 is on }.
 create or replace function public.ai_take(p_limit int) returns jsonb
@@ -287,7 +287,7 @@ create policy "comments: remove own" on public.comments for delete to authentica
 create policy "comments: teacher hides" on public.comments for update to authenticated
   using (public.is_teacher()) with check (public.is_teacher());
 
--- GG 仔 (D-038): a student adds and reads their own log; the teacher reads everything. Settings: everyone reads,
+-- G-Bot (D-038): a student adds and reads their own log; the teacher reads everything. Settings: everyone reads,
 -- only a teacher changes them. ai_usage is written by ai_take() only.
 create policy "ai_log: add own" on public.ai_log for insert to authenticated
   with check (user_id = auth.uid() and designer_id = public.my_nickname());

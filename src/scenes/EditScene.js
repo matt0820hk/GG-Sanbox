@@ -140,7 +140,7 @@ export class EditScene extends Phaser.Scene {
     if (op.op === 'set') this.flashType(op.key.split('.')[0]);
   }
 
-  /** GG 仔 changed these cells (D-038): outline them for a moment and scroll them into view. */
+  /** G-Bot changed these cells (D-038): outline them for a moment and scroll them into view. */
   highlightCells(cells) {
     const list = (cells || []).filter((c) => c && Number.isInteger(c.col) && Number.isInteger(c.row));
     if (!list.length) return;

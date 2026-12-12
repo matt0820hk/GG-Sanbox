@@ -1,4 +1,4 @@
-// GG 仔 in the cloud (D-038): the Supabase Edge Function the panel calls in cloud mode (src/platform/store.js
+// G-Bot in the cloud (D-038): the Supabase Edge Function the panel calls in cloud mode (src/platform/store.js
 // aiEndpoint). The AI key is a Supabase secret (AI_API_KEY) and never reaches the browser. Each request:
 //   1. must carry the token of a signed-in student or teacher;
 //   2. counts against that person's daily limit (public.ai_take in supabase/schema.sql; AI_DAILY_LIMIT, default 300);

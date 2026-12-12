@@ -20,8 +20,8 @@ game design = **MDA**; development = **ADDIE**.
 | Path | What |
 |---|---|
 | `course/` | Course design. `…_v2.md` is current (learning outcomes, lesson plans, evaluation design, sandbox change plan, contract draft). `…_v1.md` is the owner + GPT original. |
-| `agents/gg-zai.md` | **GG 仔**, the AI partner: v2 describes the in-app panel's two modes 問我 / 幫我改 (D-038) and the pre-launch test list; v1 (standalone prompt for an outside AI platform, D-024) is kept below it. The live prompts are in `supabase/functions/_shared/ggzai.js`. |
-| `supabase/` | `schema.sql` (cloud tables, functions, row-level security — run by the owner); `functions/ggzai/index.ts` (GG 仔 Edge Function: sign-in, daily limit, teacher switch); `functions/_shared/ggzai.js` (GG 仔 system prompts, tool definitions, request checks, model call, fake AI — shared with the dev server). |
+| `agents/gg-zai.md` | **G-Bot**, the AI partner: v2 describes the in-app panel's two modes 問我 / 幫我改 (D-038) and the pre-launch test list; v1 (standalone prompt for an outside AI platform, D-024) is kept below it. The live prompts are in `supabase/functions/_shared/ggzai.js`. |
+| `supabase/` | `schema.sql` (cloud tables, functions, row-level security — run by the owner); `functions/ggzai/index.ts` (G-Bot Edge Function: sign-in, daily limit, teacher switch); `functions/_shared/ggzai.js` (G-Bot system prompts, tool definitions, request checks, model call, fake AI — shared with the dev server). |
 | `src/` | **Playtest sandbox** (web app, Vite + Phaser 3). |
 | `archive/v0.3-learning-layer/` | Old in-app loop, rule-based coach, missions, boss. Not imported anywhere. Reference only. |
 | `docs/` | `DEVLOG.md` (log), `DECISIONS.md` (decision log), `DESIGN_SPEC.md` (sandbox variables + telemetry schema), `ROADMAP.md`, `UI_SPEC.md` (outer UI v2 for desktop / iPad / phone, D-042 — desktop built, iPad and phone not yet). |
@@ -35,7 +35,7 @@ npm run dev      # http://localhost:5173   (teacher/research panel: add ?teacher
 npm run build    # production build into dist/ (ignored by git)
 ```
 
-GG 仔 during `npm run dev`: `vite.config.js` serves `POST /api/ggzai`. Put `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` in `.env.local`
+G-Bot during `npm run dev`: `vite.config.js` serves `POST /api/ggzai`. Put `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` in `.env.local`
 (see `.env.example`; never commit it, never ask the owner to paste a key into chat). Without a key a **fake AI** answers, which
 takes commands in 幫我改 mode, e.g. `set flying.speed 130; place treasure 30 10; rule` (魔塔: `monster bat 火蝙蝠; set hero.atk 15; floor`).
 
@@ -52,7 +52,7 @@ is set in this repository's local git config (GitHub no-reply address); do not c
 |---|---|
 | `src/config.js` | `DEFAULT_CONFIG` (every mechanic variable — single source of truth for keys); design load/save (`config` + `levels[1]` + `rules` + `version`; invalid rules are dropped on load). |
 | `src/levels.js` | ASCII stage map (`DEFAULT_LEVELS[1]`), legend, parser, `setCell` / `countChar` / `findChar`, `SKELETON` (P start, D exit door: movable, never deletable). |
-| `src/design/ops.js` | **Design operations — the only way to change a design** (place / paint / move / remove / setVariable / listRules / addRule / createRule / updateRule / add-set-removeCondition / add-set-removeEffect / removeRule / undo / validate / describe). Validates every change, logs it with a `source` ('student' / 'ai'), owns the undo stack (map + mechanics + rules). `beginGroup(id)` / `endGroup()` / `lastGroup()`: many changes = one undo step (one GG 仔 turn, T-026). GG 仔's 幫我改 tools call this (T-015). |
+| `src/design/ops.js` | **Design operations — the only way to change a design** (place / paint / move / remove / setVariable / listRules / addRule / createRule / updateRule / add-set-removeCondition / add-set-removeEffect / removeRule / undo / validate / describe). Validates every change, logs it with a `source` ('student' / 'ai'), owns the undo stack (map + mechanics + rules). `beginGroup(id)` / `endGroup()` / `lastGroup()`: many changes = one undo step (one G-Bot turn, T-026). G-Bot's 幫我改 tools call this (T-015). |
 | `src/rules/vocab.js` | **Rule-card vocabulary (D-030, v2 D-031)** — `CONDITIONS` (kind `moment` / `state`) and `EFFECTS` with their parameters and allowed values; rule = `{ match: 'all'|'any', if: [...], then: [...] }`; `defaultRule`, `condFor` / `effectFor`, `cleanRule`, `validateRule`, `ruleToText`, `ruleWarning`, `migrateRule` (v1 → v2). Add or remove vocabulary **only here**; the panel and the engine read it. |
 | `src/rules/engine.js` | `RuleEngine`: runs the rule cards during play. `fire(moment, info)` from PlayScene hooks; `update()` makes the frame moments (reach / every / press) and fires rules whose state part turns true (rising edge, T-019). Applies effects (player changes via PlayScene `setPlayerLook` / `setPlayerSize` / `teleportPlayer` / `pmod`…), counters (分數／能量), logs `rule_fired`. Spawn cap 8, chain depth 3. |
 | `src/ui/rulesPanel.js` | Right-hand rule-card drawer: 如果 list (grouped menu 發生的一刻 / 現在的狀態, 和／或 toggle) + 就 list, ＋ 加條件 / ＋ 加效果, on/off and once toggles, warning, plain-language preview. Calls `design/ops.js` only. |
@@ -69,12 +69,12 @@ is set in this repository's local git config (GitHub no-reply address); do not c
 | `src/ui/comparePanel.js` | "比較版本" panel opened from the editor top bar: two version selects, all / peer-only filter, change list (+ warning if more than one change), two maps with all runs and changed cells, stats with neutral differences. |
 | `src/ui/mapCanvas.js` | **The one stage mini-map renderer** (T-018): `createMapCanvas`, `runData(session)`, `drawMap(canvas, { rows, scale, runs, tMax, highlight })`. HTML canvas at 2× pixels. Used by the result screen and the version comparison. |
 | `src/ui/overlay.js` | HTML layer over the canvas in **game pixels** (the current game size), CSS-scaled; `--inv` undoes the scale for labels. `h()`, `toast`, `modal`, `clientToGame()`, `gameToClient()`, `placeBubble()`. Elements are owned by a scene and cleared on its shutdown (the toast too). |
-| `src/ui/shell.js` | The page (UI v2, D-042): slots (`mount`, `clearShell(owner, slots)`), layout detection (`layout()`, `orient()`, `isTouch()`, `onLayout()`, `setTouch()`), `setGameSize()` + `layoutGame()` (fits #game in #game-cell), bottom sheets (`openSheet`, `mountPanel`), GG 仔 drawer / page (`setAiOpen`). |
+| `src/ui/shell.js` | The page (UI v2, D-042): slots (`mount`, `clearShell(owner, slots)`), layout detection (`layout()`, `orient()`, `isTouch()`, `onLayout()`, `setTouch()`), `setGameSize()` + `layoutGame()` (fits #game in #game-cell), bottom sheets (`openSheet`, `mountPanel`), G-Bot drawer / page (`setAiOpen`). |
 | `src/ui/play.js` | Play screens: the HUD bar (`playBar`) and touch-control buttons (`padButton`, `guardTouches`: touches on the controls never reach the game). |
 | `src/ui/bubbles.js` | `ROW_UI` (student-facing control per variable) and `BUBBLES` (rows per object, grouped in pill tabs: player = 生存 / 攻擊). |
 | `src/ui/icons.js` | Tabler icon SVGs imported with `?raw`. |
-| `src/ui/teacherPanel.js` | Hidden teacher/research panel: designer nickname (local mode only), export, clear data, reset design; 作品平台 mode, the account's nickname and role (cloud); teacher account: rename a nickname, export the whole platform; GG 仔: allow 幫我改 switch, 示範／撤架 select (`ai_scaffold`, D-039), export this computer's GG 仔 log. |
-| `src/platform/store.js` | **作品平台 data and sign-in (D-032, D-033, D-034, T-021, T-022)**: `platformMode()` ('cloud' when the build has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`, else 'local': no sign-in, no network). One platform, no classes; the nickname (`NICK_RE`) is the student's ID everywhere. Cloud: `@supabase/supabase-js` (dynamic import), `initAuth` / `signInWithGoogle` / `chooseNickname` / `renameNickname` (teacher) / `signOut` / `account` / `isTeacher`, `loadMyDesign` (cloud draft ↔ this browser). Both modes: `publishDesign`, `listDesigns` (plays, likes, comment counts), outbox (`queueSession`, `afterPlatformPlay`, `flushOutbox`), `setLike`, `addComment` / `listComments` / `deleteComment` / `setCommentHidden`, `fetchSessionsFor`, `exportPlatform` (incl. GG 仔 `aiLog` / `aiUsage`). GG 仔: `aiEndpoint()` (dev server, or the cloud function with the student's token), `aiAvailable`, `queueAi` (outbox → `ai_log`), `getAppSetting` / `setAppSetting` (`app_settings`; local: this browser). Access rules live in `supabase/schema.sql` (row-level security). The only file that talks to Supabase. |
+| `src/ui/teacherPanel.js` | Hidden teacher/research panel: designer nickname (local mode only), export, clear data, reset design; 作品平台 mode, the account's nickname and role (cloud); teacher account: rename a nickname, export the whole platform; G-Bot: allow 幫我改 switch, 示範／撤架 select (`ai_scaffold`, D-039), export this computer's G-Bot log. |
+| `src/platform/store.js` | **作品平台 data and sign-in (D-032, D-033, D-034, T-021, T-022)**: `platformMode()` ('cloud' when the build has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`, else 'local': no sign-in, no network). One platform, no classes; the nickname (`NICK_RE`) is the student's ID everywhere. Cloud: `@supabase/supabase-js` (dynamic import), `initAuth` / `signInWithGoogle` / `chooseNickname` / `renameNickname` (teacher) / `signOut` / `account` / `isTeacher`, `loadMyDesign` (cloud draft ↔ this browser). Both modes: `publishDesign`, `listDesigns` (plays, likes, comment counts), outbox (`queueSession`, `afterPlatformPlay`, `flushOutbox`), `setLike`, `addComment` / `listComments` / `deleteComment` / `setCommentHidden`, `fetchSessionsFor`, `exportPlatform` (incl. G-Bot `aiLog` / `aiUsage`). G-Bot: `aiEndpoint()` (dev server, or the cloud function with the student's token), `aiAvailable`, `queueAi` (outbox → `ai_log`), `getAppSetting` / `setAppSetting` (`app_settings`; local: this browser). Access rules live in `supabase/schema.sql` (row-level security). The only file that talks to Supabase. |
 | `src/scenes/LoginScene.js` | Cloud mode only: Google sign-in → choose a nickname (first time) → load the student's design → 設計室. |
 | `src/scenes/PlatformScene.js` | 作品平台 tab: my work (publish, see comments), everyone else's latest versions (thumbnail, plays, 試玩, 讚, 留言), one work's detail panel (comments「我玩到… / 我建議…」, teacher hide, delete own), sign out (cloud). |
 | `src/ui/tabs.js` | The two top-left tabs 設計室 / 作品平台 (`switchTab` in state.js), the 設計室 mode switch 2D 平台｜魔塔 (`modeSwitch`), and `langSwitch()` 中文｜EN (placed under the game by main.js). |
@@ -91,19 +91,19 @@ is set in this repository's local git config (GitHub no-reply address); do not c
 | `src/scenes/TowerEditScene.js` | 魔塔 editor (canvas = the floor only, 352×352; palette and side panel are HTML in the tools / side slots): left palette (objects; monsters with a gear each and ＋ 新怪物; drag to place, drag back to delete, brush), the current floor (drag to move, drop on a floor button = move to that floor, click → bubble, damage preview), right panel (floors, add / remove floor, 勇者 and 通關 cards, checks). All edits call `tower/ops.js`. |
 | `src/scenes/TowerPlayScene.js` | 魔塔 play: grid movement (queued taps + held-key repeat), auto fights with a short animation, 打不過 refusal, doors and keys, items, stairs, exit / boss goal; HUD (tools slot), this floor's monsters (side slot), predicted HP loss on the map; touch D-pad (hold = repeat); telemetry. |
 | `src/ui/towerComparePanel.js` | 魔塔 version comparison (same layout as `comparePanel.js`): changes, floor maps with all runs, stats, classmates' notes. |
-| `src/ai/panel.js` | **GG 仔 side panel (D-038)**, right of the game (`<aside id="ai">`): collapse, mode tabs 問我 / 幫我改, chat log, change list (click = highlight on the map via the `ai-highlight` game event; 復原這次改動), errors, stop button. `setScreen(key)` from main.js: talk in the editors (both modes) and on the result screen (問我 only), not while playing. |
-| `src/ai/client.js` | One GG 仔 turn: history + design summary → the endpoint → tool calls run here (max 6 rounds, one undo group) → reply + change list. Conversations per game (`ggedu.ai.chat`), **research log** (`ggedu.ai` → cloud `ai_log`), undo tracking, teacher switch (`buildAllowed`, `refreshAiSettings`). |
-| `src/ai/tools.js` | What GG 仔 sees and can do: `context(game, mode)` (map, settings with allowed values, rules / monsters, last playtest; no nicknames) and `runTool(game, name, args)` (2D: place / erase / move / set_setting / add_rule / remove_rule / set_rule_on; 魔塔: place / erase / move / set_setting / add_monster / remove_monster / add_floor / remove_floor), all through the ops layers with `source: 'ai'`; `changesBetween` (uses `diffDesigns` / `diffTowers`). New mechanic variables and rule vocabulary reach GG 仔 automatically (from `ROW_UI` / `vocab.js`). |
-| `vite.config.js` | Relative `base` (GitHub Pages) and the GG 仔 dev endpoint `POST /api/ggzai` (reads `AI_*` from `.env.local`). |
+| `src/ai/panel.js` | **G-Bot side panel (D-038)**, right of the game (`<aside id="ai">`): collapse, mode tabs 問我 / 幫我改, chat log, change list (click = highlight on the map via the `ai-highlight` game event; 復原這次改動), errors, stop button. `setScreen(key)` from main.js: talk in the editors (both modes) and on the result screen (問我 only), not while playing. |
+| `src/ai/client.js` | One G-Bot turn: history + design summary → the endpoint → tool calls run here (max 6 rounds, one undo group) → reply + change list. Conversations per game (`ggedu.ai.chat`), **research log** (`ggedu.ai` → cloud `ai_log`), undo tracking, teacher switch (`buildAllowed`, `refreshAiSettings`). |
+| `src/ai/tools.js` | What G-Bot sees and can do: `context(game, mode)` (map, settings with allowed values, rules / monsters, last playtest; no nicknames) and `runTool(game, name, args)` (2D: place / erase / move / set_setting / add_rule / remove_rule / set_rule_on; 魔塔: place / erase / move / set_setting / add_monster / remove_monster / add_floor / remove_floor), all through the ops layers with `source: 'ai'`; `changesBetween` (uses `diffDesigns` / `diffTowers`). New mechanic variables and rule vocabulary reach G-Bot automatically (from `ROW_UI` / `vocab.js`). |
+| `vite.config.js` | Relative `base` (GitHub Pages) and the G-Bot dev endpoint `POST /api/ggzai` (reads `AI_*` from `.env.local`). |
 
 ## Rules
 
 1. **Curriculum first.** Do not add learning-flow features (gates, steps, AI chat) to the sandbox unless the course design asks
-   for them and the owner agrees. (The owner asked for the GG 仔 side panel on 2026-12-08, D-038.) The sandbox's job: fast mechanic changes, real playtests, evidence (course v2 §5, §12).
+   for them and the owner agrees. (The owner asked for the G-Bot side panel on 2026-12-08, D-038.) The sandbox's job: fast mechanic changes, real playtests, evidence (course v2 §5, §12).
 2. **UI text is Traditional Chinese (Hong Kong written style), with an English version (D-037).** Write every new interface
    text as `t('中文')` (import `t` from `src/i18n.js`; parameters `t('第 {0} 層', n)`) and add its English to `src/i18n/en.js`.
    Never name a local variable `t` in a file that uses `t()`. Run `npm run check:i18n` before committing. Do not translate what
-   students write. Code, identifiers and comments are English. GG 仔 replies in the interface language (Chinese: Traditional
+   students write. Code, identifiers and comments are English. G-Bot replies in the interface language (Chinese: Traditional
    characters, Cantonese or written Chinese to match the student; prompts in `supabase/functions/_shared/ggzai.js`).
 3. **No parameter panels for students.** Settings live in object bubbles (`ROW_UI` + `BUBBLES`, ≤ ~5 rows per tab) or the toolbar.
    Everything in the toolbar must be draggable onto the stage, and stage objects must be draggable back to delete (D-028).
@@ -111,7 +111,7 @@ is set in this repository's local git config (GitHub no-reply address); do not c
    `state.tower` from UI code.
 4. **Adding a mechanic variable:** add it to `DEFAULT_CONFIG`, add a `ROW_UI` entry and put the key in a bubble tab, read it in
    the game, add an editor preview if it changes visible behaviour, document it in `docs/DESIGN_SPEC.md` §4.1, update the
-   sandbox list in `agents/gg-zai.md` §2 (so GG 仔 only suggests testable changes), and log it in `docs/DEVLOG.md`.
+   sandbox list in `agents/gg-zai.md` §2 (so G-Bot only suggests testable changes), and log it in `docs/DEVLOG.md`.
 5. **Enemy settings apply to the whole type** (D-011).
 6. **Telemetry is research data.** Additions OK; breaking changes need a `session.schema` bump + `docs/DESIGN_SPEC.md` §5 + `docs/DECISIONS.md`.
 7. **Visual style (D-025/026/027/042):** pixel art for the game canvas ("test chamber", not cute); the HTML UI is the cyber-brutalist "DEV BUILD" of D-042 (`docs/UI_SPEC.md`; replaced D-041). Owner's palette: base `#2c3540` ~70%, secondary `#dce7f0` ~25%, accent `#ffd21f` ~5% (main action, selected, focus; text on it is always ink); red only for hearts and death marks. Use the CSS variables and the page slots of `src/ui/shell.js` (rail, mode, hud, tools, side, controls, dock, over, cover, page, strip, sheet, modal, toast); the canvas holds only the game. Three layouts (`body[data-layout]` desktop / tablet / phone, `data-orient`, `body.touch`): every screen must work in all of them — rebuild bars in `onLayout()`, use `mountPanel()` / `openSheet()` for panels (bottom sheets on the phone), and test at 1280×800, 1180×820, 820×1180, 390×844 and 844×390 (`__ggedu.shell.setTouch(true)` shows the touch controls in a desktop browser). Phases A, B, C are built (`docs/UI_SPEC.md` §9.1–9.2); real-device tests are still open.
@@ -126,7 +126,7 @@ is set in this repository's local git config (GitHub no-reply address); do not c
    and test accounts only** (2026-11-29/30). The owner connected the live site to Supabase on 2026-12-05 (repository variables
    set), so anyone with a Google account can sign in there; students may use it only after ethics approval covers it, and the
    site link is not given to students before then. Google's "Testing" status did **not** block
-   accounts outside the test-user list in practice, so do not rely on it. **GG 仔 (D-038)** sends the student's message, recent
+   accounts outside the test-user list in practice, so do not rely on it. **G-Bot (D-038)** sends the student's message, recent
    turns and a design summary to the AI provider — never nicknames, e-mails or other personal data; every turn is logged as
    research data (`ai_log`). The AI key lives only in `.env.local` or Supabase secrets, set by the owner — never in browser code,
    the repository or chat. Add no other network calls that send student data.
@@ -190,7 +190,7 @@ await sleep(800); console.log(state.telemetry.session.summary); // outcome 'clea
 
    A hidden browser tab runs at about 1 frame per second; the walk still works, only slower.
 
-7. GG 仔 (fake AI, no key in `.env.local`): in the 設計室 choose 幫我改 and send `set flying.speed 130; place treasure 30 10; rule`
+7. G-Bot (fake AI, no key in `.env.local`): in the 設計室 choose 幫我改 and send `set flying.speed 130; place treasure 30 10; rule`
    — expect a change list, yellow highlights, and 復原這次改動 restoring everything in one step; the editor's 復原 also marks the turn
    已復原. While playing, the input is disabled. Teacher panel: turning 幫我改 off disables the tab.
 

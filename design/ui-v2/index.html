@@ -141,7 +141,7 @@ body.single .slot .sz { border: 0; box-shadow: none; }
 /* kbd */
 kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px solid var(--ink); border-bottom-width: 4px; background: var(--sec); color: var(--ink); font: 700 11px/1 var(--mono); text-align: center; }
 
-/* GG 仔 panel: the secondary colour (your game is on dark, GG 仔 is on light). AI content = dashed frame + AI tag */
+/* G-Bot panel: the secondary colour (your game is on dark, G-Bot is on light). AI content = dashed frame + AI tag */
 .term { background: var(--sec); color: var(--ink); display: flex; flex-direction: column; min-height: 0; }
 .term-h { display: flex; align-items: center; gap: 12px; padding: 14px 18px 12px; border-bottom: 3px solid var(--ink); }
 .term-h b { font: 900 24px/1 var(--cjk); }
@@ -256,7 +256,7 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
 .tabbar a.on::before { content: ""; position: absolute; top: -3px; left: 22%; right: 22%; height: 4px; background: var(--acc); }
 .tabbar svg { width: 26px; height: 26px; }
 
-/* F5 phone GG 仔 */
+/* F5 phone G-Bot */
 .f-term { background: var(--sec); color: var(--ink); }
 .f-term .term { position: absolute; top: 46px; left: 0; right: 0; bottom: 84px; }
 .f-term .term-h { padding-top: 8px; }
@@ -326,7 +326,7 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
 
 <svg width="0" height="0" style="position:absolute">
   <defs>
-    <!-- GG 仔: original pixel face -->
+    <!-- G-Bot: original pixel face -->
     <symbol id="gg" viewBox="0 0 16 16" shape-rendering="crispEdges">
       <rect x="7" y="0" width="2" height="3" fill="#12171d"/><rect x="6" y="0" width="4" height="1" fill="#dce7f0"/>
       <rect x="1" y="3" width="14" height="12" fill="#12171d"/><rect x="2" y="4" width="12" height="9" fill="#dce7f0"/>
@@ -345,7 +345,7 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
     <span><i style="background:var(--sec)"></i>副色 #dce7f0（約 25%）＝拿上手的東西：工具、按鈕、卡、收據；深色上的文字</span>
     <span><i style="background:var(--acc)"></i>點綴色 #ffd21f（約 5%）＝主要動作（實色）、選中（虛線）、焦點</span>
     <span><i style="background:var(--hazard)"></i>點綴色＋黑斜紋＝刪除區、警告</span>
-    <span><i style="background:var(--base-d);border-style:dashed;border-color:var(--sec)"></i>GG 仔＝副色的面板；虛線框＋AI 牌＝GG 仔寫或改的東西</span>
+    <span><i style="background:var(--base-d);border-style:dashed;border-color:var(--sec)"></i>G-Bot＝副色的面板；虛線框＋AI 牌＝G-Bot 寫或改的東西</span>
     <span><i style="background:var(--danger)"></i>紅＝只用在心（HP）和死亡 ✕（例外）</span>
   </div>
 </header>
@@ -398,8 +398,8 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
         </div>
       </div>
       <aside class="term">
-        <div class="term-h"><svg class="ggface"><use href="#gg"/></svg><b>GG 仔</b><span class="ai-tag">AI</span><span class="flex"></span><button class="btn sm ghost">收起</button></div>
-        <p class="term-intro">GG 仔只會問你問題，幫你想清楚你想要的玩法，不會直接給答案。</p>
+        <div class="term-h"><svg class="ggface"><use href="#gg"/></svg><b>G-Bot</b><span class="ai-tag">AI</span><span class="flex"></span><button class="btn sm ghost">收起</button></div>
+        <p class="term-intro">G-Bot 只會問你問題，幫你想清楚你想要的玩法，不會直接給答案。</p>
         <div class="seg"><button>問我</button><button class="on">幫我改</button></div>
         <div class="log">
           <div class="m gg"><span class="who">GG&gt;</span>你想玩家喺邊度覺得難？係跳躍、避怪，定係要諗路線？</div>
@@ -426,14 +426,14 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
 <!-- ===================== iPAD ===================== -->
 <div class="b-row">
 <div class="slot" id="s-F2" style="--w:1180;--h:820;--s:0.62">
-  <div class="cap"><b>F2</b>iPad 橫放 1180×820・設計室，GG 仔由右邊拉出</div>
+  <div class="cap"><b>F2</b>iPad 橫放 1180×820・設計室，G-Bot 由右邊拉出</div>
   <div class="sz"><section class="frame f-pad grid-bg">
     <header class="rail">
       <div class="logo">GG.SANDBOX<i></i></div>
       <nav class="tabs"><a class="tab on">設計室</a><a class="tab">作品平台</a></nav>
       <div class="seg"><button class="on">2D 平台</button><button>魔塔</button></div>
       <span class="flex"></span>
-      <button class="ggbtn"><svg class="ggface"><use href="#gg"/></svg>GG 仔</button>
+      <button class="ggbtn"><svg class="ggface"><use href="#gg"/></svg>G-Bot</button>
     </header>
     <main class="pad-main">
       <div class="toolrail">
@@ -464,14 +464,14 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
     </footer>
     <div class="dim"></div>
     <aside class="term drawer">
-      <div class="term-h"><svg class="ggface"><use href="#gg"/></svg><b>GG 仔</b><span class="ai-tag">AI</span><span class="flex"></span><button class="btn sm ghost">✕</button></div>
+      <div class="term-h"><svg class="ggface"><use href="#gg"/></svg><b>G-Bot</b><span class="ai-tag">AI</span><span class="flex"></span><button class="btn sm ghost">✕</button></div>
       <div class="seg"><button class="on">問我</button><button>幫我改</button></div>
       <div class="log">
         <div class="m gg"><span class="who">GG&gt;</span>你想玩家喺邊度覺得難？係跳躍、避怪，定係要諗路線？</div>
         <div class="m me">我想個關卡難啲</div>
         <div class="m gg"><span class="who">GG&gt;</span>「難」可以係好多樣嘢。試玩完之後，你最想同學話邊一段難？</div>
       </div>
-      <form class="term-in" onsubmit="return false"><input placeholder="問 GG 仔…"><button>▶</button></form>
+      <form class="term-in" onsubmit="return false"><input placeholder="問 G-Bot…"><button>▶</button></form>
     </aside>
   </section></div>
 </div>
@@ -521,17 +521,17 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
       </div>
     </div>
     <div class="ph-acts"><button class="btn">▶ 自己試</button><button class="go"><b><span>同學試玩 ▶▶</span></b></button></div>
-    <nav class="tabbar"><a class="on"><svg><use href="#i-build"/></svg>設計</a><a><svg><use href="#i-games"/></svg>作品</a><a class="ai"><svg viewBox="0 0 16 16"><use href="#gg"/></svg>GG 仔</a></nav>
+    <nav class="tabbar"><a class="on"><svg><use href="#i-build"/></svg>設計</a><a><svg><use href="#i-games"/></svg>作品</a><a class="ai"><svg viewBox="0 0 16 16"><use href="#gg"/></svg>G-Bot</a></nav>
     <span class="homebar"></span>
   </section></div>
 </div>
 
 <div class="slot" id="s-F5" style="--w:390;--h:844;--s:0.82">
-  <div class="cap"><b>F5</b>手機・GG 仔</div>
+  <div class="cap"><b>F5</b>手機・G-Bot</div>
   <div class="sz"><section class="frame f-phone f-term">
     <div class="sbar"><b>9:41</b><span class="sig"><i></i><i></i><i></i><i></i></span><span class="bat"></span></div>
     <aside class="term">
-      <div class="term-h"><svg class="ggface"><use href="#gg"/></svg><b>GG 仔</b><span class="ai-tag">AI</span><span class="flex"></span><span class="stk" style="font-size:16px">2D・v1</span></div>
+      <div class="term-h"><svg class="ggface"><use href="#gg"/></svg><b>G-Bot</b><span class="ai-tag">AI</span><span class="flex"></span><span class="stk" style="font-size:16px">2D・v1</span></div>
       <div class="seg"><button>問我</button><button class="on">幫我改</button></div>
       <div class="log">
         <div class="m me">飛行怪快一點，想玩家看準時機才跳</div>
@@ -541,7 +541,7 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
       </div>
       <form class="term-in" onsubmit="return false"><input placeholder="想點改？"><button>▶</button></form>
     </aside>
-    <nav class="tabbar"><a><svg><use href="#i-build"/></svg>設計</a><a><svg><use href="#i-games"/></svg>作品</a><a class="ai on"><svg viewBox="0 0 16 16"><use href="#gg"/></svg>GG 仔</a></nav>
+    <nav class="tabbar"><a><svg><use href="#i-build"/></svg>設計</a><a><svg><use href="#i-games"/></svg>作品</a><a class="ai on"><svg viewBox="0 0 16 16"><use href="#gg"/></svg>G-Bot</a></nav>
     <span class="homebar"></span>
   </section></div>
 </div>
@@ -589,7 +589,7 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
       <div class="th"><img src="assets/towerEdit.png" alt="" style="object-position:50% 40%"><span class="stk dk" style="left:10px;top:12px">魔塔</span></div>
       <div class="body"><div class="t">三把鑰匙</div><div class="meta">Kit・第 2 版・2 層</div></div>
     </article>
-    <nav class="tabbar"><a><svg><use href="#i-build"/></svg>設計</a><a class="on"><svg><use href="#i-games"/></svg>作品</a><a class="ai"><svg viewBox="0 0 16 16"><use href="#gg"/></svg>GG 仔</a></nav>
+    <nav class="tabbar"><a><svg><use href="#i-build"/></svg>設計</a><a class="on"><svg><use href="#i-games"/></svg>作品</a><a class="ai"><svg viewBox="0 0 16 16"><use href="#gg"/></svg>G-Bot</a></nav>
     <span class="homebar"></span>
   </section></div>
 </div>

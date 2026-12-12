@@ -443,7 +443,7 @@ export class TowerEditScene extends Phaser.Scene {
     toast(r.ok ? t('已復原上一步') : r.reason, 900);
   }
 
-  /** GG 仔 changed these cells (D-038): show their floor and outline them for a moment. */
+  /** G-Bot changed these cells (D-038): show their floor and outline them for a moment. */
   highlightCells(cells) {
     const list = (cells || []).filter((c) => c && Number.isInteger(c.floor) && Number.isInteger(c.col) && Number.isInteger(c.row));
     if (!list.length) return;

@@ -1,9 +1,9 @@
-// GG 仔 (D-038): what the AI sees and what it may do.
+// G-Bot (D-038): what the AI sees and what it may do.
 //   context(game, mode) — the student's current design as plain text for the model (headings in English: they are for
 //                         the model only; names and labels follow the interface language).
 //   runTool(game, name, args) — the「幫我改」tools. Every change goes through src/design/ops.js or src/tower/ops.js
 //                         with source 'ai', so it is validated like a student's change and logged.
-//   snapshot(game) / changesBetween(game, before, after) — the list of changes shown under GG 仔's reply (the same
+//   snapshot(game) / changesBetween(game, before, after) — the list of changes shown under G-Bot's reply (the same
 //                         wording as 「比較版本」) and the cells to highlight on the map.
 // The tool definitions the model is given live on the server: supabase/functions/_shared/ggzai.js (same names).
 
@@ -200,7 +200,7 @@ function towerContext() {
   return lines.join('\n');
 }
 
-/** The student's design as text for GG 仔. mode: 'ask' | 'build' (build adds the rule-card vocabulary). */
+/** The student's design as text for G-Bot. mode: 'ask' | 'build' (build adds the rule-card vocabulary). */
 export function context(game, mode) {
   return game === 'tower' ? towerContext() : platformContext(mode);
 }
